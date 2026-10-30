@@ -33,6 +33,7 @@ function start(cmd, args, readyText) {
 
 const results = [];
 async function step(name, fn) {
+  if (process.env.STEP && !name.toLowerCase().includes(process.env.STEP.toLowerCase())) return;
   try {
     await fn();
     results.push({ name, ok: true });
@@ -227,7 +228,9 @@ try {
     await page.getByRole('button', { name: 'Kiriş', exact: true }).click();
     await page.getByText('Kod notöğri').waitFor();
   });
-  await axeScan(page, 'login').then(() => results.push({ name: 'axe login', ok: true }), (e) => results.push({ name: 'axe login', ok: false, error: e.message }));
+  await step('axe login', async () => {
+    await axeScan(page, 'login');
+  });
 
   /* Telegram delivery (stubbed: the e2e server only has the development provider, which shows the code on screen).
      The dev path above is unchanged; these steps cover what appears when the API reports delivery_channel. */
@@ -908,8 +911,8 @@ try {
         if (/\.(mp3|ogg|wav|m4a)(\?|$)/.test(r.url())) audio.push(r.url());
       });
       await p.goto(WEB);
-      const t0 = Date.now();
       await p.locator(introSel).waitFor();
+      const t0 = Date.now();
       assert((await introFlag(p)) === '1', 'the flag must be written when the animation STARTS');
       assert((await p.getByRole('dialog', { name: 'Yondo — ochiliş animatsiyasi' }).count()) === 1, 'labelled as a brand intro');
       assert((await p.locator('#root[inert]').count()) === 1, 'the app underneath is inert while it runs');
@@ -1003,7 +1006,8 @@ try {
       try {
         await p.goto(WEB);
         await p.locator(introSel).waitFor();
-        await p.waitForTimeout(1750);
+        await p.locator('.yi-wm').waitFor();
+        await p.waitForTimeout(600);
         const m = await p.evaluate(() => {
           const r = (q) => document.querySelector(q).getBoundingClientRect();
           const w = window.__W ?? document.documentElement.clientWidth;
@@ -1017,6 +1021,76 @@ try {
       }
     }
   });
+  /* ------------------------------------------------ stories & avatars e2e */
+  await step('stories: companion posts note in Studio, Discovery shows StoryRing, StoryViewer opens, report dialog, keyboard Esc, deletion', async () => {
+    const compCtx = await ctx();
+    const cp = await compCtx.newPage();
+    watch(cp, 'companion-stories');
+    try {
+      await otpLogin(cp, '+998901110011');
+      await cp.goto(WEB + '/studio');
+      await cp.getByRole('tab', { name: /Kartalar/i }).click();
+      await cp.getByRole('heading', { name: /Mening kartalarim/i }).waitFor();
+      await cp.waitForTimeout(700);
+      await axeScan(cp, 'studio cards tab');
+      await cp.getByRole('button', { name: /Eslatma/i }).click();
+      await cp.getByLabel(/Matn/i).fill('E2E: Kofe suhbati uchun vaqtim bor.');
+      await cp.locator('form button.btn').filter({ hasText: /lon/i }).click();
+      await cp.getByText(/Karta eʼlon qilindi/i).waitFor();
+      await cp.getByText('E2E: Kofe suhbati uchun vaqtim bor.').waitFor();
+
+      // Read on Discovery as a guest
+      const discCtx = await ctx();
+      const dp = await discCtx.newPage();
+      watch(dp, 'reader-stories');
+      try {
+        await dp.goto(WEB);
+        const ring = dp.getByRole('button', { name: /DEMO Madina/i }).first();
+        await ring.waitFor();
+        await dp.waitForTimeout(600);
+        await axeScan(dp, 'discovery story ring');
+
+        // Viewport checks: 360 px, 390 px, 1440 px
+        for (const [w, h] of [[360, 740], [390, 844], [1440, 900]]) {
+          await dp.setViewportSize({ width: w, height: h });
+          await dp.waitForTimeout(100);
+          const over = await dp.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+          assert(over <= 0, "viewport overflow " + over + "px");
+        }
+
+        // Open viewer
+        await ring.click();
+        const dialog = dp.getByRole('dialog', { name: /DEMO Madina/i });
+        await dialog.waitFor();
+        await dp.getByText('E2E: Kofe suhbati uchun vaqtim bor.').waitFor();
+        await dp.waitForTimeout(600);
+        await axeScan(dp, 'story viewer dialog');
+
+        // Report sheet
+        await dp.getByRole('button', { name: /Kartani şikoyat qiliş/i }).click();
+        await dp.getByRole('dialog', { name: /Kartani şikoyat qiliş/i }).waitFor();
+        await dp.waitForTimeout(600);
+        await axeScan(dp, 'story report dialog');
+        await dp.getByRole('button', { name: /Bekor qiliş/i }).click();
+        await dp.getByRole('dialog', { name: /Kartani şikoyat qiliş/i }).waitFor({ state: 'detached' });
+
+        // Keyboard Escape closes viewer
+        await dp.keyboard.press('Escape');
+        await dialog.waitFor({ state: 'detached' });
+      } finally {
+        await discCtx.close();
+      }
+
+      // Cleanup: delete the posted card
+      await cp.getByRole('button', { name: /Öçiriş/i }).first().click();
+      await cp.getByRole('dialog', { name: /Kartani öçiriş/i }).waitFor();
+      await cp.getByRole('dialog').getByRole('button', { name: /Öçiriş/i }).click();
+      await cp.getByText(/Karta öçirildi/i).waitFor();
+    } finally {
+      await compCtx.close();
+    }
+  });
+
   /* ------------------------------------------------ first-run guide (3 cards) */
   const firstVisitCtx = await firstVisit();
   const gp = await firstVisitCtx.newPage();

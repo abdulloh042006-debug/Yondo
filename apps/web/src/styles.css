@@ -1802,6 +1802,7 @@ table.data td {
   touch-action: pan-x;
 }
 .st-card.nt { background: #e8501a; color: #111111; }
+.st-card.nt .st-age, .st-card.nt .st-kind { opacity: 1; }
 @media (min-width: 640px) {
   .st-card { width: 360px; height: min(640px, 92dvh); border-radius: 20px; box-shadow: 0 24px 60px -20px #000000; }
 }
