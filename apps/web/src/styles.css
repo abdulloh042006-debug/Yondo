@@ -1740,6 +1740,21 @@ input.switch:focus-visible {
   display: flex;
   gap: 2px;
 }
+/* The inbox's text action needs more space than the usual icon actions. */
+@media (max-width: 480px) {
+  .notifications-page .appbar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .notifications-page .appbar-title {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .notifications-page .appbar-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+}
 .icon-btn {
   width: 44px;
   height: 44px;

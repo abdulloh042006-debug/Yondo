@@ -39,7 +39,7 @@ export function Notifications() {
     }
   };
   return (
-    <div className="stack" style={{ gap: 20, maxWidth: 760, margin: '0 auto', width: '100%' }}>
+    <div className="stack notifications-page" style={{ gap: 20, maxWidth: 760, margin: '0 auto', width: '100%' }}>
       <AppBar
         back="/account"
         title={t('nav.notifications')}

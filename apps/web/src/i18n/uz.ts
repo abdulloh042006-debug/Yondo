@@ -211,7 +211,7 @@ export const uz = {
   'bookings.decline.body': 'Bu bronni keyin qayta tiklab bölmaydi.',
   'bookings.decline.done': 'Bron rad etildi.',
   'bookings.cancel.title': 'Bronni bekor qilasizmi?',
-  'bookings.cancel.confirm': 'Bekor qiliş',
+  'bookings.cancel.confirm': 'Bronni bekor qiliş',
   'bookings.cancel.body': 'Bekor qilişda har qanday qaytariş tartibi alohida körib çiqiladi; bu ilova heç qanday summani avtomatik qaytarmaydi.',
   'bookings.cancel.done': 'Bron bekor qilindi.',
   'favorites.customersOnly': 'Sevimlilar mijozlar uçun',
