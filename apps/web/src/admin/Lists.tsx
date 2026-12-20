@@ -6,7 +6,7 @@ import { BOOKING_STATUS } from '../lib/labels';
 import { useResource } from '../lib/useResource';
 import { Empty, ErrorState, Loading, StatusTag } from '../ui/feedback';
 import { Select } from '../ui/form';
-import { Id, PAGE_SIZE, Pager } from './shared';
+import { AdminTable, Id, PAGE_SIZE, Pager } from './shared';
 
 export function AdminBookings() {
   const [offset, setOffset] = useState(0);
@@ -15,12 +15,10 @@ export function AdminBookings() {
     <div className="stack" style={{ gap: 16 }}>
       <p className="banner">{t('admin.bookings.banner')}</p>
       {res.loading && !res.data ? <Loading /> : res.error ? <ErrorState error={res.error} onRetry={res.reload} /> : !res.data?.length ? <Empty title={t('admin.bookings.none')} /> : (
-        <div className="glass table-wrap">
-          <table className="data">
+        <AdminTable label="nav.bookings">
             <thead><tr><th>ID</th><th>{t('admin.col.status')}</th><th>{t('admin.col.created')}</th></tr></thead>
             <tbody>{res.data.map((b) => <tr key={b.id}><td><Id value={b.id} /></td><td><StatusTag map={BOOKING_STATUS} value={b.status} /></td><td>{formatInstant(b.created_at)}</td></tr>)}</tbody>
-          </table>
-        </div>
+          </AdminTable>
       )}
       {res.data && <Pager offset={offset} count={res.data.length} onChange={setOffset} />}
     </div>
@@ -55,14 +53,12 @@ export function AuditLog() {
         </Select>
       </div>
       {res.loading && !res.data ? <Loading /> : res.error ? <ErrorState error={res.error} onRetry={res.reload} /> : !res.data?.length ? <Empty title={t('admin.audit.none')} /> : (
-        <div className="glass table-wrap">
-          <table className="data">
+        <AdminTable label="admin.nav.audit">
             <thead><tr><th>{t('common.time')}</th><th>{t('admin.col.action')}</th><th>{t('role.admin')}</th><th>{t('admin.col.target')}</th><th>{t('admin.col.reason')}</th></tr></thead>
             <tbody>{res.data.map((e) => (
               <tr key={e.id}><td>{formatInstant(e.created_at)}</td><td className="mono">{e.action}</td><td><Id value={e.admin_id} /></td><td><Id value={e.target_id} /></td><td>{e.reason}</td></tr>
             ))}</tbody>
-          </table>
-        </div>
+          </AdminTable>
       )}
       {res.data && <Pager offset={offset} count={res.data.length} onChange={setOffset} />}
     </div>

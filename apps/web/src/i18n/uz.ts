@@ -10,6 +10,7 @@ export const uz = {
   'common.cancel': 'Bekor qiliş',
   'common.retry': 'Qayta uriniş',
   'common.requestId': 'Sörov ID: {id}',
+  'common.retryLater': 'Keyinroq urinib köring.',
   'common.unavailableTitle': 'Xizmat hozirça mavjud emas',
   'common.failedTitle': 'Amalni bajarib bölmadi',
   'common.unexpected': 'Kutilmagan xatolik yuz berdi.',

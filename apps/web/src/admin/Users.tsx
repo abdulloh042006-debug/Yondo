@@ -8,7 +8,7 @@ import { Dialog, Empty, ErrorState, Loading, StatusTag, useToast } from '../ui/f
 import { Field, Select, TextArea } from '../ui/form';
 import { useAuth } from '../auth/AuthContext';
 import { ApiError } from '../api/client';
-import { Id, PAGE_SIZE, Pager } from './shared';
+import { AdminTable, Id, PAGE_SIZE, Pager } from './shared';
 
 type UserRow = Schemas['AdminUserListItem'];
 type Status = Schemas['AccountStatus'];
@@ -47,8 +47,7 @@ export function Users() {
         </form>
       </div>
       {res.loading && !res.data ? <Loading /> : res.error ? <ErrorState error={res.error} onRetry={res.reload} /> : !res.data?.length ? <Empty title={t('users.none')} /> : (
-        <div className="glass table-wrap">
-          <table className="data">
+        <AdminTable label="admin.nav.users">
             <thead><tr><th>ID</th><th>{t('account.phone')}</th><th>{t('account.roles')}</th><th>{t('admin.col.status')}</th><th>{t('common.city')}</th><th>{t('users.registered')}</th><th><span className="sr-only">{t('admin.col.action')}</span></th></tr></thead>
             <tbody>
               {res.data.map((u) => {
@@ -69,8 +68,7 @@ export function Users() {
                 );
               })}
             </tbody>
-          </table>
-        </div>
+          </AdminTable>
       )}
       {res.data && <Pager offset={offset} count={res.data.length} onChange={setOffset} />}
       <p className="hint">{t('users.note')}</p>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { t, type Key } from '../i18n';
@@ -57,5 +57,14 @@ export function Id({ value }: { value: string }) {
     <button className="mono" style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer', color: 'inherit', minHeight: 24 }} title={t('admin.idShowFull')} onClick={() => setFull((f) => !f)}>
       {full ? value : shortId(value)}
     </button>
+  );
+}
+
+/** Keep long IDs and references legible without expanding the page; keyboard users can scroll the region. */
+export function AdminTable({ label, children }: { label: Key; children: ReactNode }) {
+  return (
+    <div className="glass table-wrap" role="region" aria-label={t(label)} tabIndex={0}>
+      <table className="data">{children}</table>
+    </div>
   );
 }

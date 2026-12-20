@@ -11,6 +11,7 @@ export const en: Record<Key, string> = {
   'common.cancel': 'Cancel',
   'common.retry': 'Try again',
   'common.requestId': 'Request ID: {id}',
+  'common.retryLater': 'Please try again later.',
   'common.unavailableTitle': 'Service temporarily unavailable',
   'common.failedTitle': 'The action could not be completed',
   'common.unexpected': 'An unexpected error occurred.',

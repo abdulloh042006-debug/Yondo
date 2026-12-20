@@ -1006,7 +1006,17 @@ textarea.input {
   color: var(--c-fg);
 }
 .table-wrap {
+  min-width: 0;
   overflow-x: auto;
+}
+.table-wrap:focus-visible {
+  outline: 2px solid var(--c-fg);
+  outline-offset: 2px;
+}
+/* Do not break short IDs, payment references or audit action codes into individual letters. */
+.table-wrap .mono {
+  white-space: nowrap;
+  overflow-wrap: normal;
 }
 table.data {
   width: 100%;

@@ -13,6 +13,7 @@ import {
 } from 'react';
 import { ApiError } from '../api/client';
 import { t } from '../i18n';
+import { hasMessage } from '../lib/messages';
 import { Orb } from './motion';
 
 /* ---------------- toasts: only ever created after the server confirmed the outcome ---------------- */
@@ -251,7 +252,7 @@ export function ErrorState({ error, onRetry }: { error: ApiError; onRetry?: () =
     <div className="glass state" role="alert">
       <Orb />
       <h3>{unavailable ? t('common.unavailableTitle') : t('common.failedTitle')}</h3>
-      <p className="muted">{error.message}</p>
+      <p className="muted">{error.status === 503 && !hasMessage(error.code) ? t('common.retryLater') : error.message}</p>
       {error.requestId && <p className="hint mono">{t('common.requestId', { id: error.requestId })}</p>}
       {onRetry && (
         <button className="btn ghost" onClick={onRetry}>

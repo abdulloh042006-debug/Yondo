@@ -31,6 +31,14 @@ describe('ConfirmDialog', () => {
 });
 
 describe('ErrorState', () => {
+  it('shows a generic 503 title only once while keeping retry guidance and request ID', () => {
+    render(<ErrorState error={new ApiError(503, 'unknown_dependency', 'req-503')} />);
+    expect(screen.getByRole('heading')).toHaveTextContent('Xizmat hozirça mavjud emas');
+    expect(screen.getByText('Keyinroq urinib köring.')).toBeInTheDocument();
+    expect(screen.getByRole('alert').textContent?.match(/Xizmat hozirça mavjud emas/g)).toHaveLength(1);
+    expect(screen.getByText(/req-503/)).toBeInTheDocument();
+  });
+
   it('describes 503 as unavailability, not refusal, and offers retry', async () => {
     const retry = vi.fn();
     render(<ErrorState error={new ApiError(503, 'payment_provider_unavailable', 'req-9')} onRetry={retry} />);

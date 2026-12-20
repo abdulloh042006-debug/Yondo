@@ -6,7 +6,7 @@ import { formatInstant, formatMoney } from '../lib/format';
 import { BOOKING_STATUS } from '../lib/labels';
 import { useResource } from '../lib/useResource';
 import { ConfirmDialog, Empty, ErrorState, Loading, useToast } from '../ui/feedback';
-import { Id } from './shared';
+import { AdminTable, Id } from './shared';
 
 type Row = Schemas['AdminManualPaymentRead'];
 
@@ -24,8 +24,7 @@ export function AdminPayments() {
         <button type="button" className={status === 'succeeded' ? 'btn sm' : 'btn sm ghost'} aria-pressed={status === 'succeeded'} onClick={() => setStatus('succeeded')}>{t('admin.payments.tabDone')}</button>
       </div>
       {res.loading && !res.data ? <Loading /> : res.error ? <ErrorState error={res.error} onRetry={res.reload} /> : !res.data?.length ? <Empty title={t('admin.payments.none')} /> : (
-        <div className="glass table-wrap">
-          <table className="data">
+        <AdminTable label="admin.nav.payments">
             <thead><tr><th>{t('admin.col.reference')}</th><th>{t('admin.col.amount')}</th><th>{t('admin.col.created')}</th><th>{t('common.booking')}</th><th>{t('admin.col.status')}</th><th /></tr></thead>
             <tbody>
               {res.data.map((p) => (
@@ -45,8 +44,7 @@ export function AdminPayments() {
                 </tr>
               ))}
             </tbody>
-          </table>
-        </div>
+          </AdminTable>
       )}
       <ConfirmDialog
         open={!!confirming}

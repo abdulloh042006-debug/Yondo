@@ -6,7 +6,7 @@ import { DELETION_STATUS, SUPPORT_STATUS } from '../lib/labels';
 import { useResource } from '../lib/useResource';
 import { ConfirmDialog, Empty, ErrorState, Loading, StatusTag, useToast } from '../ui/feedback';
 import { Select, TextArea } from '../ui/form';
-import { Id } from './shared';
+import { AdminTable, Id } from './shared';
 
 type Ticket = Schemas['AdminSupportRead'];
 type Filter = '' | Ticket['status'];
@@ -92,14 +92,12 @@ export function Deletions() {
       <p className="banner">{t('admin.deletions.banner')}</p>
       <div><button className="btn danger" onClick={() => setConfirming(true)}>{t('admin.deletions.run')}</button></div>
       {res.loading && !res.data ? <Loading /> : res.error ? <ErrorState error={res.error} onRetry={res.reload} /> : !res.data?.length ? <Empty title={t('admin.deletions.none')} /> : (
-        <div className="glass table-wrap">
-          <table className="data">
+        <AdminTable label="admin.nav.deletions">
             <thead><tr><th>{t('admin.col.user')}</th><th>{t('admin.col.status')}</th><th>{t('admin.col.created')}</th><th>{t('admin.col.due')}</th></tr></thead>
             <tbody>{res.data.map((d) => (
               <tr key={d.id}><td><Id value={d.user_id} /></td><td><StatusTag map={DELETION_STATUS} value={d.status} /></td><td>{formatInstant(d.requested_at)}</td><td>{formatInstant(d.completed_at ?? d.due_at)}</td></tr>
             ))}</tbody>
-          </table>
-        </div>
+          </AdminTable>
       )}
       <ConfirmDialog open={confirming} danger title={t('admin.deletions.runTitle')} body={t('admin.deletions.runBody')} confirmLabel={t('admin.deletions.run')} onConfirm={run} onClose={() => setConfirming(false)} />
     </div>

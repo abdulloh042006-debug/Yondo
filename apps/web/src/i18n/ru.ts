@@ -11,6 +11,7 @@ export const ru: Record<Key, string> = {
   'common.cancel': 'Отмена',
   'common.retry': 'Повторить',
   'common.requestId': 'ID запроса: {id}',
+  'common.retryLater': 'Повторите позже.',
   'common.unavailableTitle': 'Сервис временно недоступен',
   'common.failedTitle': 'Не удалось выполнить действие',
   'common.unexpected': 'Произошла непредвиденная ошибка.',
