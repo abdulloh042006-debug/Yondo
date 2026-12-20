@@ -1,8 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client';
+import { t } from '../i18n';
 
 const get = vi.hoisted(() => vi.fn());
 const post = vi.hoisted(() => vi.fn());
@@ -22,6 +23,31 @@ const booking = {
 };
 
 describe('BookingDetail', () => {
+  it.each([
+    { status: 'pending', label: 'Tasdiq kutilmoqda', waiting: true },
+    { status: 'failed', label: 'Amalga oşmadi', waiting: false },
+  ])('payment: a $status bill shows the correct status and no new checkout', async ({ status, label, waiting }) => {
+    const checkout = 'https://payment.example.test/issued';
+    get.mockImplementation((path: string) => Promise.resolve(
+      path === '/bookings/b1' ? booking : path === '/payments/bookings/b1'
+        ? [{ id: 'payment-1', status, checkout_url: checkout }] : [],
+    ));
+    render(
+      <MemoryRouter initialEntries={['/bookings/b1']}>
+        <ToastProvider>
+          <Routes>
+            <Route path="/bookings/:id" element={<BookingDetail />} />
+          </Routes>
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText(`Tölov holati: ${label}`)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Tölov sahifasini oçiş' })).toHaveAttribute('href', checkout);
+    const banner = screen.queryByText(/Tölov sahifasi yaratildi/);
+    if (waiting) expect(banner).toBeInTheDocument();
+    else expect(banner).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Tölovga ötiş' })).not.toBeInTheDocument();
+  });
   it('payment: 503 is shown as "unavailable" (never declined), retries reuse one Idempotency-Key', async () => {
     get.mockImplementation((path: string) => Promise.resolve(path === '/bookings/b1' ? booking : []));
     post.mockRejectedValue(new ApiError(503, 'payment_provider_unavailable'));
@@ -45,5 +71,41 @@ describe('BookingDetail', () => {
     expect(keys[0]).toBe(keys[1]);
     expect(screen.getByText('Uçraşuv bosqiçi bron tasdiqlangaç (tölovdan keyin) oçiladi.')).toBeInTheDocument();
     expect(screen.getByText('Şarhni uçraşuv yakunlangaç qoldirasiz.')).toBeInTheDocument();
+  });
+});
+
+describe('BookingDetail meeting status', () => {
+  beforeEach(() => { get.mockReset(); post.mockReset(); });
+
+  it('shows a local retry after a status failure and refreshes arrivals without any mutation', async () => {
+    let attempts = 0;
+    get.mockImplementation(async (path: string) => {
+      if (path === '/bookings/b1') return { ...booking, status: 'confirmed' };
+      if (path === '/meetings/bookings/b1') {
+        attempts++;
+        if (attempts === 1) throw new ApiError(503, 'unavailable');
+        return { booking_status: 'confirmed', arrived_count: attempts === 2 ? 1 : 2 };
+      }
+      return [];
+    });
+    render(
+      <MemoryRouter initialEntries={['/bookings/b1']}>
+        <ToastProvider>
+          <Routes>
+            <Route path="/bookings/:id" element={<BookingDetail />} />
+          </Routes>
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: t('common.retry') }));
+    const start = await screen.findByRole('button', { name: t('bd.meet.start') });
+    expect(start).toBeDisabled();
+    expect(screen.getByText(t('bd.meet.arrived', { n: 1 }))).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: t('bd.meet.refresh') }));
+    expect(await screen.findByText(t('bd.meet.arrived', { n: 2 }))).toBeInTheDocument();
+    expect(start).toBeEnabled();
+    expect(attempts).toBe(3);
+    expect(post).not.toHaveBeenCalled();
   });
 });

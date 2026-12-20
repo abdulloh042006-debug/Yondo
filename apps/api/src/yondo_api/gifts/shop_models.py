@@ -31,6 +31,8 @@ class VendorShop(TimestampMixin, Base):
     # Free text: where the shop delivers (no address of any customer is stored here).
     delivery_area: Mapped[str] = mapped_column(String(500))
     logo_key: Mapped[str | None] = mapped_column(String(255))
+    # Private erasure retry pointer; never used to sign a public or admin logo URL.
+    logo_cleanup_key: Mapped[str | None] = mapped_column(String(255))
     status: Mapped[str] = mapped_column(String(16), default='pending')
     # Shown to the vendor: the reason of a rejection or suspension.
     review_note: Mapped[str | None] = mapped_column(Text)

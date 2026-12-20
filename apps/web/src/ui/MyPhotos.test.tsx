@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api/client';
 import { t } from '../i18n';
+import { Studio } from '../pages/Studio';
 
 const get = vi.hoisted(() => vi.fn());
 const put = vi.hoisted(() => vi.fn());
@@ -54,6 +55,14 @@ describe('Profil → Rasmlarim', () => {
     await pick(new File(['x'], 'a.png', { type: 'image/png' }));
     expect(await screen.findByText(t('err.photo_too_large'))).toBeInTheDocument();
   });
+  it('shows the storage-cap explanation even when gallery slots are free', async () => {
+    mount();
+    await screen.findByAltText(t('photos.alt', { n: 2 }));
+    upload.mockRejectedValue(new ApiError(422, 'photo_storage_limit'));
+    await pick(new File(['x'], 'a.png', { type: 'image/png' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(t('err.photo_storage_limit'));
+    expect(screen.queryByText(t('photos.limitErr'))).not.toBeInTheDocument();
+  });
   it('"Asosiy qiliş" sends the new order; a failure restores the old one', async () => {
     mount();
     await screen.findByAltText(t('photos.alt', { n: 2 }));
@@ -72,4 +81,20 @@ describe('Profil → Rasmlarim', () => {
     expect(screen.getByRole('button', { name: t('photos.upload') })).toBeDisabled();
     expect(screen.getByText(t('photos.limitErr'))).toBeInTheDocument();
   });
+});
+
+
+it('shows the same storage-cap guidance in Studio', async () => {
+  get.mockImplementation((path: string) =>
+    path === '/companions/me/photos' ? Promise.resolve([]) : Promise.reject(new ApiError(404, 'not_found')),
+  );
+  upload.mockRejectedValue(new ApiError(422, 'photo_storage_limit'));
+  render(<MemoryRouter><ToastProvider><Studio /></ToastProvider></MemoryRouter>);
+  fireEvent.click(screen.getByRole('tab', { name: t('studio.tab.photos') }));
+  const input = await screen.findByLabelText(t('studio.photo.choose'));
+  await act(async () => fireEvent.change(input, {
+    target: { files: [new File(['x'], 'studio.png', { type: 'image/png' })] },
+  }));
+  expect(upload).toHaveBeenCalledWith('/companions/me/photos', expect.any(File));
+  expect(await screen.findByRole('status')).toHaveTextContent(t('err.photo_storage_limit'));
 });

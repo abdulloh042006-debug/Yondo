@@ -28,15 +28,31 @@ describe('useUnreadNotifications', () => {
     get.mockResolvedValue({ unread_count: 3 });
     const { result } = renderHook(() => useUnreadNotifications());
     await tick(0);
-    expect(result.current).toBe(3);
+    expect(result.current.count).toBe(3);
     expect(play).not.toHaveBeenCalled();
     get.mockResolvedValue({ unread_count: 4 });
     await tick(POLL_MS);
-    expect(result.current).toBe(4);
+    expect(result.current.count).toBe(4);
     expect(play).toHaveBeenCalledTimes(1);
     get.mockResolvedValue({ unread_count: 1 });
     await tick(POLL_MS);
     expect(play).toHaveBeenCalledTimes(1);
+  });
+
+  it('refreshes immediately without letting an older in-flight poll restore the dot', async () => {
+    get.mockResolvedValueOnce({ unread_count: 1 });
+    const { result } = renderHook(() => useUnreadNotifications());
+    await tick(0);
+    let resolveOld!: (res: { unread_count: number }) => void;
+    get.mockImplementationOnce(() => new Promise((resolve) => { resolveOld = resolve; }));
+    await tick(POLL_MS);
+    get.mockResolvedValueOnce({ unread_count: 0 });
+    await act(async () => { await result.current.refresh(); });
+    expect(result.current.count).toBe(0);
+    await act(async () => { resolveOld({ unread_count: 1 }); });
+    expect(result.current.count).toBe(0);
+    expect(get).toHaveBeenCalledTimes(3);
+    expect(play).not.toHaveBeenCalled();
   });
 
   it('stops polling on 403', async () => {
@@ -59,7 +75,7 @@ describe('useUnreadNotifications', () => {
     auth.user = null;
     const { result } = renderHook(() => useUnreadNotifications());
     await tick(POLL_MS * 2);
-    expect(result.current).toBe(0);
+    expect(result.current.count).toBe(0);
     expect(get).not.toHaveBeenCalled();
   });
 });

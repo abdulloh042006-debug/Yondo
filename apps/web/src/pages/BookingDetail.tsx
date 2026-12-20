@@ -1,5 +1,5 @@
 import { AppBar } from '../ui/AppBar';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, ApiError, type Schemas } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
@@ -20,7 +20,7 @@ type Message = Schemas['ChatMessageResponse'];
 type Review = Schemas['ReviewRead'];
 
 const CHAT_OPEN = ['pending', 'accepted', 'confirmed', 'active'];
-const MEETING_STEP = ['confirmed', 'active', 'completed'];
+const MEETING_STEP = ['confirmed', 'active'];
 const PAYMENT_STATUS = ['creating', 'pending', 'succeeded', 'failed'];
 
 /** One booking end to end: payment → meeting → chat → review, plus safety tools. Every rule is the server's. */
@@ -117,7 +117,7 @@ function PaymentSection({ booking, isCustomer, onChanged }: { booking: Booking; 
       )}
       {latest?.checkout_url && booking.status === 'accepted' && (
         <>
-          <p className="banner">{t('bd.pay.waiting')}</p>
+          {latest.status === 'pending' && <p className="banner">{t('bd.pay.waiting')}</p>}
           <a className="btn" href={latest.checkout_url} rel="noopener">{t('bd.pay.open')}</a>
         </>
       )}
@@ -151,7 +151,6 @@ function MeetingSection({ booking, onChanged }: { booking: Booking; onChanged: (
       const next = await api.post<Meeting>(`/meetings/bookings/${booking.id}/${step}`);
       state.setData(next);
       if (step === 'end') setEnded(true);
-      if (next.booking_status !== booking.status) onChanged();
     } catch (error) {
       toast.push('bad', error instanceof ApiError ? error.message : t('common.actionFailed'));
     } finally {
@@ -159,28 +158,37 @@ function MeetingSection({ booking, onChanged }: { booking: Booking; onChanged: (
     }
   };
   const m = state.data;
+  const status = m?.booking_status ?? booking.status;
+  useEffect(() => {
+    if (open && !state.loading && !state.error && status !== booking.status) onChanged();
+  }, [booking.status, onChanged, open, state.error, state.loading, status]);
   return (
     <section className="glass pad stack" aria-labelledby="bd-meet-h">
       <h2 id="bd-meet-h">{t('bd.meet.title')}</h2>
-      {!open ? (
-        <p className="muted">{t('bd.meet.notYet')}</p>
-      ) : booking.status === 'completed' ? (
+      {booking.status === 'completed' ? (
         <p>{t('bd.meet.done')}</p>
-      ) : !m ? (
+      ) : !open ? (
+        <p className="muted">{t('bd.meet.notYet')}</p>
+      ) : state.error && !state.loading ? (
+        <ErrorState error={state.error} onRetry={state.reload} />
+      ) : !m || state.error ? (
         <Loading rows={1} />
       ) : (
         <>
           <p className="hint">{t('bd.meet.note')}</p>
           <p role="status">{t('bd.meet.arrived', { n: m.arrived_count })}</p>
           <div className="row">
-            {booking.status === 'confirmed' && (
+            {status === 'confirmed' && (
               <>
-                <button className="btn" disabled={busy} onClick={() => void act('check-in')}>{t('bd.meet.checkIn')}</button>
-                <button className="btn ghost" disabled={busy || m.arrived_count < 2} onClick={() => void act('start')}>{t('bd.meet.start')}</button>
+                <button className="btn" disabled={busy || state.loading} onClick={() => void act('check-in')}>{t('bd.meet.checkIn')}</button>
+                <button className="btn ghost" disabled={busy || state.loading || m.arrived_count < 2} onClick={() => void act('start')}>{t('bd.meet.start')}</button>
               </>
             )}
-            {booking.status === 'active' && (
-              <button className="btn" disabled={busy || ended} onClick={() => void act('end')}>{t('bd.meet.end')}</button>
+            {status === 'active' && (
+              <button className="btn" disabled={busy || state.loading || ended} onClick={() => void act('end')}>{t('bd.meet.end')}</button>
+            )}
+            {MEETING_STEP.includes(status) && (
+              <button type="button" className="btn ghost" disabled={busy || state.loading} onClick={state.reload}>{t('bd.meet.refresh')}</button>
             )}
           </div>
           {ended && <p className="hint">{t('bd.meet.ended')}</p>}
@@ -279,6 +287,7 @@ function ReviewSection({ booking, userId }: { booking: Booking; userId: string }
     [booking.id, done],
   );
   const toast = useToast();
+  const ratingName = useId();
   const [stars, setStars] = useState(0);
   const [comment, setComment] = useState('');
   const [touched, setTouched] = useState(false);
@@ -312,9 +321,13 @@ function ReviewSection({ booking, userId }: { booking: Booking; userId: string }
         <form className="stack" onSubmit={send} noValidate>
           <div role="radiogroup" aria-label={t('bd.review.stars')} className="stars">
             {[1, 2, 3, 4, 5].map((n) => (
-              <button key={n} type="button" role="radio" aria-checked={stars === n} aria-label={t('bd.review.starsAria', { n })} className={`star${n <= stars ? ' on' : ''}`} onClick={() => setStars(n)}>
-                ★
-              </button>
+              <label key={n}>
+                <input
+                  type="radio" name={ratingName} value={n} checked={stars === n} className="sr-only"
+                  aria-label={t('bd.review.starsAria', { n })} onChange={() => setStars(n)}
+                />
+                <span aria-hidden="true" className={`star${n <= stars ? ' on' : ''}`}>★</span>
+              </label>
             ))}
           </div>
           {touched && !stars && <p className="err" role="alert">{t('bd.review.pick')}</p>}

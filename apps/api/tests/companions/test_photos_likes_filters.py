@@ -84,6 +84,25 @@ async def test_companion_photos_capped_at_six(prepared):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ('identity', 'url'),
+    [('customer', f'{UP}/me'), ('owner', '/api/v1/companions/me/photos')],
+)
+async def test_retained_photo_limit_survives_hiding_a_photo(prepared, identity, url):
+    e, c, headers = prepared, prepared['client'], prepared[identity]
+    e['app'].state.settings.companion_max_photos = 2
+    first = await upload(e, headers, url)
+    assert first.status_code == 201
+    assert (await upload(e, headers, url)).status_code == 201
+    assert (await c.delete(f'{url}/{first.json()["id"]}', headers=headers)).status_code == 204
+    assert len((await c.get(url, headers=headers)).json()) == 1
+    blocked = await upload(e, headers, url)
+    assert blocked.status_code == 422
+    assert blocked.json()['code'] == 'photo_storage_limit'
+    assert len(e['storage'].objects) == 2
+
+
+@pytest.mark.asyncio
 async def test_customer_photo_visibility_matrix(prepared):
     e, c = prepared, prepared['client']
     service = await setup_bookable_companion(e)

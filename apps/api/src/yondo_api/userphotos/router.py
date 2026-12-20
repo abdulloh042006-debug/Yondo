@@ -24,6 +24,7 @@ from yondo_api.companions.models import CompanionApplication, CompanionProfile
 from yondo_api.companions.photos import (
     IMAGE_TYPES,
     PROFILE_PHOTO_LIMIT,
+    check_photo_quota,
     compensate_upload,
     process_image,
     reconcile_failed_save,
@@ -134,8 +135,9 @@ async def upload_my_photo(request: Request, owner: Owner, session: Session):
     retained = await session.scalar(
         select(func.count()).select_from(UserPhoto).where(UserPhoto.user_id == owner.id)
     )
-    if len(photos) >= PROFILE_PHOTO_LIMIT or retained >= settings.companion_max_photos:
-        raise ApplicationError('photo_limit', 'Configured photo limit reached', 422)
+    check_photo_quota(
+        visible=len(photos), retained=retained, max_retained=settings.companion_max_photos
+    )
     content_type = request.headers.get('content-type', '').split(';')[0].strip()
     if content_type not in IMAGE_TYPES.values():
         raise ApplicationError('invalid_photo_type', 'A JPEG, PNG or WebP image is required', 415)

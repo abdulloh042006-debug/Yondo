@@ -21,6 +21,16 @@ PROFILE_PHOTO_LIMIT = 6
 IMAGE_TYPES = {'JPEG': 'image/jpeg', 'PNG': 'image/png', 'WEBP': 'image/webp'}
 
 
+def check_photo_quota(*, visible: int, retained: int, max_retained: int) -> None:
+    # Storage takes precedence when both are full: hiding a photo cannot solve it.
+    if retained >= max_retained:
+        raise ApplicationError(
+            'photo_storage_limit', 'Retained photo storage limit reached', 422
+        )
+    if visible >= PROFILE_PHOTO_LIMIT:
+        raise ApplicationError('photo_limit', 'Visible photo limit reached', 422)
+
+
 def process_image(data, content_type, settings):
     try:
         with Image.open(BytesIO(data)) as picture:
@@ -96,8 +106,9 @@ async def upload_photo(request: Request, owner: Owner, session: Session):
         .select_from(CompanionPhoto)
         .where(CompanionPhoto.profile_id == profile.id)
     )
-    if retained_count >= settings.companion_max_photos or len(photos) >= PROFILE_PHOTO_LIMIT:
-        raise ApplicationError('photo_limit', 'Configured photo limit reached', 422)
+    check_photo_quota(
+        visible=len(photos), retained=retained_count, max_retained=settings.companion_max_photos
+    )
     content_type = request.headers.get('content-type', '').split(';')[0].strip()
     if content_type not in IMAGE_TYPES.values():
         raise ApplicationError('invalid_photo_type', 'A JPEG, PNG or WebP image is required', 415)

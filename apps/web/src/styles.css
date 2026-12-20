@@ -521,7 +521,13 @@ textarea.input {
     transform 0.35s var(--ease),
     box-shadow 0.35s var(--ease);
 }
-.card:hover {
+.companion-card-frame {
+  position: relative;
+}
+.companion-card-frame > [data-card-heart] {
+  z-index: 1;
+}
+.card:hover:not(.companion-card-frame > .card) {
   transform: translateY(-4px);
 }
 .media {
@@ -864,6 +870,8 @@ textarea.input {
   gap: 4px;
 }
 .star {
+  display: grid;
+  place-items: center;
   min-width: 44px;
   min-height: 44px;
   font-size: 1.6rem;
@@ -873,6 +881,10 @@ textarea.input {
   background: transparent;
   color: color-mix(in oklab, var(--c-fg) 30%, transparent);
   cursor: pointer;
+}
+.stars input:focus-visible + .star {
+  outline: 3px solid color-mix(in oklab, var(--c-primary) 85%, white);
+  outline-offset: 2px;
 }
 .star.on {
   color: var(--c-fg);

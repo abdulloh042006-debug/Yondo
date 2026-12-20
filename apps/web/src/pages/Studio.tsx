@@ -36,10 +36,27 @@ export function Studio() {
     <div className="stack" style={{ gap: 18 }}>
       <h1>{t('account.studio')}</h1>
       <div className="glass-bar admin-nav" role="tablist" aria-label={t('studio.tabsAria')}>
-        {TABS.map(([id, labelKey]) => (
+        {TABS.map(([id, labelKey], index) => (
           <button
             key={id}
+            id={`studio-tab-${id}`}
             role="tab"
+            aria-controls="studio-panel"
+            tabIndex={tab === id ? 0 : -1}
+            onKeyDown={(event) => {
+              const destinations: Record<string, number> = {
+                ArrowLeft: (index + TABS.length - 1) % TABS.length,
+                ArrowRight: (index + 1) % TABS.length,
+                Home: 0,
+                End: TABS.length - 1,
+              };
+              const next = destinations[event.key];
+              if (typeof next !== 'number') return;
+              event.preventDefault();
+              const nextTab = TABS[next][0];
+              setTab(nextTab);
+              document.getElementById(`studio-tab-${nextTab}`)?.focus();
+            }}
             aria-selected={tab === id}
             className="chip"
             style={{ border: 0, position: 'relative', background: 'transparent' }}
@@ -50,7 +67,7 @@ export function Studio() {
           </button>
         ))}
       </div>
-      <div role="tabpanel">
+      <div id="studio-panel" role="tabpanel" aria-labelledby={`studio-tab-${tab}`}>
         {tab === 'status' && <StatusTab goto={setTab} />}
         {tab === 'application' && <ApplicationTab />}
         {tab === 'profile' && <ProfileTab />}

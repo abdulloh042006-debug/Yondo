@@ -336,7 +336,7 @@ async def test_deleted_photos_do_not_reset_retained_storage_limit(prepared, limi
     for _ in range(4):
         result = await upload(e)
         assert result.status_code == 422
-        assert result.json()['code'] == 'photo_limit'
+        assert result.json()['code'] == 'photo_storage_limit'
     assert len(e['storage'].objects) == limit
     # One owner's retained objects must not consume another owner's quota.
     await create_profile(e, e['other'])

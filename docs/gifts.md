@@ -7,6 +7,7 @@ The owner decided on 2026-11-19: "Sovg‘a bo‘limini ham to‘liq qo‘shing".
 **Vendor application with a mandatory shop profile**
 - `PUT /gifts/vendor/shop` applies, or edits, the shop profile: name, description, city and delivery area (free text).
 - `POST /gifts/vendor/shop/logo` adds an optional logo. It is a JPEG/PNG/WebP image, re-encoded without EXIF.
+- Account erasure hides the shop, removes its visible logo reference, and unpublishes products. If deleting the logo object fails or storage is unavailable, the account-deletion worker preserves a private retry reference and tries it on the next run with storage. The recovery reference is never returned by a shop API. Run the migration before enabling this worker version; do not downgrade while cleanup references remain. Logos whose references were lost before the migration cannot be recovered by this retry path.
 - Contact runs only through the app: no phone is stored in the shop.
 - `GET /gifts/vendor/shop` returns the status (`pending`, `approved`, `rejected` or `suspended`), the admin's note and whether the ID check is done.
 - After a rejection, editing the profile sends the application back to review. An approved shop can edit its profile; an admin can suspend it.

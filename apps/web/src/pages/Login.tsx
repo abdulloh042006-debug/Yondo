@@ -49,7 +49,7 @@ const CODE_LENGTH = 6;
  * Telegram stays the second way (and the sign-up path); "reset" = phone → code → new password.
  */
 export type LoginMode = 'password' | 'code' | 'reset';
-type LoginState = { from?: string; mode?: LoginMode; notice?: string } | null;
+type LoginState = { from?: string; mode?: LoginMode; notice?: string; resumeCardId?: string } | null;
 /** Errors about the number itself are shown under the phone field. */
 const PHONE_FIELD_ERRORS = new Set(['invalid_phone_number', 'otp_channel_unavailable']);
 
@@ -73,6 +73,7 @@ export function Login() {
   const location = useLocation();
   const nav = location.state as LoginState;
   const from = nav?.from ?? '/';
+  const returnState = nav?.resumeCardId ? { resumeCardId: nav.resumeCardId } : undefined;
   const [mode, setMode] = useState<LoginMode>(nav?.mode ?? 'password');
   const [notice, setNotice] = useState(nav?.notice);
   const [step, setStep] = useState<Step>({ kind: 'phone' });
@@ -173,7 +174,7 @@ export function Login() {
     return () => window.clearTimeout(t);
   }, [step]);
 
-  if (state.status === 'authed') return <Navigate to={from} replace />;
+  if (state.status === 'authed') return <Navigate to={from} replace state={returnState} />;
 
   const startLink = async (number: string) => {
     const res = await api.post<Schemas['LinkStarted']>(
@@ -207,7 +208,7 @@ export function Login() {
     setBusy(true);
     try {
       await passwordLogin(login.trim(), password);
-      navigate(from, { replace: true });
+      navigate(from, { replace: true, state: returnState });
     } catch (err) {
       setError(err instanceof ApiError ? err : new ApiError(0, 'network_error'));
       setPassword('');
@@ -303,7 +304,7 @@ export function Login() {
         if (agree) await acceptLegal().catch(() => undefined);
         await reload();
       } else await verify(step.phone, code, { acceptLegal: agree });
-      navigate(from, { replace: true });
+      navigate(from, { replace: true, state: returnState });
     } catch (err) {
       const apiErr = err instanceof ApiError ? err : new ApiError(0, 'network_error');
       if (apiErr.code === 'weak_password') {
@@ -553,7 +554,7 @@ export function Login() {
         <SocialSignIn
           onSignedIn={async () => {
             await reload();
-            navigate(from, { replace: true });
+            navigate(from, { replace: true, state: returnState });
           }}
           onPhoneRequired={() => {
             setMode('code');

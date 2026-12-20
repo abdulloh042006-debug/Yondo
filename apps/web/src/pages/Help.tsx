@@ -51,7 +51,7 @@ export function Help() {
           {user ? (
             <Link className="btn ghost" to="/bookings" style={{ width: 'fit-content' }}>{t('help.report.toBookings')}</Link>
           ) : (
-            <Link className="btn ghost" to="/login" style={{ width: 'fit-content' }}>{t('nav.login')}</Link>
+            <Link className="btn ghost" to="/login" state={{ from: '/help' }} style={{ width: 'fit-content' }}>{t('nav.login')}</Link>
           )}
         </section>
       </Reveal>
@@ -84,7 +84,7 @@ export function Help() {
         <section className="glass pad stack" aria-labelledby="sup-h">
           <h2 id="sup-h">{t('help.contact.title')}</h2>
           <p className="muted">{t('help.support.body')}</p>
-          {user ? <SupportRequests /> : <Link className="btn ghost" to="/login" style={{ width: 'fit-content' }}>{t('help.support.login')}</Link>}
+          {user ? <SupportRequests /> : <Link className="btn ghost" to="/login" state={{ from: '/help' }} style={{ width: 'fit-content' }}>{t('help.support.login')}</Link>}
         </section>
       </Reveal>
     </div>

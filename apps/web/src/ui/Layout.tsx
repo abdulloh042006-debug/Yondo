@@ -65,12 +65,12 @@ export function Layout() {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
-  const unreadCount = useUnreadNotifications();
+  const unread = useUnreadNotifications();
   const items = [
     { to: '/', label: t('nav.discover'), icon: ICONS.home, end: true },
     ...(user ? [{ to: '/favorites', label: t('nav.favorites'), icon: ICONS.heart, end: false }] : []),
     ...(user ? [{ to: '/bookings', label: t('nav.bookings'), icon: ICONS.cal, end: false }] : []),
-    { to: user ? '/account' : '/login', label: user ? t('nav.profile') : t('nav.login'), icon: ICONS.user, end: false, dot: Boolean(user) && unreadCount > 0 },
+    { to: user ? '/account' : '/login', label: user ? t('nav.profile') : t('nav.login'), icon: ICONS.user, end: false, dot: Boolean(user) && (unread.count ?? 0) > 0 },
     ...(user?.roles.includes('admin') ? [{ to: '/admin', label: t('nav.admin'), icon: ICONS.shield, end: false }] : []),
   ];
   return (
@@ -110,7 +110,7 @@ export function Layout() {
           <PageTransition key={location.pathname.split('/').slice(0, 2).join('/')}>
             <ConsentGate>
               <PasswordSetupGate>
-                <Outlet />
+                <Outlet context={unread} />
               </PasswordSetupGate>
             </ConsentGate>
           </PageTransition>

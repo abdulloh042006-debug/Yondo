@@ -2,12 +2,13 @@ import asyncio
 from datetime import UTC, datetime
 from uuid import UUID
 
+import pytest
 from sqlalchemy import select
 
 from yondo_api.account.deletion import erase_account
 from yondo_api.admin.models import AdminAuditEvent
 from yondo_api.models.user import User
-from yondo_api.verification.models import IdentityVerification
+from yondo_api.verification.models import IdentityVerification, VerificationStatus
 from yondo_api.verification.service import DatabaseIdentityEligibility
 
 from .conftest import approve, png
@@ -249,6 +250,65 @@ async def test_decision_deletes_images_and_clears_keys(env):
     async with env['app'].state.db_session_factory() as session:
         row = await session.get(IdentityVerification, UUID(item['id']))
         assert row.document_key is None and row.selfie_key is None
+        assert row.status == VerificationStatus.REJECTED
+        assert await session.scalar(
+            select(AdminAuditEvent.action).where(
+                AdminAuditEvent.reason == f'identity_verification:{row.id}'
+            )
+        ) == 'identity_rejected'
+
+
+@pytest.mark.parametrize('env', ['worker'], indirect=True)
+async def test_maintenance_retries_only_the_identity_object_that_failed(env, monkeypatch, capsys):
+    from yondo_api import jobs
+
+    client, storage, app = env['client'], env['storage'], env['app']
+    item = await submit(client, env['other'])
+    key = UUID(item['id'])
+    async with app.state.db_session_factory() as session:
+        row = await session.get(IdentityVerification, key)
+        doc, selfie = row.document_key, row.selfie_key
+    assert verification_images(storage) == {doc, selfie}
+
+    real_delete = storage.delete
+    attempts = []
+
+    async def fail_once(object_key):
+        attempts.append(object_key)
+        if object_key == doc and attempts.count(doc) == 1:
+            raise OSError('disposable storage: first document delete fails')
+        await real_delete(object_key)
+
+    monkeypatch.setattr(storage, 'delete', fail_once)
+    decided = await decide(client, env, item)
+    assert decided.status_code == 200
+    assert decided.json()['status'] == 'verified'
+    assert attempts == [doc, selfie]
+    assert verification_images(storage) == {doc}
+    async with app.state.db_session_factory() as session:
+        row = await session.get(IdentityVerification, key)
+        assert row.status == VerificationStatus.VERIFIED
+        assert row.document_key == doc and row.selfie_key is None
+
+    # Both the API and maintenance entry point use the same private database and fake store.
+    monkeypatch.setattr(jobs, 'get_settings', lambda: app.state.settings)
+    assert await jobs.main(storage) == 0
+    assert 'id_images_purged=1' in capsys.readouterr().out
+    assert attempts == [doc, selfie, doc]
+    assert not verification_images(storage)
+    async with app.state.db_session_factory() as session:
+        row = await session.get(IdentityVerification, key)
+        assert row.status == VerificationStatus.VERIFIED
+        assert row.document_key is None and row.selfie_key is None
+        assert await session.scalar(
+            select(AdminAuditEvent.action).where(
+                AdminAuditEvent.reason == f'identity_verification:{row.id}'
+            )
+        ) == 'identity_verified'
+
+    assert await jobs.main(storage) == 0
+    assert 'id_images_purged=0' in capsys.readouterr().out
+    assert attempts == [doc, selfie, doc]
 
 
 async def test_failed_delete_at_decision_keeps_keys_and_job_retries(env):

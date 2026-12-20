@@ -79,9 +79,9 @@ describe('stars only from reviews of completed meetings', () => {
   });
 });
 
-function Deck({ items }: { items: Card[] }) {
+function Deck({ items, resumeId }: { items: Card[]; resumeId?: string }) {
   const fav = useFavorites();
-  return <CardDeck items={items} fav={fav} canMore={false} loadingMore={false} loadMore={async () => {}} />;
+  return <CardDeck items={items} resumeId={resumeId} fav={fav} canMore={false} loadingMore={false} loadMore={async () => {}} />;
 }
 
 describe('Kartoçkalar', () => {
@@ -100,6 +100,34 @@ describe('Kartoçkalar', () => {
     expect(put).toHaveBeenCalledWith('/discovery/favorites/a');
     expect(screen.getByRole('button', { name: new RegExp(t('card.saved')) })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('heading', { name: /DEMO a/ })).toBeInTheDocument();
+  });
+  it('resumes by profile ID, not the previous position, with no automatic Save or Like', async () => {
+    render(<MemoryRouter><ToastProvider><Deck items={[card('a'), card('c'), card('b')]} resumeId="b" /></ToastProvider></MemoryRouter>);
+    expect(screen.getByRole('heading', { name: /DEMO b/ })).toBeInTheDocument();
+    expect(put).not.toHaveBeenCalled();
+    expect(del).not.toHaveBeenCalled();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: t('card.save') })));
+    expect(put.mock.calls).toEqual([['/discovery/favorites/b']]);
+  });
+  it('offers the exact profile instead of another Save button when the requested card is absent', () => {
+    render(<MemoryRouter><ToastProvider><Deck items={[card('a')]} resumeId="b" /></ToastProvider></MemoryRouter>);
+    expect(screen.getByRole('link', { name: t('card.resumeProfile') })).toHaveAttribute('href', '/c/b');
+    expect(screen.queryByRole('button', { name: t('card.save') })).toBeNull();
+    expect(put).not.toHaveBeenCalled();
+  });
+  it('keeps a confirmed Save when an older favourites response arrives later', async () => {
+    let resolve!: (list: Card[]) => void;
+    get.mockReturnValueOnce(new Promise<Card[]>((r) => { resolve = r; }));
+    put.mockResolvedValue(undefined);
+    mount([card('a'), card('b')]);
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: t('card.save') })));
+    expect(screen.getByRole('button', { name: t('card.saved') })).toHaveAttribute('aria-pressed', 'true');
+    await act(async () => resolve([card('b')]));
+    expect(screen.getByRole('button', { name: t('card.saved') })).toHaveAttribute('aria-pressed', 'true');
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: new RegExp(t('card.next')) })));
+    expect(await screen.findByRole('heading', { name: /DEMO b/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: t('card.saved') })).toHaveAttribute('aria-pressed', 'true');
+    expect(put.mock.calls).toEqual([['/discovery/favorites/a']]);
   });
   it('keyboard: → / N next, S save; the end offers a restart', async () => {
     put.mockResolvedValue(undefined);

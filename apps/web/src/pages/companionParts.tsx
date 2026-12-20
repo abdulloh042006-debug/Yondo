@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, ApiError, type Schemas } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
@@ -54,21 +54,37 @@ export function minPrice(card: Card): string | null {
 }
 
 /* -------- favourites (customers only; every change waits for the server) -------- */
-export function useFavorites(onChanged?: () => void) {
+export function useFavorites(onChanged?: (id: string, removed: boolean) => void) {
   const { user } = useAuth();
   const toast = useToast();
   const canFavorite = !!user?.roles.includes('customer');
   const [ids, setIds] = useState<Set<string>>(new Set());
   const [pending, setPending] = useState<Set<string>>(new Set());
+  const snapshot = useRef<Map<string, boolean> | null>(null);
   useEffect(() => {
     if (!canFavorite) return;
-    let live = true;
+    const controller = new AbortController();
+    // Merge writes confirmed while this initial snapshot was in flight; it may predate those writes.
+    const confirmed = new Map<string, boolean>();
+    snapshot.current = confirmed;
     api
-      .get<Card[]>('/discovery/favorites')
-      .then((list) => live && setIds(new Set(list.map((c) => c.id))))
-      .catch(() => {});
+      .get<Card[]>('/discovery/favorites', { signal: controller.signal })
+      .then((list) => {
+        if (controller.signal.aborted) return;
+        const current = new Set(list.map((c) => c.id));
+        for (const [id, saved] of confirmed) {
+          if (saved) current.add(id);
+          else current.delete(id);
+        }
+        setIds(current);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (snapshot.current === confirmed) snapshot.current = null;
+      });
     return () => {
-      live = false;
+      controller.abort();
+      if (snapshot.current === confirmed) snapshot.current = null;
     };
   }, [canFavorite]);
   const toggle = async (id: string) => {
@@ -78,6 +94,7 @@ export function useFavorites(onChanged?: () => void) {
     try {
       if (had) await api.del(`/discovery/favorites/${id}`);
       else await api.put(`/discovery/favorites/${id}`);
+      snapshot.current?.set(id, !had);
       setIds((s) => {
         const n = new Set(s);
         if (had) n.delete(id);
@@ -85,7 +102,7 @@ export function useFavorites(onChanged?: () => void) {
         return n;
       });
       toast.push('ok', had ? t('card.favRemoved') : t('card.favAdded'));
-      onChanged?.();
+      onChanged?.(id, had);
     } catch (e) {
       toast.push('bad', e instanceof ApiError ? e.message : t('common.actionFailed'));
     } finally {
@@ -99,9 +116,10 @@ export function useFavorites(onChanged?: () => void) {
   return { canFavorite, ids: canFavorite ? ids : NO_IDS, pending, toggle };
 }
 
-export function HeartButton({ id, name, fav }: { id: string; name: string; fav: ReturnType<typeof useFavorites> }) {
+export function HeartButton({ id, name, fav, listCard = false }: { id: string; name: string; fav: ReturnType<typeof useFavorites>; listCard?: boolean }) {
   if (!fav.canFavorite) return null;
   const on = fav.ids.has(id);
+  const busy = fav.pending.has(id);
   return (
     <motion.button
       whileTap={{ scale: 0.82 }}
@@ -109,11 +127,13 @@ export function HeartButton({ id, name, fav }: { id: string; name: string; fav: 
       style={{ position: 'absolute', top: 10, right: 10, width: 44, padding: 0, justifyContent: 'center', background: 'color-mix(in oklab, var(--c-surface) 70%, transparent)' }}
       aria-pressed={on}
       aria-label={on ? t('card.favRemove', { name }) : t('card.favAdd', { name })}
-      disabled={fav.pending.has(id)}
+      data-card-heart={listCard ? id : undefined}
+      disabled={!listCard && busy}
+      aria-disabled={listCard && busy ? true : undefined}
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();
-        void fav.toggle(id);
+        if (!busy) void fav.toggle(id);
       }}
     >
       <motion.svg animate={{ scale: on ? [1, 1.35, 1] : 1 }} transition={{ duration: 0.35 }} width="22" height="22" viewBox="0 0 24 24" fill={on ? 'var(--c-primary)' : 'none'} stroke={on ? 'var(--c-primary)' : 'currentColor'} strokeWidth="1.8" aria-hidden="true">
@@ -206,11 +226,10 @@ export function CardStats({ card, likes = true }: { card: Card; likes?: boolean 
 export function CompanionCardView({ card, fav }: { card: Card; fav: ReturnType<typeof useFavorites> }) {
   const price = minPrice(card);
   return (
-    <motion.div whileHover={{ y: -4 }} transition={{ type: 'spring', stiffness: 300, damping: 24 }}>
+    <motion.div className="companion-card-frame" whileHover={{ y: -4 }} transition={{ type: 'spring', stiffness: 300, damping: 24 }}>
       <Link to={`/c/${card.id}`} className="glass card spot" aria-label={t('card.open', { name: card.display_name })}>
         <div style={{ position: 'relative' }}>
           <CompanionImage profileId={card.id} photo={card.photos[0]} name={card.display_name} />
-          <HeartButton id={card.id} name={card.display_name} fav={fav} />
           {card.verified === true && (
             <span className="tag ok glass" style={{ position: 'absolute', left: 10, bottom: 10 }}>
               {t('card.verified')}
@@ -234,6 +253,7 @@ export function CompanionCardView({ card, fav }: { card: Card; fav: ReturnType<t
           {price ? <p className="price">{t('card.priceFrom', { price })}</p> : <p className="hint">{t('card.noPrices')}</p>}
         </div>
       </Link>
+      <HeartButton id={card.id} name={card.display_name} fav={fav} listCard />
     </motion.div>
   );
 }

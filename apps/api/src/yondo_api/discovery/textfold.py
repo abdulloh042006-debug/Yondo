@@ -20,6 +20,15 @@ FOLD_PAIRS: tuple[tuple[str, str], ...] = (
     ('ö', "o'"),
     ('Ğ', "g'"),
     ('ğ', "g'"),
+    # Also fold canonically equivalent input with separate cedilla, diaeresis or breve.
+    ('S\u0327', 'sh'),
+    ('s\u0327', 'sh'),
+    ('C\u0327', 'ch'),
+    ('c\u0327', 'ch'),
+    ('O\u0308', "o'"),
+    ('o\u0308', "o'"),
+    ('G\u0306', "g'"),
+    ('g\u0306', "g'"),
     ('‘', "'"),  # U+2018, 1995 o‘/g‘
     ('’', "'"),  # U+2019, common tutuq / typed apostrophe
     ('ʻ', "'"),  # U+02BB, official 1995 o‘/g‘ sign

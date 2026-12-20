@@ -105,7 +105,7 @@ export function Profile() {
                 </div>
               </Item>
             ))}
-            <p className="hint">{t('profile.availabilityNote')}</p>
+            {c.services.length > 0 && <p className="hint">{t('profile.availabilityNote')}</p>}
           </section>
         </div>
       </div>

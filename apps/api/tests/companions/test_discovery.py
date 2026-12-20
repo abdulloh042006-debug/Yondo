@@ -1,3 +1,4 @@
+from unicodedata import normalize
 from uuid import UUID
 
 import pytest
@@ -97,6 +98,19 @@ async def test_discovery_search_matches_both_uzbek_alphabets(prepared):
         assert await ids(q=query) == found, query
     assert await ids(city='Samarqand') == []
     assert await ids(q='çiroyli') == []
+
+    # Combining marks from keyboards and pasted text are equivalent to precomposed letters.
+    assert await ids(city=normalize('NFD', 'TOŞKENT'), q=normalize('NFD', 'şahzoda')) == found
+    async with e['app'].state.db_session_factory() as session:
+        user = await session.get(User, UUID(e['owner_id']))
+        user.city = normalize('NFD', 'Toşkent')
+        profile = await session.get(CompanionProfile, UUID(e['profile']['id']))
+        profile.display_name = normalize('NFD', 'Şahzoda Ğulomova')
+        profile.bio = normalize('NFD', 'Özbekça')
+        await session.commit()
+    assert await ids(city='Toshkent', q='Shahzoda') == found
+    assert await ids(q='Gʻulomova') == found
+    assert await ids(q='Oʻzbekcha') == found
 
 
 @pytest.mark.asyncio

@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { api, ApiError, type Schemas } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { t, type Key } from '../i18n';
@@ -26,6 +26,7 @@ export const SORTS = ['default', 'rating', 'meetings', 'likes'] as const;
 const STARS = ['4.5', '4', '3'];
 
 export function Discovery() {
+  const location = useLocation();
   const [params, setParams] = useSearchParams();
   const [draftQ, setDraftQ] = useState(params.get('q') ?? '');
   const [sheet, setSheet] = useState(false);
@@ -46,6 +47,8 @@ export function Discovery() {
   const active = FILTER_KEYS.filter((k) => params.get(k));
   const sort = (SORTS as readonly string[]).includes(params.get('sort') ?? '') ? params.get('sort')! : 'default';
   const view = params.get('view') === 'cards' ? 'cards' : 'list';
+  const candidate = location.state?.resumeCardId;
+  const resumeId = user && view === 'cards' && typeof candidate === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(candidate) ? candidate : undefined;
   const clearAll = () => {
     const now = live();
     const next = new URLSearchParams();
@@ -138,7 +141,7 @@ export function Discovery() {
         />
       </Dialog>
 
-      <Results key={`${fetchKey.toString()}|${user?.id ?? ''}`} params={params} view={view} signedIn={!!user} onClear={clearAll} hasFilters={active.length > 0} />
+      <Results key={`${fetchKey.toString()}|${user?.id ?? ''}`} params={params} view={view} resumeId={resumeId} signedIn={!!user} onClear={clearAll} hasFilters={active.length > 0} />
     </div>
   );
 }
@@ -218,7 +221,7 @@ function FilterSheet({ params, onApply, onClear, onClose }: { params: URLSearchP
   );
 }
 
-function Results({ params, view, signedIn, hasFilters, onClear }: { params: URLSearchParams; view: 'list' | 'cards'; signedIn: boolean; hasFilters: boolean; onClear: () => void }) {
+function Results({ params, view, resumeId, signedIn, hasFilters, onClear }: { params: URLSearchParams; resumeId?: string; view: 'list' | 'cards'; signedIn: boolean; hasFilters: boolean; onClear: () => void }) {
   const fav = useFavorites();
   const priceMax = params.get('price_max');
   const max = priceMax ? toMinor(priceMax) : null;
@@ -270,7 +273,7 @@ function Results({ params, view, signedIn, hasFilters, onClear }: { params: URLS
         </div>
       ) : first.error ? (
         <ErrorState error={first.error} onRetry={first.reload} />
-      ) : items.length === 0 ? (
+      ) : items.length === 0 && !resumeId ? (
         <Empty
           title={hasFilters ? t('discovery.noMatch') : t('discovery.noneVisible')}
           action={hasFilters ? <button className="btn ghost" onClick={onClear}>{t('discovery.clearFilters')}</button> : undefined}
@@ -278,7 +281,7 @@ function Results({ params, view, signedIn, hasFilters, onClear }: { params: URLS
           {hasFilters ? t('discovery.tryChange') : t('discovery.visibleAfter')}
         </Empty>
       ) : view === 'cards' ? (
-        <CardDeck items={items} fav={fav} canMore={canMore} loadingMore={more} loadMore={loadMore} moreError={moreError?.message} />
+        <CardDeck items={items} fav={fav} resumeId={resumeId} canResumeMore={canMore && hasMore === null} canMore={canMore} loadingMore={more} loadMore={loadMore} moreError={moreError} />
       ) : (
         <>
           <div className="grid-cards">

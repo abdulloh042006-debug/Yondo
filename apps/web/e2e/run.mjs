@@ -44,6 +44,20 @@ async function step(name, fn) {
     console.log(`FAIL  ${name}\n      ${String(e.message ?? e).split('\n').slice(0, 3).join('\n      ')}`);
   }
 }
+// Playwright's evaluate has no per-call timeout. Keep frame sampling bounded even if the tab stalls.
+async function withDeadline(run, ms, label) {
+  let timer;
+  try {
+    return await Promise.race([
+      run(),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`${label}: timed out after ${ms} ms`)), ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 const assert = (cond, msg) => {
   if (!cond) throw new Error(msg);
 };
@@ -83,21 +97,22 @@ async function otpLogin(page, phone, { setup = true } = {}) {
 }
 
 async function axeScan(page, label) {
+  await page.bringToFront();
   // Let entrance animations (list items fading in) finish first: mid-fade, axe measures white text blended with the
   // background (#fefafb instead of #ffffff) and reports a contrast that the settled page does not have.
-  await page.evaluate(() => Promise.all(document.getAnimations()
+  await withDeadline(() => page.evaluate(() => Promise.all(document.getAnimations()
     .filter((a) => a.effect?.getComputedTiming?.().iterations !== Infinity)
-    .map((a) => a.finished.catch(() => undefined))));
+    .map((a) => a.finished.catch(() => undefined)))), 6000, `axe ${label}: animations did not settle`);
   // motion/react can also drive opacity from JS: wait until no inline opacity is mid-way (max 2 s).
   await page.waitForFunction(() => [...document.querySelectorAll('[style*="opacity"]')]
     .every((el) => { const o = parseFloat(el.style.opacity); return Number.isNaN(o) || o === 0 || o === 1; }), null, { timeout: 2000 })
     .catch(() => undefined);
   await page.waitForTimeout(150);
   await page.evaluate(AXE);
-  const out = await page.evaluate(async () => {
+  const out = await withDeadline(() => page.evaluate(async () => {
     const r = await axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'], resultTypes: ['violations'] });
     return r.violations.filter((v) => ['serious', 'critical'].includes(v.impact)).map((v) => `${v.id}(${v.nodes.length}) e.g. ${v.nodes.slice(0, 3).map((n) => n.target.join(' ') + ' ' + (n.any[0]?.message ?? '').slice(0, 90)).join(' || ')}`);
-  });
+  }), 12000, `axe ${label}: scan did not finish`);
   assert(out.length === 0, `axe ${label}: ${out.join(', ')}`);
 }
 
@@ -187,7 +202,8 @@ try {
     assert(t.includes('150 000 söm'), 'price 150 000 söm');
     assert(t.includes('Kofe') && t.includes('Sayr'), 'service labels');
     assert(t.includes('Tillar') && t.includes('Qiziqişlar'), 'languages/interests');
-    assert(t.includes('mavjudlikni bron paytida server tekşiradi'), 'availability honesty note');
+    assert(t.includes('tanlangan vaqt böşligini tekşiramiz'), 'availability checked when the request is sent');
+    assert(!t.includes('vaqt böyiça filtrlang'), 'no directions to an unavailable time filter');
     await page.waitForTimeout(1500); // let reveal animations finish (axe would sample half-faded text)
     await axeScan(page, 'profile');
   });
@@ -326,6 +342,29 @@ try {
     await cp.reload();
     await cp.getByText('+998 90 111 00 03').waitFor();
   });
+  await step('guest Help sign-in returns to Help without creating a support request', async () => {
+    const guest = await ctx();
+    const gp = await guest.newPage();
+    let supportWrites = 0;
+    try {
+      await gp.route('**/api/v1/support/requests', async (route) => {
+        if (route.request().method() !== 'POST') return route.continue();
+        supportWrites += 1;
+        return route.abort();
+      });
+      await gp.goto(`${WEB}/help`);
+      await gp.getByRole('link', { name: 'Murojaat yuboriş uçun hisobingizga kiring.' }).click();
+      const phone = '+998901110003'; // the setup-complete customer from the preceding case
+      await gp.getByLabel('Login yoki telefon raqami').fill(e2eUsername(phone));
+      await gp.getByLabel('Parol', { exact: true }).fill(e2ePassword(phone));
+      await gp.getByRole('button', { name: 'Kiriş', exact: true }).click();
+      await gp.waitForURL(`${WEB}/help`, { waitUntil: 'domcontentloaded' });
+      await gp.getByLabel('Murojaat matni').waitFor();
+      assert(supportWrites === 0, 'opening Help does not send a support request');
+    } finally {
+      await guest.close();
+    }
+  });
   await step('password (owner, 2026-11-15): set up after a code, sign in by username and by phone, wrong password, lockout, change, reset', async () => {
     const PHONE = '+998907770066';
     const pw1 = 'e2e first pass';
@@ -436,13 +475,58 @@ try {
       for (const c of contexts) await c.close();
     }
   });
-  await step('favorite toggles only after the server confirms', async () => {
+  await step('signed-in cards open and save independently by keyboard', async () => {
     await cp.goto(WEB);
-    await cp.getByText('DEMO Madina').first().waitFor();
-    await cp.getByRole('button', { name: /DEMO Madinani sevimlilarga qöşiş|DEMO Madina.*sevimlilarga qöşiş/ }).first().click();
-    await cp.getByText('Sevimlilarga qöşildi.').waitFor();
-    await cp.goto(`${WEB}/favorites`);
-    await cp.getByText('DEMO Madina').first().waitFor();
+    const open = cp.getByRole('link', { name: 'DEMO Madina profilini oçiş', exact: true });
+    const save = cp.getByRole('button', { name: 'DEMO Madinani sevimlilarga qöşiş', exact: true });
+    const remove = cp.getByRole('button', { name: 'DEMO Madinani sevimlilardan olib taşlaş', exact: true });
+    await save.waitFor();
+    const href = await open.getAttribute('href');
+    const entry = new URL(href, WEB);
+    const writes = [];
+    const watchWrite = (req) => {
+      const u = new URL(req.url());
+      if (['PUT', 'DELETE'].includes(req.method()) && /\/discovery\/(favorites\/|companions\/[^/]+\/like$)/.test(u.pathname)) {
+        writes.push(`${req.method()} ${u.pathname}`);
+      }
+    };
+    cp.on('request', watchWrite);
+    try {
+      const checkControls = async (heart) => {
+        assert((await open.getByRole('button').count()) === 0, 'card link contains no interactive descendants');
+        await open.focus();
+        await cp.keyboard.press('Tab');
+        assert(await heart.evaluate((el) => el === document.activeElement), 'the heart is a distinct tab stop after the link');
+        assert(await heart.evaluate((el) => {
+          const rect = el.getBoundingClientRect();
+          const card = el.previousElementSibling.getBoundingClientRect();
+          return rect.width >= 43.5 && rect.height >= 43.5 &&
+            rect.top - card.top >= 7 && rect.top - card.top <= 14 &&
+            card.right - rect.right >= 7 && card.right - rect.right <= 14 &&
+            el.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+        }), '44px overlay remains clickable in the top-right of the card');
+      };
+      await checkControls(save);
+      await cp.keyboard.press('Space');
+      await remove.waitFor();
+      await cp.getByText('Sevimlilarga qöşildi.').waitFor();
+      assert(new URL(cp.url()).pathname === '/', 'saving does not navigate');
+      await open.focus();
+      await cp.keyboard.press('Enter');
+      await cp.waitForURL(entry.href);
+      await cp.getByRole('heading', { name: 'DEMO Madina', level: 1 }).waitFor();
+      await cp.goto(`${WEB}/favorites`);
+      await remove.waitFor();
+      await checkControls(remove);
+      await cp.keyboard.press('Enter');
+      await open.waitFor({ state: 'detached' });
+      assert(new URL(cp.url()).pathname === '/favorites', 'removing stays on the shortlist');
+      assert(await cp.getByRole('heading', { level: 1 }).evaluate((el) => el === document.activeElement), 'focus returns to the shortlist heading');
+      const suffix = `/api/v1/discovery/favorites/${entry.pathname.split('/').at(-1)}`;
+      assert(writes.join(',') === `PUT ${suffix},DELETE ${suffix}`, 'only the private shortlist changed, never Like');
+    } finally {
+      cp.off('request', watchWrite);
+    }
   });
   const authed = (pg, path, init = {}) =>
     pg.evaluate(async ([path, init]) => {
@@ -802,8 +886,16 @@ try {
   });
   await step('applicant sees the rejection reason and can re-submit', async () => {
     await kp.goto(`${WEB}/studio`);
-    await kp.getByRole('tab', { name: 'Ariza' }).click();
-    await kp.getByText('E2E: bayon yetarli emas').waitFor();
+    const tabs = kp.getByRole('tab');
+    await tabs.first().focus();
+    await kp.keyboard.press('End');
+    const lastTab = tabs.last();
+    assert(await lastTab.evaluate((el) => el === document.activeElement), 'End focuses the final Studio tab');
+    await kp.getByRole('tabpanel', { name: await lastTab.innerText(), exact: true }).waitFor();
+    await kp.keyboard.press('ArrowRight');
+    assert((await tabs.first().getAttribute('aria-selected')) === 'true', 'Right wraps to the first Studio tab');
+    await kp.keyboard.press('ArrowRight');
+    await kp.getByRole('tabpanel', { name: 'Ariza', exact: true }).getByText('E2E: bayon yetarli emas').waitFor();
   });
   await step('approve application + approve content: approval ≠ public (activation/identity gates)', async () => {
     await ap.goto(`${WEB}/admin/applications`);
@@ -1029,7 +1121,13 @@ try {
     await cp.getByRole('heading', { name: 'Şarh', level: 2 }).waitFor();
     await cp.getByRole('button', { name: 'Şarhni yuboriş' }).click();
     await cp.getByText('Bahoni tanlang.').waitFor();
-    await cp.getByRole('radio', { name: '5 / 5' }).click();
+    const firstStar = cp.getByRole('radio', { name: '1 / 5' });
+    const lastStar = cp.getByRole('radio', { name: '5 / 5' });
+    await firstStar.focus();
+    await cp.keyboard.press('ArrowLeft');
+    assert(await lastStar.isChecked(), 'arrow keys select the rating and wrap');
+    await cp.keyboard.press('Tab');
+    assert(await cp.getByLabel('Izoh (ixtiyoriy)').evaluate((field) => document.activeElement === field), 'Tab leaves the star group');
     await cp.getByLabel('Izoh (ixtiyoriy)').fill('E2E: vaqtida keldi, yoqimli suhbat.');
     await cp.getByRole('button', { name: 'Şarhni yuboriş' }).click();
     await cp.getByText('Sizning bahoyingiz: 5/5').waitFor();
@@ -1087,6 +1185,7 @@ try {
     const pp = await phone.newPage();
     try {
       for (const path of ['/login', '/help']) {
+        await pp.bringToFront();
         await pp.goto(`${WEB}${path}`);
         await pp.locator('header.topbar').waitFor();
         await pp.waitForTimeout(1500); // opening animation
@@ -1096,14 +1195,15 @@ try {
         assert(over <= 1, `${path}: horizontal overflow ${over}px`);
         // Root cause of the reported shake: the scrolled state shrank the sticky header, scroll anchoring moved the
         // page back under the threshold, the class flipped back... Rest a "finger" at 20 px for 120 frames.
-        const flips = await pp.evaluate(async () => {
+        // Cloud headless can need nine seconds for 141 frames even while foregrounded.
+        const flips = await withDeadline(() => pp.evaluate(async () => {
           const h = document.querySelector('header.topbar');
           const raf = () => new Promise((r) => requestAnimationFrame(r));
           for (let y = 0; y <= 20; y++) { window.scrollTo(0, y); await raf(); }
           let n = 0; let last = h.className; const ys = new Set();
           for (let i = 0; i < 120; i++) { await raf(); ys.add(Math.round(window.scrollY)); if (h.className !== last) { n++; last = h.className; } }
           return { n, ys: [...ys] };
-        });
+        }), 15000, `${path}: narrow header animation-frame sample`);
         assert(flips.n === 0 && flips.ys.length === 1, `${path}: header oscillates (${flips.n} flips, scrollY ${flips.ys.join(',')})`);
       }
       await pp.goto(`${WEB}/login`);

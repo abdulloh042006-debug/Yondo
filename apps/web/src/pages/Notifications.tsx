@@ -1,8 +1,10 @@
 import { AppBar } from '../ui/AppBar';
-import { Link } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useOutletContext } from 'react-router-dom';
 import { api, type Schemas } from '../api/client';
 import { hasKey, t } from '../i18n';
 import { formatInstant } from '../lib/format';
+import type { UnreadNotifications } from '../lib/useUnreadNotifications';
 import { useResource } from '../lib/useResource';
 import { Empty, ErrorState, Loading, useToast } from '../ui/feedback';
 
@@ -16,16 +18,24 @@ const kindLabel = (kind: string) => {
 export function Notifications() {
   const res = useResource((signal) => api.get<Notice[]>('/notifications', { query: { limit: 50 }, signal }), []);
   const toast = useToast();
-  const unread = (res.data ?? []).filter((n) => !n.read_at).length;
+  const { count, refresh } = useOutletContext<UnreadNotifications>();
+  const [reading, setReading] = useState(false);
+  // A visible unread row is a fallback only while the total is unavailable.
+  const hasUnread = count === null ? !!res.data?.some((n) => !n.read_at) : count > 0;
   const markRead = (n: Notice) => {
     if (!n.read_at) void api.post(`/notifications/${n.id}/read`).catch(() => {});
   };
   const readAll = async () => {
+    if (reading) return;
+    setReading(true);
     try {
       await api.post('/notifications/read-all');
       res.reload();
+      await refresh();
     } catch {
       toast.push('bad', t('common.actionFailed'));
+    } finally {
+      setReading(false);
     }
   };
   return (
@@ -33,7 +43,7 @@ export function Notifications() {
       <AppBar
         back="/account"
         title={t('nav.notifications')}
-        actions={unread > 0 && <button className="btn ghost sm" onClick={() => void readAll()}>{t('notif.readAll')}</button>}
+        actions={hasUnread && <button type="button" className="btn ghost sm" disabled={reading} onClick={() => void readAll()}>{t('notif.readAll')}</button>}
       />
       {res.loading && !res.data ? (
         <Loading />

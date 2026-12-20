@@ -103,6 +103,35 @@ def new_request(user_id: UUID, now: datetime) -> AccountDeletionRequest:
     )
 
 
+async def _delete_shop_logo(storage, shop_id: UUID, key: str) -> bool:
+    if storage is None:
+        return False
+    try:
+        await storage.delete(key)
+    except Exception:  # noqa: BLE001 - leave the private pointer for the next worker run
+        logger.warning('Erased shop logo could not be removed: shop_id=%s', shop_id)
+        return False
+    return True
+
+
+async def _retry_erased_shop_logos(session: AsyncSession, storage) -> None:
+    if storage is None:
+        return
+    shops = list(
+        await session.scalars(
+            select(VendorShop)
+            .where(VendorShop.logo_cleanup_key.is_not(None))
+            .with_for_update(skip_locked=True)
+        )
+    )
+    for shop in shops:
+        key = shop.logo_cleanup_key
+        if key and await _delete_shop_logo(storage, shop.id, key):
+            shop.logo_cleanup_key = None
+    if shops:
+        await session.commit()
+
+
 async def erase_account(
     session: AsyncSession, user: User, storage, now: datetime
 ) -> None:
@@ -193,15 +222,14 @@ async def erase_account(
     await session.execute(
         update(GiftTestOrder).where(GiftTestOrder.customer_id == uid).values(delivery_note=None)
     )
-    # A shop is business data other records point to: it is de-identified, closed and its
-    # products are hidden (the logo object is deleted).
-    shop = await session.scalar(select(VendorShop).where(VendorShop.user_id == uid))
+    # Other records still point to the shop. Hide the logo immediately, but retain a private
+    # cleanup pointer if storage could not delete it.
+    shop = await session.scalar(
+        select(VendorShop).where(VendorShop.user_id == uid).with_for_update()
+    )
     if shop is not None:
-        if shop.logo_key and storage is not None:
-            try:
-                await storage.delete(shop.logo_key)
-            except Exception:  # noqa: BLE001 - erasure continues; the key is dropped below
-                pass
+        if shop.logo_key and not await _delete_shop_logo(storage, shop.id, shop.logo_key):
+            shop.logo_cleanup_key = shop.logo_key
         shop.name, shop.description, shop.city, shop.delivery_area = 'deleted', '', '', ''
         shop.logo_key, shop.review_note, shop.status = None, None, 'suspended'
         await session.execute(
@@ -219,7 +247,10 @@ async def erase_account(
 async def process_due_deletions(
     session: AsyncSession, storage, now: datetime | None = None
 ) -> tuple[list[UUID], list[UUID]]:
-    """Erase every account whose request is due. Returns (erased, skipped-with-open-bookings)."""
+    """Retry prior logo cleanup, then erase due accounts; return (erased, skipped)."""
+    # Retry before processing new requests, so an unavailable store doesn't get two attempts
+    # in the same pass. Completed requests need not be reopened or repeat de-identification.
+    await _retry_erased_shop_logos(session, storage)
     now = now or datetime.now(UTC)
     due = list(
         await session.scalars(

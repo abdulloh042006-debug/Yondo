@@ -75,11 +75,12 @@ def event_loop_policy():
 
 
 @pytest_asyncio.fixture
-async def env():
-    settings = Settings(
-        environment='test',
-        database_url=os.environ.get('YONDO_TEST_DATABASE_URL', 'sqlite+aiosqlite:///:memory:'),
-    )
+async def env(request, tmp_path):
+    database_url = os.environ.get('YONDO_TEST_DATABASE_URL', 'sqlite+aiosqlite:///:memory:')
+    # A worker opens a second engine. Give that test a private database the engines can share.
+    if getattr(request, 'param', None) == 'worker' and database_url.endswith('/:memory:'):
+        database_url = f'sqlite+aiosqlite:///{(tmp_path / "identity-worker.db").as_posix()}'
+    settings = Settings(environment='test', database_url=database_url)
     storage, identity = MemoryStorage(), TestIdentity()
     # Pinned: tests never reach the real Telegram Gateway, whatever the shell environment holds.
     app = create_application(

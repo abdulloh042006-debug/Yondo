@@ -1,10 +1,11 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useState, type KeyboardEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import type { ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { t } from '../i18n';
 import { serviceLabel } from '../lib/labels';
-import { Empty } from '../ui/feedback';
+import { Empty, ErrorState } from '../ui/feedback';
 import { CardStats, CompanionImage, LikeButton, minPrice, type Card, type useFavorites } from './companionParts';
 
 /**
@@ -14,6 +15,8 @@ import { CardStats, CompanionImage, LikeButton, minPrice, type Card, type useFav
  */
 export function CardDeck({
   items,
+  resumeId,
+  canResumeMore,
   fav,
   canMore,
   loadingMore,
@@ -21,27 +24,35 @@ export function CardDeck({
   moreError,
 }: {
   items: Card[];
+  resumeId?: string;
+  canResumeMore?: boolean;
   fav: ReturnType<typeof useFavorites>;
   canMore: boolean;
   loadingMore: boolean;
   loadMore: () => Promise<void>;
-  moreError?: string;
+  moreError?: ApiError;
 }) {
-  const [index, setIndex] = useState(0);
+  const [cursor, setCursor] = useState<number>();
   const still = useReducedMotion();
   const { user } = useAuth();
   const navigate = useNavigate();
+  const { pathname, search } = useLocation();
+  // A fresh sort can move the profile. Do not substitute a different card in the old slot.
+  const seeking = cursor === undefined && !!resumeId;
+  const index = cursor ?? (seeking ? items.findIndex((item) => item.id === resumeId) : 0);
+  const missing = index === -1;
   const card = items[index];
 
   // Fetch the next page shortly before the deck runs out, so "Keyingisi" never waits at a page boundary.
   useEffect(() => {
-    if (canMore && !loadingMore && index >= items.length - 2) void loadMore();
-  }, [index, items.length, canMore, loadingMore, loadMore]);
+    const shouldLoad = missing ? canResumeMore : canMore && index >= items.length - 2;
+    if (shouldLoad && !loadingMore && !moreError) void loadMore();
+  }, [index, items.length, missing, canResumeMore, canMore, loadingMore, moreError, loadMore]);
 
-  const next = () => setIndex((i) => Math.min(i + 1, items.length));
+  const next = () => setCursor((i) => Math.min((i ?? index) + 1, items.length));
   const save = () => {
     if (!card) return;
-    if (!user) return navigate('/login', { state: { from: '/?view=cards' } });
+    if (!user) return navigate('/login', { state: { from: pathname + search, resumeCardId: card.id } });
     if (fav.canFavorite && !fav.ids.has(card.id)) void fav.toggle(card.id);
   };
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -55,11 +66,26 @@ export function CardDeck({
     }
   };
 
+  const retry = moreError && <ErrorState error={moreError} onRetry={() => void loadMore()} />;
+  if (missing && resumeId) {
+    if (!retry && (canResumeMore || loadingMore)) return <div className="deck"><div className="skeleton" style={{ minHeight: 420 }} /><span className="sr-only">{t('common.loading')}…</span></div>;
+    return (
+      <div className="deck stack">
+        {retry}
+        <p>{t('card.resumeMissing')}</p>
+        <div className="row">
+          <Link className="btn" to={`/c/${resumeId}`}>{t('card.resumeProfile')}</Link>
+          <button className="btn ghost" onClick={() => setCursor(0)}>{t('card.restart')}</button>
+        </div>
+      </div>
+    );
+  }
   if (!card) {
+    if (retry) return <div className="deck">{retry}</div>;
     if (canMore || loadingMore) return <div className="deck"><div className="skeleton" style={{ minHeight: 420 }} /></div>;
     return (
-      <Empty title={t('card.end')} action={<button className="btn" onClick={() => setIndex(0)}>{t('card.restart')}</button>}>
-        {moreError ?? t('card.endBody')}
+      <Empty title={t('card.end')} action={<button className="btn" onClick={() => setCursor(0)}>{t('card.restart')}</button>}>
+        {t('card.endBody')}
       </Empty>
     );
   }
@@ -121,6 +147,7 @@ export function CardDeck({
           {t('card.next')} <span aria-hidden="true">→</span>
         </motion.button>
       </div>
+      {retry}
       {!!user && !fav.canFavorite && <p className="hint">{t('card.saveSignIn')}</p>}
     </div>
   );

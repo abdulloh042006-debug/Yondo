@@ -1,12 +1,14 @@
 """Gift vendors (product decisions §4; CEO answers 2026-11-19; docs/gifts.md)."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import pytest
 from sqlalchemy import func, select, update
 
+from yondo_api import jobs
 from yondo_api.account.deletion import erase_account
+from yondo_api.account.models import AccountDeletionRequest
 from yondo_api.admin.models import AdminAuditEvent
 from yondo_api.gifts.models import GiftProduct
 from yondo_api.gifts.orders_models import GiftTestOrder
@@ -15,6 +17,7 @@ from yondo_api.models.user import User, UserRole, UserRoleType
 from yondo_api.notifications.models import UserNotification
 from yondo_api.verification.models import IdentityVerification
 
+from .conftest import png
 from .test_manual_gifts_click_test import enable_demo
 
 SHOP = {
@@ -320,6 +323,71 @@ async def test_account_deletion_closes_and_de_identifies_the_shop(env):
         shop = await session.scalar(select(VendorShop))
         assert shop.status == 'suspended' and shop.name == 'deleted' and shop.city == ''
         assert (await session.get(GiftProduct, UUID(pid))).published is False
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('env', ['worker'], indirect=True)
+@pytest.mark.parametrize('first_delete', ['normal', 'fail_once', 'missing_storage'])
+async def test_deletion_worker_removes_or_retries_hidden_shop_logo(env, monkeypatch, first_delete):
+    e, client, store, app = env, env['client'], env['storage'], env['app']
+    shop_id = await approved_vendor(e)
+    pid = await published_product(e)
+    uploaded = await client.post(
+        '/api/v1/gifts/vendor/shop/logo',
+        headers={**e['other'], 'Content-Type': 'image/png'},
+        content=png(),
+    )
+    assert uploaded.status_code == 200
+    assert uploaded.json()['logo_url'] is not None
+    requested = await client.post(
+        '/api/v1/account/deletion', headers=e['other'], json={'confirm': True}
+    )
+    assert requested.status_code == 201
+    user_id = UUID(e['other_id'])
+    factory = app.state.db_session_factory
+    async with factory() as session:
+        shop = await session.get(VendorShop, UUID(shop_id))
+        key = shop.logo_key
+        assert key in store.objects
+        request = await session.scalar(
+            select(AccountDeletionRequest).where(AccountDeletionRequest.user_id == user_id)
+        )
+        request.due_at = datetime.now(UTC) - timedelta(minutes=1)
+        await session.commit()
+
+    actual_delete = store.delete
+    attempts = []
+
+    async def delete_logo(object_key):
+        attempts.append(object_key)
+        if first_delete == 'fail_once' and object_key == key and attempts.count(key) == 1:
+            raise OSError('test store could not delete the first time')
+        await actual_delete(object_key)
+
+    monkeypatch.setattr(store, 'delete', delete_logo)
+    monkeypatch.setattr(jobs, 'get_settings', lambda: app.state.settings)
+    assert await jobs.main(None if first_delete == 'missing_storage' else store) == 0
+    async with factory() as session:
+        shop = await session.get(VendorShop, UUID(shop_id))
+        request = await session.scalar(
+            select(AccountDeletionRequest).where(AccountDeletionRequest.user_id == user_id)
+        )
+        assert request.status == 'completed'
+        assert shop.status == 'suspended' and shop.logo_key is None
+        assert shop.logo_cleanup_key == (None if first_delete == 'normal' else key)
+    assert (key in store.objects) is (first_delete != 'normal')
+    assert (await client.get(f'/api/v1/gifts/products/{pid}')).status_code == 404
+    admin_list = await client.get('/api/v1/admin/vendors?status=suspended', headers=e['admin'])
+    assert admin_list.status_code == 200
+    assert admin_list.json()[0]['logo_url'] is None
+    assert key not in admin_list.text
+
+    assert await jobs.main(store) == 0
+    assert key not in store.objects
+    async with factory() as session:
+        assert (await session.get(VendorShop, UUID(shop_id))).logo_cleanup_key is None
+    assert await jobs.main(store) == 0
+    assert attempts == ([key, key] if first_delete == 'fail_once' else [key])
 
 
 @pytest.mark.asyncio
