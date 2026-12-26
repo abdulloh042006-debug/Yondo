@@ -1,0 +1,2531 @@
+--- /dev/null
++++ b/Yondo-References/Yondo UX_UI System v1.2.html
+@@ -0,0 +1,2528 @@
++<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}</style><style>:root{color-scheme:light dark;--md-bg:#fff;--md-text:rgba(0,0,0,.8);--md-muted:rgba(0,0,0,.6);--md-fill:rgba(0,0,0,.04);--md-fill-strong:rgba(0,0,0,.06);--md-rule:rgba(0,0,0,.1);--md-rule-strong:rgba(0,0,0,.16);--md-link:hsl(210 100% 45%)}@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])){--md-bg:#0d0d0d;--md-text:rgba(255,255,255,.85);--md-muted:rgba(255,255,255,.6);--md-fill:rgba(255,255,255,.06);--md-fill-strong:rgba(255,255,255,.09);--md-rule:rgba(255,255,255,.14);--md-rule-strong:rgba(255,255,255,.22);--md-link:hsl(210 100% 72%)}}:root[data-theme="dark"]{color-scheme:dark;--md-bg:#0d0d0d;--md-text:rgba(255,255,255,.85);--md-muted:rgba(255,255,255,.6);--md-fill:rgba(255,255,255,.06);--md-fill-strong:rgba(255,255,255,.09);--md-rule:rgba(255,255,255,.14);--md-rule-strong:rgba(255,255,255,.22);--md-link:hsl(210 100% 72%)}:root[data-theme="light"]{color-scheme:light}@media print{:root,:root[data-theme="dark"]{color-scheme:light;--md-bg:#fff;--md-text:rgba(0,0,0,.8);--md-muted:rgba(0,0,0,.6);--md-fill:rgba(0,0,0,.04);--md-fill-strong:rgba(0,0,0,.06);--md-rule:rgba(0,0,0,.1);--md-rule-strong:rgba(0,0,0,.16);--md-link:hsl(210 100% 45%)}}body{background:var(--md-bg);color:var(--md-text);max-width:720px;margin:0 auto;padding:32px;display:flex;flex-direction:column;gap:10px;font:14px/1.55 -apple-system,BlinkMacSystemFont,'SF Pro','Segoe UI',sans-serif;overflow-wrap:break-word}body>:first-child{margin-top:0}h1,h2,h3,h4,h5,h6{margin:6px 0 0;line-height:1.25;font-weight:600;text-wrap:balance}h1{font-size:1.35em}h2{font-size:1.15em;color:var(--md-muted)}h3,h4,h5,h6{font-size:1em}p,ul,ol,blockquote,table,pre,hr{margin:0}strong{font-weight:600}a{color:var(--md-link);text-decoration:none}a:hover{text-decoration:underline}ul,ol{display:flex;flex-direction:column;gap:6px;padding-left:22px}ul{list-style:disc}ol{list-style:decimal}:is(li,td,th)>*+:is(p,ul,ol,blockquote){margin-top:6px}blockquote{display:flex;flex-direction:column;gap:10px;border-left:2px solid var(--md-rule);padding-left:10px;color:var(--md-muted)}:not(pre)>code{background:var(--md-fill);padding:1px 3px;border-radius:4px;font:.92em 'SF Mono',ui-monospace,Menlo,Consolas,monospace}a>code{background:none;color:inherit}pre{background:var(--md-fill);padding:10px 12px;border-radius:6px;overflow-x:auto;font:12px/1.5 'SF Mono',ui-monospace,Menlo,Consolas,monospace;margin-block:4px}pre code{background:none;padding:0;font:inherit}table{width:100%;border-collapse:separate;border-spacing:2px;font:inherit}th,td{padding:6px 8px;border-radius:3px;text-align:left;vertical-align:top}th{background:var(--md-fill-strong);font-weight:600}td{background:var(--md-fill)}:is(th,td) :not(pre)>code{background:transparent}hr{border:0;border-top:1px solid var(--md-rule-strong);margin-block:10px}img{max-width:100%;height:auto;border-radius:4px}</style>
++</head><body>
++<h1>Yondo UX/UI System v1.2</h1>
++<blockquote>
++<p><strong>Versiya 1.2</strong> · Kod, API, baza va infratuzilma yo'q. Faqat mahsulot, UX, UI, biznes va qoidalar.
++Manba hujjatlar: <code>TZ.md</code> (asosiy talablar), <code>ROADMAP.md</code> (ketma-ketlik), <code>README.md</code> (umumiy ko'rinish). Bu hujjat ularni buzmaydi; kengaytirgan yoki farq qiladigan joylar 18-bo'lim (C qismi) da yig'ilgan.
++⚠️ Backend/Auth (Roadmap Phase 5) boshqa jamoada ishlanmoqda. Bu hujjat backend kodiga tegmaydi; backendga bog'liq UX qarorlari <strong>🟡 TBD</strong> sifatida belgilangan.
++⚖️ Huquqiy va operatsion bo'limlar yo'nalish beradi. <strong>Yurist tasdig'isiz final siyosat emas</strong> (4.4-bo'lim).</p>
++</blockquote>
++<h3>Qaror statuslari (hujjat bo'ylab)</h3>
++<table>
++<thead>
++<tr>
++<th>Status</th>
++<th>Ma'nosi</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td>🟢 <strong>DECIDED</strong></td>
++<td>Qaror qabul qilingan. Dizayn shunga tayanadi</td>
++</tr>
++<tr>
++<td>🟡 <strong>TBD</strong></td>
++<td>Qaror hali yo'q. Dizayn ikkala variantga tayyor, mahsulot mantiqi birini qat'iy yozib qo'ymaydi</td>
++</tr>
++<tr>
++<td>⚖️ <strong>LEGAL REVIEW</strong></td>
++<td>Yurist tasdig'i shart. Tasdiqlanmaguncha bu final siyosat emas, UI matnlari placeholder</td>
++</tr>
++<tr>
++<td>🧪 <strong>BETA TEST</strong></td>
++<td>Gipoteza. Closed Beta'da o'lchanadi va sozlanadi. Raqamlar <strong>configurable business hypothesis</strong></td>
++</tr>
++</tbody>
++</table>
++<h3>Faza belgilari (hujjatning hamma joyida bir xil)</h3>
++<table>
++<thead>
++<tr>
++<th>Belgi</th>
++<th>Ma'nosi</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td><strong>MC</strong></td>
++<td><strong>MVP Core:</strong> companion discovery → booking → payment → meeting → safety → rating</td>
++</tr>
++<tr>
++<td><strong>MX</strong></td>
++<td><strong>MVP Commerce:</strong> gifts / vendor. Ketma-ketlikda MC dan keyin (Roadmap Phase 15–17), MVP launch doirasida (TZ §45)</td>
++</tr>
++<tr>
++<td><strong>V2</strong>, <strong>V3</strong></td>
++<td>Keyingi fazalar (Roadmap Phase 23–24)</td>
++</tr>
++</tbody>
++</table>
++<p>Hujjatda &quot;MVP&quot; so'zi faqat MC + MX yig'indisi uchun ishlatiladi. Alohida &quot;M&quot; belgisi yo'q. Nimaga aniq faza yozilmagan bo'lsa, u MC hisoblanadi.</p>
++<hr>
++<h2>0. Qisqa xulosa (eng muhim qarorlar)</h2>
++<ol>
++<li><strong>Yondo — vositachi platforma.</strong> Companionlar xodim emas, mustaqil xizmat ko'rsatuvchilar. Bu shartnomadagi javobgarlik chegarasining asosi. 🟢 DECIDED · ⚖️ LEGAL REVIEW (mustaqil maqom, soliq, javobgarlik chegarasi)</li>
++<li><strong>Daromad:</strong> (a) booking komissiyasi (asosiy, MC), (b) gift/gul komissiyasi (MX), (v) obunalar (V2), (g) belgilangan &quot;Reklama&quot; o'rinlari (V2), (d) hamkorliklar (V3). <strong>Xavfsizlik funksiyalari hech qachon pullik emas.</strong> 🟢 DECIDED. Barcha foizlar 🧪 BETA TEST va admin paneldan boshqariladigan sozlama (2.5).</li>
++<li><strong>Chatlar kompaniya uchun ko'rinadi, lekin shaffof va nazoratli:</strong> avtomatik tekshiruv hamma chatda, inson moderator faqat report/SOS/dispute/flag holatida va har ochilish audit logga yoziladi. Foydalanuvchi buni oldindan biladi va alohida rozilik beradi. Yashirin kuzatuv yo'q. 🟢 DECIDED (tamoyil) · ⚖️ LEGAL REVIEW (rozilik matni, saqlash muddati, L3 asoslari). Avtomatik kontakt aniqlash TZ §15 da &quot;keyingi bosqich&quot; deb yozilgan (18.C, 17-bo'lim #8).</li>
++<li><strong>Pul platforma orqali aylanadi</strong> (hold → meeting → payout). 🟢 DECIDED. To'lov tartibi (Variant A: pre-authorization / Variant B: qabul qilgach to'lash): <strong>🟡 TBD — payment provider verification required.</strong></li>
++<li><strong>Shartnoma 3 qatlamli:</strong> umumiy shartlar + har booking uchun mini-contract + companion/vendor uchun alohida kelishuv. Muhim qoidalar bitta checkbox ichiga yashirilmaydi. 🟢 DECIDED (tuzilma) · ⚖️ LEGAL REVIEW (matnlar)</li>
++<li><strong>Til:</strong> O'zbek (lotin) + Rus tili MC da majburiy, ingliz tili V2. 🟢 DECIDED</li>
++<li><strong>MVP ikkiga bo'lingan:</strong> <strong>MC</strong> (companion loop) va <strong>MX</strong> (gifts/vendor). 🟢 DECIDED (13-bo'lim)</li>
++<li><strong>Customer verification (FINAL):</strong> browse/search uchun telefon OTP yetarli; <strong>booking uchun ID + selfie MAJBURIY.</strong> Companion va vendor: ID + selfie + kontent tasdig'i. 🟢 DECIDED (3.3)</li>
++<li><strong>SOS:</strong> har doim kafolatlangan qismi = ishonchli kontakt + favqulodda raqamlar + joylashuv ulashish. Yondo jamoasining jonli javobi faqat operatsion qamrov tasdiqlansa ko'rsatiladi. 🟢 DECIDED (yondashuv) · 🟡 <strong>TBD — operational safety coverage</strong> (3.6)</li>
++<li><strong>Admin rollari:</strong> Support, <strong>Verification Agent</strong>, Moderator, Safety Officer, Finance, Super Admin. ID/selfie va verification navbati <strong>faqat Verification Agent</strong> ga tegishli. 🟢 DECIDED (3.2)</li>
++<li><strong>MC scope tozalash:</strong> Explore xaritasi V2; intro video V2; Surprise (Home kirish nuqtasi va Builder) faqat V2; Explore'da &quot;faqat Verified&quot; filtri yo'q (companionlar hammasi Verified). 🟢 DECIDED</li>
++<li><strong>Dark mode:</strong> MC/MX faqat light (Roadmap Phase 3), tokenlar dark-ready, dark mode V2. 🟢 DECIDED</li>
++</ol>
++<hr>
++<h2>1. UX strategiya</h2>
++<p><strong>Mahsulot yadrosi:</strong> Discover → Trust → Book → Meet → Review → Rebook.</p>
++<table>
++<thead>
++<tr>
++<th>Tamoyil</th>
++<th>Nimani anglatadi</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td>Ishonch birinchi</td>
++<td>Har profil va kartada verification ko'rinadi. Ishonch signali bezak emas, tartiblash va companion sozlamalari omili</td>
++</tr>
++<tr>
++<td>Xavfsizlik doim 1 teginishda</td>
++<td>Aktiv booking paytida SOS har ekranda</td>
++</tr>
++<tr>
++<td>Pul shaffofligi</td>
++<td>Narx uchun yagona &quot;Jami&quot; jadvali, yashirin to'lov yo'q</td>
++</tr>
++<tr>
++<td>&quot;Companion&quot; ma'nosi aniq</td>
++<td>Onboarding, profil va booking'da &quot;ijtimoiy hamrohlik: kafe, sayr, kino, suhbat&quot; deb tushuntiriladi. Romantik/intim tasvir va so'zlar yo'q</td>
++</tr>
++<tr>
++<td>Kam qadam</td>
++<td>Har wizard qadamida bitta qaror</td>
++</tr>
++<tr>
++<td>Sekin internetga chidamlilik</td>
++<td>Skeleton, kesh, kichik rasmlar</td>
++</tr>
++</tbody>
++</table>
++<p><strong>Vizual til:</strong> iliq neytral fon, bitta asosiy rang (chuqur fayruza-yashil), iliq aksent (shaftoli), yumshoq radius, ko'p bo'sh joy, yapon/koreys minimalizmiga xos toza tipografiya. Pushti/ko'k gender kodlashi yo'q. Rasmlar: yorug', tabiiy, ochiq joylarda; ekspluatatsion ohang yo'q.</p>
++<p><strong>Dizayn xilma-xilligi (bitta tizim ichida)</strong> 🧪 BETA TEST (vizual yo'nalish wireframe'dan keyin tanlanadi; development'ni bloklamaydi, 17-bo'lim):</p>
++<ul>
++<li><strong>3 ta vizual yo'nalish</strong> Figma'da yonma-yon taqqoslanadi (wireframe'dan keyin), bittasi tanlanadi:
++<ul>
++<li><strong>A. Iliq minimal:</strong> fayruza-yashil + shaftoli (hujjatdagi asosiy variant).</li>
++<li><strong>B. Yorug' pastel:</strong> yumshoq ko'k-yashil va lavanda-kumush, gender-neutral, yengil va havodor.</li>
++<li><strong>C. Toza kontrast:</strong> to'q matn + bitta yorqin aksent (limon-yashil), yoshlarga yaqinroq.</li>
++</ul>
++</li>
++<li><strong>Foydalanuvchi tanlaydigan aksent mavzular (V2):</strong> 4–5 ta rang mavzusi tokenlar orqali almashadi. Har mavzuda kontrast ≥ 4.5:1 saqlanadi.</li>
++<li><strong>Kategoriya kayfiyati:</strong> kafe, sayr, kino, sovg'a bo'limlariga o'z rang urg'usi va illyustratsiya beriladi. Ko'rinish xilma-xil, tuzilma bir xil.</li>
++<li><strong>Mavsumiy mavzular:</strong> Navro'z, 8-mart, tug'ilgan kun kabi banner va gift bo'limlari uchun; asosiy komponentlar o'zgarmaydi.</li>
++<li><strong>Companion kartasi:</strong> MC da 2 layout (katta foto, ixcham); xarita kartasi V2. Ma'lumot tartibi bir xil.</li>
++<li><strong>Doim o'zgarmaydigan elementlar:</strong> SOS, ishonch belgilari (Verified/Trusted/New), status belgilari, narx jadvali va xavfsizlik ogohlantirishlari har mavzuda bir xil ko'rinadi, chunki ishonch shunga tayanadi.</li>
++</ul>
++<p><strong>Madaniy kontekst (yuqori xavf):</strong> kategoriya noto'g'ri tushunilsa obro' va huquqiy xavf katta. Shuning uchun: 18+ cheklov, faqat jamoat joylari, profil foto moderatsiyasi (ochiq-sochiq kiyim/poza taqiqi), marketing matnlarida kalit so'zlar nazorati.</p>
++<hr>
++<h2>2. Biznes model (kompaniya foydasi)</h2>
++<blockquote>
++<p>🧪 <strong>BETA TEST.</strong> Bu bo'limdagi barcha foizlar va tariflar <strong>configurable business hypothesis</strong>: qat'iy qoida emas, boshlang'ich taxmin. Ular mahsulotda qattiq yozilmaydi va keyinchalik admin paneldan boshqariladi (2.5). TZ ham &quot;aniq foizlar keyin&quot; deydi.</p>
++</blockquote>
++<p><strong>Narx belgilash qoidasi</strong> 🟢 DECIDED: xizmat narxini companion (va mahsulot narxini vendor) o'zi belgilaydi. Yondo kelishilgan summadan komissiya oladi. Shaffoflik uchun:</p>
++<ul>
++<li>Companion so'rov kartasida va daromad ekranida <strong>komissiyadan keyingi sof summani (payout)</strong> ko'radi.</li>
++<li>Customer checkoutda xizmat narxi va (agar alohida olinsa) &quot;Platforma xizmati&quot; qatorini ko'radi; komissiya yashirin qo'shilmaydi.</li>
++<li>Narx bookingdan oldin tasdiqlanadi va contract ekranida qulflanadi; keyin o'zgartirib bo'lmaydi.</li>
++<li>Komissiya foizi companion/vendor kelishuvida aniq yozilgan bo'ladi (o'zgarsa oldindan xabar beriladi). Mavjud booking yaratilgan paytdagi foiz bilan hisoblanadi.</li>
++</ul>
++<h3>2.1 Daromad manbalari</h3>
++<table>
++<thead>
++<tr>
++<th>#</th>
++<th>Manba</th>
++<th>Qanday ishlaydi</th>
++<th>Faza</th>
++<th>Status</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td>1</td>
++<td><strong>Booking komissiyasi (ikki tomonlama)</strong></td>
++<td>Customerdan xizmat haqi (checkoutda &quot;Platforma xizmati&quot; qatori) + companion daromadidan komissiya ushlanadi. Foizlar: 2.1a</td>
++<td>MC</td>
++<td>🟢 model · 🧪 foizlar</td>
++</tr>
++<tr>
++<td>2</td>
++<td><strong>Bekor qilish/no-show ulushi</strong></td>
++<td>Bekor qilish jarimasining bir qismi platformaga, qolgani zarar ko'rgan tomonga</td>
++<td>MC</td>
++<td>🟡 TBD (jarima siyosati, 17-bo'lim)</td>
++</tr>
++<tr>
++<td>3</td>
++<td><strong>Gift/gul komissiyasi</strong></td>
++<td>Vendor sotuvidan komissiya + yetkazib berish uchun belgilangan tarif</td>
++<td>MX</td>
++<td>🟢 model · 🧪 foizlar</td>
++</tr>
++<tr>
++<td>4</td>
++<td><strong>Companion Pro obuna</strong> (oyiga)</td>
++<td>Statistika, profilni ko'tarish kreditlari, kalendar integratsiyasi, kengaytirilgan portfolio. <strong>Reyting yoki trust'ni sotib bo'lmaydi</strong></td>
++<td>V2</td>
++<td>🧪 BETA TEST</td>
++</tr>
++<tr>
++<td>5</td>
++<td><strong>Yondo Plus (customer obuna)</strong></td>
++<td>Kamaytirilgan xizmat haqi, ustuvor qo'llab-quvvatlash, kelgusi tadbirlarga erta kirish, Book Again tezlashtirish. <strong>Safety funksiyalari hamma uchun bepul</strong></td>
++<td>V2</td>
++<td>🧪 BETA TEST</td>
++</tr>
++<tr>
++<td>6</td>
++<td><strong>Promoted profil / &quot;Reklama&quot; o'rni</strong></td>
++<td>Companion yoki vendor pul to'lab ro'yxatda ko'rinadi. Faqat Trusted/Verified. Aniq &quot;Reklama&quot; yorlig'i, ro'yxatda cheklangan zichlik</td>
++<td>V2</td>
++<td>🧪 BETA TEST</td>
++</tr>
++<tr>
++<td>7</td>
++<td><strong>Vendor ko'tarilgan listing</strong></td>
++<td>Vendor mahsulotini gift bo'limida yuqoriga chiqaradi</td>
++<td>V2</td>
++<td>🧪 BETA TEST</td>
++</tr>
++<tr>
++<td>8</td>
++<td><strong>Hamkor kafe/kino/tadbir komissiyasi</strong></td>
++<td>&quot;Tavsiya etilgan joylar&quot;dan bron/chegirma orqali</td>
++<td>V3</td>
++<td>🧪 BETA TEST</td>
++</tr>
++<tr>
++<td>9</td>
++<td><strong>Korporativ/event paketlar</strong></td>
++<td>B2B buyurtmalar</td>
++<td>V3</td>
++<td>🧪 BETA TEST</td>
++</tr>
++</tbody>
++</table>
++<h3>2.1a Boshlang'ich gipotezalar (configurable business hypothesis)</h3>
++<table>
++<thead>
++<tr>
++<th>Parametr</th>
++<th>Boshlang'ich gipoteza</th>
++<th>Kim boshqaradi</th>
++<th>Qanday sinaladi</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td>Customer xizmat haqi</td>
++<td>~8–12%</td>
++<td>Finance + Super Admin (ikki kishi)</td>
++<td>Beta'da 2–3 qiymat (A/B) va konversiya ta'siri</td>
++</tr>
++<tr>
++<td>Companion komissiyasi</td>
++<td>~15–20%</td>
++<td>Finance + Super Admin</td>
++<td>Companion churn va supply o'lchanadi</td>
++</tr>
++<tr>
++<td>Vendor komissiyasi (MX)</td>
++<td>~10–15%</td>
++<td>Finance + Super Admin</td>
++<td>Vendor faolligi</td>
++</tr>
++<tr>
++<td>Yetkazib berish tarifi (MX)</td>
++<td>Belgilangan tarif</td>
++<td>Finance</td>
++<td>Real xarajat bilan solishtiriladi</td>
++</tr>
++<tr>
++<td>Bekor qilish jarimasi va ulushlar</td>
++<td>🟡 TBD (biznes model tasdiqlangandan keyin)</td>
++<td>Finance + Super Admin</td>
++<td>17-bo'lim</td>
++</tr>
++</tbody>
++</table>
++<p><strong>Qoidalar:</strong> qiymatlar kodga/ekranlarga qattiq yozilmaydi; ekranlar ularni sozlamadan oladi. O'zgartirish ikki kishi tasdig'i bilan, kuchga kirish sanasi bilan, versiyalanadi. Foydalanuvchilarga oldindan xabar beriladi, mavjud bookinglar eski qiymat bilan hisoblanadi (contractda qulflangan).</p>
++<h3>2.2 Daromadni himoya qilish (marketplace'ning eng katta xavfi — &quot;chetga chiqib ketish&quot;)</h3>
++<ul>
++<li>Chatda telefon/Telegram/havola avtomatik maskalanadi (&quot;Kontakt Yondo tashqarisida ulashilmaydi&quot;). MC da rejalashtirilgan, lekin TZ §15 buni &quot;keyingi bosqich&quot; deb yozgan: 17-bo'lim #8.</li>
++<li>Faqat platforma orqali qilingan booking: pul qaytarish qoidalari, sharh, SOS, dispute himoyasi. (Sug'urta va'da qilinmaydi.)</li>
++<li>Companion uchun: payout faqat platformada, reyting va &quot;Trusted&quot; belgisi faqat platformadagi bookinglardan to'planadi.</li>
++<li>Qayta booking (Book Again) bir tegishda: chetga chiqish sababini yo'qotadi.</li>
++<li>Qoidani takror buzsa: ogohlantirish → cheklov → to'xtatish (3.9-bo'lim).</li>
++</ul>
++<h3>2.3 Foydalanuvchini &quot;sotib olinadigan ishonch&quot;dan himoya qilish (qat'iy qoidalar)</h3>
++<ul>
++<li>Verified belgisi hech qachon sotilmaydi.</li>
++<li>Reklama pullik ko'rinishga ega bo'lsa ham reportlar/blok/trust filtrlari ustidan ustun kelmaydi.</li>
++<li>Sponsorlangan natija doim belgilangan, reklama-tarmoqlari (uchinchi tomon) MC/MX da yo'q, chunki maxfiylik va obro'. Reklama o'rinlari V2 (⚖️ LEGAL REVIEW: reklama belgilash talablari).</li>
++</ul>
++<h3>2.4 Foyda ko'rsatkichlari (admin analytics'da)</h3>
++<p>GMV, take rate, booking komissiyasi, repeat rate, chetga chiqish signali (chatdagi kontakt urinishlari / booking), refund/dispute ulushi, companion supply/demand nisbati, LTV. MX dan: gift attach rate. V2 dan: obuna konversiyasi.</p>
++<h3>2.5 Sozlanadigan parametrlar reyestri (admin paneldan boshqariladi) 🧪 BETA TEST</h3>
++<p>Hujjatdagi raqamlarning barchasi boshlang'ich taxmin. Ular ekranlarga qattiq yozilmaydi va admin panelning <strong>Sozlamalar</strong> bo'limidan (Super Admin + Finance/Safety, ikki kishi tasdig'i, versiyalangan) boshqariladi.</p>
++<table>
++<thead>
++<tr>
++<th>Guruh</th>
++<th>Parametr</th>
++<th>Boshlang'ich taxmin</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td>Pul</td>
++<td>Customer xizmat haqi, companion/vendor komissiyasi, yetkazib berish tarifi</td>
++<td>2.1a</td>
++</tr>
++<tr>
++<td>Pul</td>
++<td>Bekor qilish jarimasi va vaqt oynalari, no-show qoidasi</td>
++<td>🟡 TBD</td>
++</tr>
++<tr>
++<td>Pul</td>
++<td>To'lov oynasi (Variant B)</td>
++<td>30 daqiqa</td>
++</tr>
++<tr>
++<td>Pul</td>
++<td>Payout ushlab turish muddati (uchrashuvdan keyin)</td>
++<td>🟡 TBD (17-bo'lim)</td>
++</tr>
++<tr>
++<td>Booking</td>
++<td>Companion javob muddati</td>
++<td>2 soat</td>
++</tr>
++<tr>
++<td>Booking</td>
++<td>Kechikish / no-show tugmalari paydo bo'lish vaqti</td>
++<td>10 / 20 daqiqa</td>
++</tr>
++<tr>
++<td>Check-in</td>
++<td>GPS masofa chegarasi</td>
++<td>~150 m</td>
++</tr>
++<tr>
++<td>Sharh</td>
++<td>Sharh oynasi ochilishi / yopilishi</td>
++<td>2 soat / 7 kun</td>
++</tr>
++<tr>
++<td>Sharh</td>
++<td>&quot;Yangi&quot; belgisi chegarasi</td>
++<td>3 tadan kam sharh</td>
++</tr>
++<tr>
++<td>Trust</td>
++<td>Trusted mezonlari (tugagan booking soni, bekor qilish darajasi, reyting)</td>
++<td>≥5 booking va boshqalar</td>
++</tr>
++<tr>
++<td>Chat</td>
++<td>Chat faol qolish davri (booking tugagandan keyin)</td>
++<td>24 soat</td>
++</tr>
++<tr>
++<td>Chat</td>
++<td>Chat arxivi muddati</td>
++<td>⚖️ LEGAL REVIEW</td>
++</tr>
++<tr>
++<td>Sanksiya</td>
++<td>Vaqtincha to'xtatish muddatlari</td>
++<td>7 kun (namuna)</td>
++</tr>
++<tr>
++<td>SOS</td>
++<td>Ushlab turish / hisoblagich</td>
++<td>3 sek / 5 sek</td>
++</tr>
++<tr>
++<td>SOS</td>
++<td>Safety coverage rejimi</td>
++<td>🟡 TBD (3.6)</td>
++</tr>
++<tr>
++<td>Verification</td>
++<td>SLA (tekshiruv vaqti)</td>
++<td>🟡 TBD (17-bo'lim)</td>
++</tr>
++</tbody>
++</table>
++<hr>
++<h2>3. Xavfsizlik, chat nazorati va aniqlik tizimi</h2>
++<h3>3.1 Chat nazorati — 3 darajali model</h3>
++<blockquote>
++<p>🟢 DECIDED (shaffoflik tamoyili: yashirin kuzatuv yo'q) · ⚖️ <strong>LEGAL REVIEW REQUIRED</strong> (chat tekshiruvi, rozilik matni, saqlash muddati, L3 kirish asoslari). Tasdiqlanmaguncha bu bo'lim final siyosat emas; UI matnlari placeholder.</p>
++</blockquote>
++<table>
++<thead>
++<tr>
++<th>Daraja</th>
++<th>Kim ko'radi</th>
++<th>Qachon</th>
++<th>Izoh</th>
++<th>Faza</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td><strong>L1 Avtomatik</strong></td>
++<td>Tizim</td>
++<td>Har xabar</td>
++<td>Kontakt (telefon, @handle, havola), haqorat, tahdid, taqiqlangan xizmat kalit so'zlari, tasvirda nomaqbul kontent. Natija: maskalash, ogohlantirish, flag</td>
++<td>MC (TZ §15 avtomatik kontakt aniqlashni &quot;keyingi bosqich&quot; deydi: 17-bo'lim #8)</td>
++</tr>
++<tr>
++<td><strong>L2 Moderator navbati</strong></td>
++<td>Moderator</td>
++<td>Avtomatik flag, report</td>
++<td>Faqat flag qilingan xabar + atrofidagi ±10 xabar</td>
++<td>MC</td>
++</tr>
++<tr>
++<td><strong>L3 To'liq kirish</strong></td>
++<td>Safety Officer</td>
++<td>SOS, og'ir report, dispute, qonuniy so'rov</td>
++<td>Sabab majburiy, ikki kishi tasdig'i (og'ir holatda), audit logga yoziladi</td>
++<td>MC</td>
++</tr>
++</tbody>
++</table>
++<p><strong>Foydalanuvchi uchun shaffoflik (majburiy):</strong></p>
++<ul>
++<li>Chat tepasida doimiy, yopib bo'lmaydigan kichik yozuv: <em>&quot;Xavfsizlik uchun bu suhbat avtomatik tekshiriladi. Report yoki xavfli holatda Yondo mas'ul xodimlari ko'rishi mumkin.&quot;</em></li>
++<li>Ro'yxatdan o'tishda <strong>alohida</strong> rozilik (4.3-bo'lim), umumiy checkboxdan ajratilgan.</li>
++<li>Sozlamalarda: &quot;Chatlar qanday tekshiriladi&quot; sahifasi.</li>
++</ul>
++<p><strong>Saqlash:</strong> chat booking tugagach 24 soat faol (report oynasi), keyin faqat o'qish. Arxiv muddati <strong>⚖️ LEGAL REVIEW</strong> (masalan 12 oy, dispute/report bo'lsa uzaytiriladi: faqat namuna). Qiymat sozlamada (2.5).</p>
++<p><strong>Cheklovlar:</strong> ovozli qo'ng'iroq MC/MX da yo'q, maskalangan qo'ng'iroq V2. Chatda rasm yuborish bor (MC, TZ §15), lekin avtomatik tekshiruvdan o'tadi. Joylashuv: faqat uchrashuv nuqtasi (MC) va aktiv booking davomida jonli ulashish (faqat ishonchli kontaktga, ⚖️ LEGAL REVIEW).</p>
++<p><strong>Platformadan tashqari muloqotga yo'l qo'ymaslik (Telegram, WhatsApp, telefon raqami)</strong> — MC, 🟡 TBD (TZ §15 bilan farq):</p>
++<ul>
++<li>Xabar <strong>yetkazilishidan oldin</strong> tekshiriladi. Kontakt aniqlansa, qabul qiluvchiga u yetib bormaydi: kontakt qismi <code>***</code> bilan almashtiriladi yoki xabar to'liq to'xtatiladi. Qabul qiluvchi faqat neytral tizim yozuvini ko'radi (&quot;Xabarning bir qismi qoidaga ko'ra yashirildi&quot;).</li>
++<li>Yuboruvchiga darhol tushuntiriladi: <em>&quot;Xavfsizlik va to'lov himoyasi uchun kontaktlar ilova ichida ulashilmaydi. Suhbatni Yondo chatida davom ettiring.&quot;</em></li>
++<li>Takroriy urinishlar zinasi: 1-marta ogohlantirish → 2-marta chatni qisqa muddatga cheklash → 3-marta akkauntni vaqtincha to'xtatish (masalan 7 kun, sozlama) → keyingisida uzoq muddat yoki ban. Har bosqichda sabab va apellyatsiya yo'li ko'rsatiladi.</li>
++<li>Bu <strong>qoida buzilishi</strong> deb ataladi, ilovada &quot;jinoyat&quot; deb yozilmaydi (huquqiy jihatdan noto'g'ri va tortishuv keltiradi). Haqiqiy jinoiy holatlar (firibgarlik, tahdid, shantaj) alohida, huquqni muhofaza organlariga murojaat yo'li bilan ko'riladi.</li>
++<li>Istisnolar: SOS, favqulodda raqamlar va ishonchli kontaktga ulashish hech qachon bloklanmaydi.</li>
++<li>Aloqa zarur bo'lganda ilova ichi vositalari bor: &quot;Men shu yerdaman&quot;, uchrashuv nuqtasi ulashish, tezkor javoblar; V2 da maskalangan qo'ng'iroq.</li>
++<li>Noto'g'ri bloklashni kamaytirish: narx, vaqt va sana kabi raqamlar kontakt deb hisoblanmasligi kerak; xato bloklash uchun &quot;Bu xato&quot; tugmasi.</li>
++</ul>
++<p><strong>So'zlar lug'ati va foto moderatsiyasi</strong> (MC):</p>
++<ul>
++<li><strong>Haqorat lug'ati:</strong> admin paneldagi alohida &quot;So'zlar lug'ati&quot; bo'limida boshqariladi (uz lotin, uz kirill, rus, translit va harfi almashtirilgan yozuvlar). Xabar chatga tushishidan oldin tekshiriladi: yengil so'kish, ogohlantirish va yumshatish; tahdid, haqorat va shantaj, flag va moderator navbati. Ro'yxat qo'lda to'ldirilib boriladi, Moderator so'z qo'shishi/olib tashlashi mumkin.</li>
++<li><strong>Kontakt va taqiqlangan xizmat so'zlari</strong> haqoratdan alohida ro'yxatlarda turadi (yuqoridagi tashqi muloqot qoidasi va 3.8).</li>
++<li><strong>Fotosuratlar:</strong> oddiy, kundalik va toza suratlar avtomatik o'tadi (ortiqcha kutish yo'q). Faqat ochiq-sochiq, jinsiy ishorali, boshqa odamniki yoki hujjat/kontakt yozilgan suratlar avtomatik flag qilinib Moderatorga tushadi. Bu chegara yumshatilmaydi: Yondo escort platformasi emasligini belgilaydigan asosiy qoida shu (TZ §1, §19). ⚖️ LEGAL REVIEW: rasm huquqlari va foto litsenziyasi.</li>
++</ul>
++<p><strong>⚖️ LEGAL REVIEW REQUIRED:</strong> shaxsiy ma'lumotlar (chat, joylashuv, ID) O'zbekiston qonunchiligi (shaxsiy ma'lumotlar to'g'risidagi qonun, lokalizatsiya talablari) bo'yicha ish ko'radi. Server joylashuvi, rozilik matni va saqlash muddati yurist bilan kelishilishi shart. Umumiy ro'yxat: 4.4.</p>
++<h3>3.2 Admin rollari va ma'lumotga kirish (nazorat qanday ta'minlanadi) 🟢 DECIDED</h3>
++<p>Admin hamma narsani ko'radi, lekin <strong>rol bo'yicha</strong>. Verification alohida rolga biriktirilgan; Moderator verification bilan shug'ullanmaydi.</p>
++<table>
++<thead>
++<tr>
++<th>Rol</th>
++<th>Ko'radi</th>
++<th>Qila oladi</th>
++<th>Ko'rmaydi</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td><strong>Support</strong></td>
++<td>Booking, foydalanuvchi profili (maskalangan), ticketlar</td>
++<td>Yordam, ichki tizim orqali xabar, ticket yopish</td>
++<td>ID/selfie, chat (faqat foydalanuvchi ulashgan parcha), to'lov tafsilotlari</td>
++</tr>
++<tr>
++<td><strong>Verification Agent</strong></td>
++<td><strong>Verification navbati:</strong> ID rasm, selfie, ism va tug'ilgan sana mosligi, takror-ID belgisi</td>
++<td>ID/selfie ni <strong>Tasdiqlash / Rad etish (sabab shabloni) / Qayta so'rash</strong>; shubhali holatni Moderator yoki Safety Officer'ga eskalatsiya qilish</td>
++<td>Chat, to'lov, report tarixi (faqat eskalatsiya belgisi), boshqa bo'limlar</td>
++</tr>
++<tr>
++<td><strong>Moderator</strong></td>
++<td>Reportlar, flag qilingan chat parchalari (L2), companion/vendor <strong>profil kontenti</strong> (foto, bio, do'kon kontenti), sharhlar, so'zlar lug'ati</td>
++<td>Kontentni tasdiqlash/rad etish, Warn, Restrict, Suspend (vaqtincha), sharhni olib tashlash, dispute qarori tayyorlash</td>
++<td><strong>ID/selfie (hech qachon)</strong>, to'lov ma'lumotlari, L3 chat</td>
++</tr>
++<tr>
++<td><strong>Safety Officer</strong></td>
++<td>SOS hodisalari, L3 chat, jonli joylashuv (faqat SOS'da), og'ir reportlar</td>
++<td>Favqulodda choralar, akkauntni zudlik bilan cheklash, huquqni muhofaza organlari bilan aloqa</td>
++<td>To'lov sozlamalari, ID/selfie</td>
++</tr>
++<tr>
++<td><strong>Finance</strong></td>
++<td>To'lovlar, payoutlar, refundlar</td>
++<td>Payout ushlab turish/chiqarish, refund, komissiya parametrlari (Super Admin bilan)</td>
++<td>ID/selfie, chat</td>
++</tr>
++<tr>
++<td><strong>Super Admin</strong></td>
++<td>Hammasi + rollar</td>
++<td>Ban (ikki kishi tasdig'i), siyosat, rollarni boshqarish, sozlamalar</td>
++<td>— (har harakat auditda)</td>
++</tr>
++</tbody>
++</table>
++<p><strong>Ikki darvoza qoidasi:</strong> companion (va MX da vendor) faqat ikkala tasdiqdan keyin faollashadi: (1) shaxs tasdig'i (Verification Agent), (2) profil/do'kon kontenti tasdig'i (Moderator). TZ §39 dagi approve/reject shu ikki darvoza bo'yicha bo'lingan.</p>
++<p><strong>Hisob holatlari (TZ §40) va kim o'zgartiradi:</strong></p>
++<table>
++<thead>
++<tr>
++<th>Holat</th>
++<th>Kim belgilaydi</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td>active</td>
++<td>Tizim (ikkala darvoza o'tgach)</td>
++</tr>
++<tr>
++<td>verification pending</td>
++<td>Tizim (ID/selfie yuborilgach); tugatuvchi: Verification Agent</td>
++</tr>
++<tr>
++<td>restricted</td>
++<td>Moderator, Safety Officer</td>
++</tr>
++<tr>
++<td>suspended</td>
++<td>Moderator (vaqtincha), Safety Officer (zudlik bilan)</td>
++</tr>
++<tr>
++<td>banned</td>
++<td>Super Admin (ikki kishi tasdig'i)</td>
++</tr>
++</tbody>
++</table>
++<p><strong>Umumiy qoidalar:</strong> har harakat audit logga; ban va katta refund uchun 4 ko'z (ikki kishi); sezgir ma'lumot (ID rasm) blurlangan, &quot;Ochish&quot; bosilsa sabab so'raladi.</p>
++<p><strong>ID/selfie qoidasi:</strong> ID va selfie <strong>faqat Verification Agent</strong> ko'radi. Huquqiy majburiy so'rov (sud, huquqni muhofaza organi) tartibi alohida jarayon: <strong>⚖️ LEGAL REVIEW</strong>, oddiy rol huquqi emas.</p>
++<p><strong>Xodimlar va foydalanuvchi ma'lumotlari (eng kam huquq tamoyili):</strong></p>
++<ul>
++<li>Standartda telefon, ID rasm va aniq manzil maskalangan (masalan <code>+998 ** *** ** 45</code>). Ochish faqat mos rol va yozilgan sabab bilan mumkin.</li>
++<li>Aniq joylashuv faqat Safety Officer'ga, faqat SOS hodisasi ichida ochiladi. Support va Finance bularni ko'rmaydi.</li>
++<li>Ochilgan ma'lumotda xodim identifikatori suv belgisi sifatida turadi; nusxalash va eksport cheklangan.</li>
++<li>Foydalanuvchiga xodimning ismi ko'rsatilmaydi: &quot;Yondo qo'llab-quvvatlash&quot; va operator raqami (masalan #A-1042). Ichki audit logda esa har harakat aniq xodimga bog'liq, ya'ni anonimlik faqat foydalanuvchi ko'zi uchun, javobgarlikni yo'qotmaydi.</li>
++<li>Xodimlarga foydalanuvchi bilan shaxsiy kanallar (Telegram, WhatsApp, telefon) orqali bog'lanish taqiqlanadi; faqat ichki tizim orqali.</li>
++<li>⚖️ LEGAL REVIEW: xodimlar kirish asoslari, L3 ochish sharti va audit saqlash muddati.</li>
++</ul>
++<h3>3.3 Aniqlik: verification va trust</h3>
++<p><strong>Verification darajalari 🟢 DECIDED (FINAL):</strong></p>
++<table>
++<thead>
++<tr>
++<th>Daraja</th>
++<th>Talab</th>
++<th>Nima mumkin</th>
++<th>Faza</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td><strong>L0 Browse</strong></td>
++<td>Telefon OTP</td>
++<td>Home, qidiruv, filtr, companion profillarini ko'rish, favorite. <strong>Booking va booking-chat yo'q</strong></td>
++<td>MC</td>
++</tr>
++<tr>
++<td><strong>L1 Verified customer</strong></td>
++<td>L0 + <strong>ID + selfie</strong> (Verification Agent tasdig'i)</td>
++<td>Companion booking, booking chat, uchrashuv, sharh</td>
++<td>MC</td>
++</tr>
++<tr>
++<td><strong>Companion</strong></td>
++<td>ID + selfie + profil kontenti tasdig'i (Moderator)</td>
++<td>Profil ro'yxatda ko'rinadi, so'rov oladi</td>
++<td>MC</td>
++</tr>
++<tr>
++<td><strong>Vendor</strong></td>
++<td>Biznes ma'lumotlari + ID + selfie + do'kon kontenti tasdig'i</td>
++<td>Do'kon ko'rinadi</td>
++<td>MX</td>
++</tr>
++</tbody>
++</table>
++<ul>
++<li><strong>Booking gate:</strong> L0 foydalanuvchi &quot;Bron qilish&quot; ni bossa, wizard o'rniga verification sheet chiqadi. Tasdiqlangach qoralama booking tiklanadi (8.1).</li>
++<li><strong>Pending holat:</strong> qidiruv va ko'rish ishlaydi, booking bloklangan, tepada aniq holat kartasi.</li>
++<li>Yosh 18+ ID bilan tasdiqlanadi; ro'yxatdan o'tishda kiritilgan tug'ilgan sana ID bilan solishtiriladi, mos kelmasa rad/qayta urinish. ⚖️ LEGAL REVIEW: minimal yosh va yosh tekshiruvi qoidalari.</li>
++<li>Bitta ID — bitta akkaunt.</li>
++<li>⚖️ <strong>LEGAL REVIEW:</strong> ID va selfie (biometrik ma'lumot) qayta ishlash, roziligi va saqlash muddati.</li>
++<li>🟡 <strong>TBD:</strong> tekshiruv usuli (qo'lda Verification Agent / yordamchi avtomatik moslash) va SLA. Ekranlar ikkalasiga tayyor (10.4, 10.27).</li>
++<li>🟡 <strong>TBD:</strong> MX da yakka gift buyurtma (booking'siz) uchun L0 yetarlimi (17-bo'lim).</li>
++</ul>
++<p><strong>Trust belgilari (foydalanuvchiga ko'rinadigan, TZ §14):</strong></p>
++<table>
++<thead>
++<tr>
++<th>Belgi</th>
++<th>Mezon (🧪 sozlanadigan gipoteza)</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td>✓ <strong>Verified</strong></td>
++<td>ID + selfie tasdiqlangan. Barcha companionlar va booking qila oladigan barcha customerlar shu darajada. Bu <strong>kirish shartidir</strong>, farqlovchi emas</td>
++</tr>
++<tr>
++<td>★ <strong>Trusted</strong></td>
++<td>Verified + ≥5 tugagan booking + past bekor qilish + reyting yuqori + jiddiy report yo'q</td>
++</tr>
++<tr>
++<td>◇ <strong>New</strong></td>
++<td>Verified, lekin 5 tadan kam booking</td>
++</tr>
++</tbody>
++</table>
++<p>Trusted qoidasi <strong>oddiy va qoidaga asoslangan</strong> bo'lishi kerak. Murakkab Trust Score TZ §45 bo'yicha MVP tashqarisida (V2). Ichki risk/fraud ball hech qachon ko'rsatilmaydi. Bekor qilish xulq-atvori matn bilan: &quot;Kamdan-kam bekor qiladi&quot; (foizsiz).</p>
++<h3>3.4 Aniq reyting va sharh (fake/revenge ni kamaytirish)</h3>
++<p><strong>MC:</strong></p>
++<ul>
++<li>Sharh faqat <strong>ikkala tomon check-in qilgan va Start/End Meeting bosilgan</strong> bookingdan keyin; har booking uchun har tomondan bitta sharh.</li>
++<li>Sharh oynasi: tugagandan 2 soatdan keyin ochiladi (sovutish davri), 7 kun ichida yopiladi (sozlama).</li>
++<li><strong>Ikki tomonlama yashirin (blind):</strong> ikkalasi yuborguncha yoki muddat tugaguncha hech kim ko'rmaydi.</li>
++<li>Sharh tahrirlanmaydi; noto'g'ri bo'lsa &quot;Sharhga shikoyat&quot; → Moderator.</li>
++<li>&quot;Tasdiqlangan booking&quot; yorlig'i har sharhda.</li>
++<li>Reyting: oddiy o'rtacha; 3 tadan kam sharhda raqam o'rniga &quot;Yangi&quot; ko'rsatiladi (sozlama).</li>
++<li>Private feedback: faqat Yondo'ga, ochiq ko'rinmaydi.</li>
++</ul>
++<p><strong>V2:</strong> Bayes tuzatilgan o'rtacha, bir juftlik uchun takror sharh vaznsizlanishi, shubhali naqshlarni (bir vaqtda ko'p 5 yulduz) avtomatik flag qilish.</p>
++<h3>3.5 Check-in va uchrashuv aniqligi</h3>
++<ol>
++<li>Uchrashuvdan 30 daqiqa oldin &quot;Uchrashuvga tayyorlanish&quot; kartasi (joy, ishonchli kontaktga ulashish taklifi).</li>
++<li><strong>&quot;Men shu yerdaman&quot;</strong> (TZ §12: ikkala tomon) — GPS tasdiqlash (uchrashuv nuqtasidan ~150 m ichida, sozlama) + qo'lda tasdiqlash imkoniyati. ⚖️ LEGAL REVIEW: joylashuvdan foydalanish roziligi.</li>
++<li>Ikki tomon ham kelganda <strong>Start Meeting.</strong> Qo'shimcha tasdiq sifatida <strong>4 xonali kod</strong> (customerda ko'rinadi, companion kiritadi): ikki odamning jismonan uchrashganini tasdiqlaydi va oflayn ham ishlaydi. Kod TZ da yo'q, qo'shimcha qatlam: 🧪 BETA TEST (ishqalanish yuqori bo'lsa ixtiyoriyga tushiriladi).</li>
++<li><strong>End Meeting</strong> — istalgan tomon; ikkinchi tomonga tasdiq so'raladi (2 daqiqa ichida javob bo'lmasa avtomatik yopiladi).</li>
++<li>Kechikish: 10 daqiqadan keyin &quot;Kechikyapman&quot; tugmasi, 20 daqiqadan keyin &quot;Boshqa tomon kelmadi&quot; (no-show report, TZ §22). Vaqtlar sozlama.</li>
++</ol>
++<h3>3.6 SOS 🟢 DECIDED (yondashuv) · 🟡 TBD — operational safety coverage</h3>
++<p><strong>Asosiy tamoyil:</strong> ilova mavjud bo'lmagan xizmatni va'da qilmaydi. 24/7 jonli xavfsizlik jamoasi hali tasdiqlanmagan, shuning uchun SOS ikki qismga bo'lingan.</p>
++<p><strong>Doim kafolatlangan (qamrovga bog'liq emas), TZ §18 bilan mos:</strong></p>
++<ol>
++<li>Ishonchli kontaktga SMS: booking tafsiloti + joylashuv havolasi.</li>
++<li>Ekranda favqulodda raqamlarga bir teginishlik qo'ng'iroq tugmalari (raqamlar ro'yxati 🟡 TBD: mahalliy raqamlarni tasdiqlash kerak; kontent sifatida boshqariladi).</li>
++<li>Joylashuvni ishonchli kontaktga ulashish (jonli havola).</li>
++<li><strong>&quot;Men xavfsizman&quot;</strong> tugmasi (kontaktga tinchlantiruvchi xabar yuboradi).</li>
++<li>Hodisa yozib qo'yiladi (keyingi ko'rib chiqish uchun). Real vaqtda javob <strong>kafolatlanmaydi.</strong></li>
++</ol>
++<p><strong>Faqat operatsion qamrov tasdiqlansa (Yondo jonli javobi):</strong></p>
++<table>
++<thead>
++<tr>
++<th>Qamrov rejimi</th>
++<th>Sozlama qiymati</th>
++<th>UI matni</th>
++<th>Ko'rsatiladigan elementlar</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td><strong>0 — Self-help</strong> (standart, hozirgi holat)</td>
++<td><code>coverage = none</code></td>
++<td><em>&quot;Ishonchli kontaktingizga xabar yuborildi. Zudlik bilan yordam uchun 102 / 103 ga qo'ng'iroq qiling. Yondo bu signalni keyin ko'rib chiqadi.&quot;</em></td>
++<td>Faqat kafolatlangan qism. <strong>&quot;Yondo jamoasi xabardor qilindi&quot;, &quot;yordam yo'lda&quot; kabi jumlalar yo'q</strong></td>
++</tr>
++<tr>
++<td><strong>1 — Ish soatlari</strong></td>
++<td><code>coverage = hours</code> (+ soat oralig'i)</td>
++<td>Soat ichida: <em>&quot;Yondo xavfsizlik jamoasi bilan bog'lanmoqdamiz&quot;</em>. Soatdan tashqarida: 0-rejim matni</td>
++<td>Soat ichida &quot;Aloqa holati&quot; kartasi</td>
++</tr>
++<tr>
++<td><strong>2 — 24/7 jonli</strong></td>
++<td><code>coverage = 24x7</code></td>
++<td><em>&quot;Yondo xavfsizlik jamoasi xabardor qilindi&quot;</em> + aloqa holati</td>
++<td>To'liq &quot;Aloqa holati&quot; ekrani</td>
++</tr>
++</tbody>
++</table>
++<ul>
++<li>Rejim admin panelda (Sozlamalar) Super Admin + Safety Officer ikki kishi tasdig'i bilan o'zgaradi; ekranlar shundan o'qiydi, bitta rejimga qattiq bog'lanmaydi.</li>
++<li>Xavfsizlik jamoasi qamrovi haqiqatan bo'lmaguncha rejim 2 yoqilmaydi. Bu operatsion tayyorlik (odamlar, navbat, protokol) tugaganidan keyingi qaror.</li>
++<li>Safety Center, onboarding va Terms matnlarida ham &quot;24/7 qo'llab-quvvatlash&quot; kabi jumlalar rejimdan mustaqil ishlatilmaydi.</li>
++<li><strong>Tasodifiy bosishdan himoya:</strong> bosib turish (3 sek) → tasdiqlash oynasi 5 soniyalik hisoblagich bilan (&quot;Bekor qilish&quot; katta tugma). Qiymatlar sozlama.</li>
++<li>Faqat aktiv booking (va 30 daqiqa oldin) davomida yuqori burchakda doimiy qalqon tugmasi.</li>
++<li>⚖️ LEGAL REVIEW: joylashuv ulashish roziligi; ishonchli kontakt (uchinchi shaxs) ma'lumotlarini saqlash va unga xabar yuborish.</li>
++</ul>
++<h3>3.7 Companion xavfsizlik sozlamalari</h3>
++<p>Companion tanlay oladi:</p>
++<ul>
++<li><strong>&quot;Faqat Trusted mijozlar&quot;</strong> (standart o'chiq; yoqilsa, New customerlar unga so'rov yubora olmaydi, buni companion va customer aniq ko'radi. 🧪 BETA TEST: platforma yangi bo'lgani uchun Trusted customerlar kam bo'ladi).</li>
++<li><strong>&quot;Faqat jamoat joylari&quot;</strong> (standart, o'chirib bo'lmaydi).</li>
++<li><strong>&quot;Ishonchli kontaktga avtomatik ulashish&quot;</strong>.</li>
++<li><strong>&quot;Kechki soatlar uchun qo'shimcha tasdiq&quot;</strong>.</li>
++</ul>
++<p>Barcha booking so'rovlari faqat ID+selfie tasdiqlangan customerlardan keladi (3.3), shuning uchun &quot;faqat verified&quot; sozlamasi kerak emas. So'rov kartasida mijozning Trusted/New belgisi ko'rinadi.</p>
++<h3>3.8 Uchrashuv joyi xavfsizligi</h3>
++<p>Faqat jamoat joylari (kafe, kino, park, savdo markazi, coworking). Uy, mehmonxona xonasi, yopiq/nomaqbul joy tanlansa: qizil ogohlantirish + davom etib bo'lmaydi. Tavsiya etilgan joylar ro'yxati. Mehmonxona/uy kalit so'zlari bloklanadi. Aniq manzil faqat tasdiqlangan booking ichida ko'rinadi.</p>
++<h3>3.9 Sanksiyalar zinasi</h3>
++<p>Ogohlantirish (warn) → <strong>restricted</strong> (yangi booking yo'q) → <strong>suspended</strong> → <strong>banned</strong> (TZ §40 hisob holatlari). Og'ir holatda (zo'ravonlik, tahdid, taqiqlangan xizmat) to'g'ridan-to'g'ri ban (Super Admin, ikki kishi tasdig'i, yoki Safety Officer zudlik bilan cheklaydi). Foydalanuvchiga sabab va e'tiroz (apellyatsiya) yo'li ko'rsatiladi. ⚖️ LEGAL REVIEW: avtomatik bloklash/sanksiyalar va apellyatsiya tartibi.</p>
++<hr>
++<h2>4. Foydalanuvchi shartnomasi va javobgarliklar</h2>
++<blockquote>
++<p>⚖️ <strong>LEGAL REVIEW REQUIRED.</strong> Bu bo'lim UX tuzilmasi va yo'nalish beradi. Matnlar, javobgarlik chegarasi, rozilik shakli va saqlash muddatlari yurist tasdig'isiz final siyosat sifatida ishlatilmaydi. Yagona ro'yxat: 4.4.</p>
++</blockquote>
++<h3>4.1 Hujjat tuzilishi</h3>
++<table>
++<thead>
++<tr>
++<th>Hujjat</th>
++<th>Kim uchun</th>
++<th>Qachon</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td>Foydalanish shartlari + Maxfiylik siyosati</td>
++<td>Hamma</td>
++<td>Ro'yxatdan o'tishda</td>
++</tr>
++<tr>
++<td>Hamjamiyat qoidalari + Taqiqlangan xizmatlar + Xavfsizlik qoidalari</td>
++<td>Hamma</td>
++<td>Ro'yxatdan o'tishda (alohida)</td>
++</tr>
++<tr>
++<td>Booking/Bekor qilish/Refund/No-show/To'lov qoidalari</td>
++<td>Hamma</td>
++<td>Qisqa xulosa sifatida ro'yxatdan o'tishda, to'liq matn checkoutda</td>
++</tr>
++<tr>
++<td><strong>Companion kelishuvi</strong></td>
++<td>Companion</td>
++<td>Ariza berishda</td>
++</tr>
++<tr>
++<td><strong>Vendor kelishuvi</strong> (MX)</td>
++<td>Vendor</td>
++<td>Do'kon ochishda</td>
++</tr>
++<tr>
++<td><strong>Booking mini-contract</strong></td>
++<td>Har bookingda ikki tomon</td>
++<td>Har bookingda</td>
++</tr>
++<tr>
++<td>Chat va joylashuv roziligi ⚖️</td>
++<td>Hamma</td>
++<td>Ro'yxatdan o'tishda (alohida)</td>
++</tr>
++<tr>
++<td>ID/selfie (biometrik) ishlov roziligi ⚖️</td>
++<td>Booking qilmoqchi customer, companion, vendor</td>
++<td>Verification boshlanishida (alohida)</td>
++</tr>
++</tbody>
++</table>
++<h3>4.2 Asosiy javobgarlik bandlari ⚖️ LEGAL REVIEW (yurist bilan yakunlanadi)</h3>
++<p><strong>Yondo:</strong></p>
++<ul>
++<li>Vositachi platforma; companion va vendor bilan mehnat munosabati yo'q.</li>
++<li>Verification, chat tekshiruvi, SOS, dispute jarayonini &quot;oqilona harakat&quot; darajasida bajaradi; <strong>oflayn uchrashuvdagi harakatlar uchun mutlaq kafolat bermaydi</strong> (qonun ruxsat etgan doirada).</li>
++<li>Pulni ushlab turish (hold) va shartlarga muvofiq chiqarish/qaytarish.</li>
++<li>Huquqni muhofaza organlari so'rovi bo'lsa ma'lumot berish huquqi.</li>
++<li>Platforma qoidasini buzganlarga sanksiya qo'llash huquqi.</li>
++</ul>
++<p><strong>Customer:</strong></p>
++<ul>
++<li>18+, haqiqiy ma'lumot, o'z nomidan foydalanish.</li>
++<li>Taqiqlangan xizmat va nomaqbul talab yo'q; jamoat joyi.</li>
++<li>Bekor qilish/no-show qoidalarini qabul qilish.</li>
++<li>Platforma tashqarisida to'lov/kontakt almashmaslik.</li>
++<li>Booking qilish uchun ID+selfie tasdig'idan o'tish (3.3).</li>
++</ul>
++<p><strong>Companion:</strong></p>
++<ul>
++<li>Mustaqil xizmat ko'rsatuvchi; soliq va boshqa majburiyatlar o'zida (⚠️ mahalliy qonun bo'yicha yurist).</li>
++<li>Profildagi ma'lumot haqiqiy; foto o'ziniki va nomaqbul emas.</li>
++<li>Taqiqlangan xizmat va jinsiy mazmundagi taklif yo'q.</li>
++<li>Bekor qilishdan keyingi jarimalar va reyting oqibatlari.</li>
++</ul>
++<p><strong>Vendor (MX):</strong></p>
++<ul>
++<li>Mahsulot sifati, xavfsizligi, muddatida yetkazish; qaytarish/almashtirish qoidalari.</li>
++<li>Narx va zaxira ma'lumoti to'g'riligi.</li>
++</ul>
++<p><strong>Umumiy:</strong> chat va joylashuv tekshiruviga rozilik; shartlar o'zgarsa qayta rozilik; nizolar uchun dispute jarayoni va apellyatsiya; hujjatning o'zbek va rus versiyalari; iste'molchi huquqlari cheklanmaydi.</p>
++<h3>4.3 Roziliklarning UX'i (ro'yxatdan o'tish 9-qadami) ⚖️ LEGAL REVIEW (matnlar)</h3>
++<p><strong>Qadam A — Qisqa xulosa ekrani</strong> (bitta ekran, 5 ikonli qoida):</p>
++<ol>
++<li>18+ va haqiqiy ma'lumot</li>
++<li>Faqat ijtimoiy uchrashuvlar, jamoat joylarida</li>
++<li>Taqiqlangan: jinsiy xizmat, zo'ravonlik, firibgarlik, qoidani chetlab o'tish</li>
++<li>Bekor qilish va pul qaytarish qoidalari (qisqa jadval)</li>
++<li>Xavfsizlik uchun chat tekshiriladi; SOS qanday ishlashi (nima kafolatlanadi, nima yo'q; 3.6)</li>
++</ol>
++<p><strong>Qadam B — Alohida rozilik kartalari</strong> (har biri o'z checkboxi, &quot;To'liq o'qish&quot; havolasi):</p>
++<ul>
++<li>☐ Foydalanish shartlari va Maxfiylik siyosati <em>(majburiy)</em></li>
++<li>☐ Hamjamiyat va xavfsizlik qoidalari, taqiqlangan xizmatlar <em>(majburiy)</em></li>
++<li>☐ Xavfsizlik uchun chat avtomatik tekshirilishi va aktiv booking paytida joylashuv ulashilishi <em>(majburiy, alohida)</em></li>
++<li>☐ Yangiliklar va aksiyalar <em>(ixtiyoriy, oldindan belgilanmagan)</em></li>
++</ul>
++<p><strong>Qadam C — &quot;Roziman va davom etaman&quot;</strong> tugmasi hammasi belgilangandan keyin faollashadi. Rozilik versiyasi va vaqti saqlanadi; shart o'zgarsa kirishda qisqa &quot;Nima o'zgardi&quot; ekrani.</p>
++<p><strong>Har bookingda:</strong> mini-contract ekrani (10.11-bo'lim): ikki tomon &quot;Tasdiqlayman&quot; bosadi; bir tomon tasdiqlamasa booking <code>confirmed</code> bo'lmaydi.</p>
++<h3>4.4 ⚖️ LEGAL REVIEW ro'yxati (yagona reyestr)</h3>
++<p>Quyidagilar yurist tasdig'isiz <strong>final siyosat sifatida ko'rsatilmaydi</strong>. Wireframe va UX oqimi tasdiqni kutmasdan davom etadi; UI matnlari placeholder sifatida belgilanadi.</p>
++<table>
++<thead>
++<tr>
++<th>#</th>
++<th>Masala</th>
++<th>Hujjatdagi joy</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td>1</td>
++<td>Chat monitoring (L1 avtomatik, L2, L3) va unga rozilik shakli</td>
++<td>3.1, 4.3</td>
++</tr>
++<tr>
++<td>2</td>
++<td>Ma'lumot saqlash muddatlari (chat, SOS hodisalari, dispute dalillari, audit log, ID/selfie)</td>
++<td>3.1, 3.2, 2.5</td>
++</tr>
++<tr>
++<td>3</td>
++<td>ID va selfie (biometrik) qayta ishlash, rozilik, saqlash</td>
++<td>3.3, 4.1</td>
++</tr>
++<tr>
++<td>4</td>
++<td>Joylashuv ma'lumotlari (check-in GPS, jonli ulashish, SOS) va roziligi</td>
++<td>3.5, 3.6</td>
++</tr>
++<tr>
++<td>5</td>
++<td>Shaxsiy ma'lumotlar lokalizatsiyasi (serverlar joylashuvi) va tegishli qonun talablari</td>
++<td>Butun hujjat</td>
++</tr>
++<tr>
++<td>6</td>
++<td>Ishonchli kontakt (uchinchi shaxs) ma'lumotlari va unga SMS yuborish</td>
++<td>3.6</td>
++</tr>
++<tr>
++<td>7</td>
++<td>Xodimlar ma'lumotga kirish asoslari, L3 ochish sharti, huquqiy majburiy so'rovlar tartibi</td>
++<td>3.2</td>
++</tr>
++<tr>
++<td>8</td>
++<td>Companion/vendor mustaqil maqomi, soliq majburiyatlari</td>
++<td>4.2</td>
++</tr>
++<tr>
++<td>9</td>
++<td>Javobgarlikni cheklash, tovon (indemnity), iste'molchi huquqlari</td>
++<td>4.2</td>
++</tr>
++<tr>
++<td>10</td>
++<td>Mijoz mablag'ini ushlab turish (hold/escrow), payout va to'lov litsenziyalash talablari</td>
++<td>8.5</td>
++</tr>
++<tr>
++<td>11</td>
++<td>Bekor qilish/refund/no-show jarimalari va ularning ulushi (iste'molchi qonunchiligiga muvofiqligi)</td>
++<td>8.8</td>
++</tr>
++<tr>
++<td>12</td>
++<td>Minimal yosh va yosh tekshiruvi qoidalari</td>
++<td>3.3</td>
++</tr>
++<tr>
++<td>13</td>
++<td>Avtomatik bloklash, sanksiyalar va apellyatsiya tartibi</td>
++<td>3.1, 3.9</td>
++</tr>
++<tr>
++<td>14</td>
++<td>Foto/kontent huquqlari va moderatsiya</td>
++<td>3.1</td>
++</tr>
++<tr>
++<td>15</td>
++<td>Reklama belgilash talablari (V2 uchun)</td>
++<td>2.3</td>
++</tr>
++</tbody>
++</table>
++<hr>
++<h2>5. Axborot arxitekturasi</h2>
++<p>Belgilar: (MX) = MVP Commerce, (V2) = keyingi faza. Belgisiz = MC.</p>
++<pre><code>Yondo
++├─ Umumiy: Onboarding, Auth, Verification, Terms, Notifications, Safety Center, Support
++├─ Customer
++│  ├─ Home → Search, Available Today, Nearby, Top Rated, New, Popular Experiences, Book Again,
++│  │         Gifts (MX), Recommended (V2), Surprise (V2)
++│  ├─ Explore → List/Card, Filters, Sort, Categories  (Map — V2)
++│  ├─ Bookings → Companion bookinglar | Gift buyurtmalar (MX) | Tarix
++│  ├─ Messages → booking chatlari
++│  └─ Profile → Shaxsiy, Verification, Favorites, Payments, Reviews, Safety, Privacy, Settings, Support
++├─ Companion
++│  ├─ Today, Requests, Calendar, Messages
++│  └─ Profile → Earnings, Services/Pricing, Availability, Reviews, Portfolio (foto; video V2), Safety, Settings
++├─ Vendor (MX)
++│  ├─ Orders, Products (Stock ichida), Earnings, Reviews, Settings
++└─ Admin (web)
++   ├─ MC: Dashboard, Users, Companions, Verification (Verification Agent), Bookings, Payments/Payouts,
++   │      Reports, Disputes, Reviews, Chat Review, So&#39;zlar lug&#39;ati, Moderation, Analytics, Audit Log, Roles, Sozlamalar
++   └─ MX: Vendors, Gifts/Orders
++</code></pre>
++<hr>
++<h2>6. Navigatsiya</h2>
++<h3>6.1 Customer (5 tab — qoldiramiz)</h3>
++<p>Home · Explore · Bookings · Messages · Profile</p>
++<p><strong>Baholash:</strong> Home va Explore qisman ustma-ust tushadi. Qarorim: qoldiramiz, chunki Home = kashfiyot (bo'limlar), Explore = to'liq qidiruv (list/card; xarita ko'rinishi V2). Gifts alohida tab emas; Home ichida (MX) va Bookings ichidagi segmentda (MX). MC da Gift segmenti ko'rsatilmaydi, Bookings faqat companion bookinglarni ko'rsatadi. Bu kompaniyaning asosiy mahsuloti (companion) fokusini saqlaydi.</p>
++<p><strong>Doimiy elementlar:</strong></p>
++<ul>
++<li>Aktiv booking bo'lsa: tabbar ustida <strong>&quot;Aktiv uchrashuv&quot; mini-bar</strong> (qolgan vaqt, chatga o'tish, SOS).</li>
++<li>Bookings/Messages belgilarida o'qilmagan indikator.</li>
++</ul>
++<h3>6.2 Companion (5 tab)</h3>
++<p>Today · Requests (badge) · Calendar · Messages · Profile
++Earnings, Services, Reviews, Safety — Profile ichida (tez kirish uchun Today sahifasida qisqa kartalar).</p>
++<h3>6.3 Vendor (5 tab) — MX</h3>
++<p>Orders · Products · Earnings · Reviews · Settings</p>
++<h3>6.4 Admin (web)</h3>
++<p>Chap sidebar (bo'limlar) <strong>rolga qarab ko'rinadi</strong> (3.2): masalan Verification Agent faqat Verification bo'limini, Finance faqat To'lovlar/Payoutlar/Refundlarni ko'radi. Tepada global qidiruv, o'ng tomonda tezkor navbat (yangi SOS/reportlar; SOS faqat Safety Officer'ga). Har jadvalda filtr, saqlangan ko'rinish, eksport (sezgir ma'lumotlarsiz).</p>
++<h3>6.5 Bir akkaunt — ko'p rol 🟢 DECIDED (UX qarori; rollar modelining backend tomoni 🟡 TBD — backend bilan moslashtirish)</h3>
++<ul>
++<li>Bitta akkaunt, bitta ID/selfie verification.</li>
++<li>Profile → <strong>Rol almashtirgich</strong> (Customer / Companion; Vendor roli MX da qo'shiladi). Companion yoki vendor bo'lish uchun alohida ariza, kelishuv va kontent tasdig'i.</li>
++<li>Companion o'zining profilini customer sifatida ko'ra olmaydi va o'ziga booking qila olmaydi.</li>
++<li>Har rolda o'z bildirishnoma sozlamalari.</li>
++</ul>
++<hr>
++<h2>7. Ekranlar ro'yxati (Screen Inventory)</h2>
++<p>Belgilar: <strong>MC</strong> = MVP Core · <strong>MX</strong> = MVP Commerce · <strong>V2</strong> · <strong>V3</strong>. Faza ustuni hujjatning hamma joyida shu belgilar bilan yuritiladi.</p>
++<h3>7.1 Shared</h3>
++<table>
++<thead>
++<tr>
++<th>Ekran</th>
++<th>Faza</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td>Splash / til tanlash (uz/ru)</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>Onboarding (3–4 slayd)</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>Telefon raqami, OTP, ism, tug'ilgan sana, jins, shahar, qiziqishlar, afzalliklar</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>Qoidalar xulosasi, roziliklar, hisob yaratildi</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>Verification: booking gate sheet, kamera ruxsati, ID yuklash, selfie, processing, approved/rejected/retry</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>Rol almashtirgich (Customer / Companion)</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>Rol almashtirgichda Vendor roli</td>
++<td>MX</td>
++</tr>
++<tr>
++<td>Bildirishnomalar markazi + sozlamalar (booking, xabar, to'lov, xavfsizlik, sharh)</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>Bildirishnoma toifalari: gift, yetkazish</td>
++<td>MX</td>
++</tr>
++<tr>
++<td>Chat (ro'yxat + suhbat)</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>Chat: kontakt avto-maskalash (L1) va so'zlar filtri (TZ §15 bilan farq: 17-bo'lim #8)</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>Safety Center (bosh, ishonchli kontakt, share booking, tips, favqulodda)</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>SOS (bosish, tasdiqlash, natija; qamrov rejimiga qarab, 3.6)</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>Report (sabab, tafsilot, dalil, yuborildi), Block (tasdiq, bloklanganlar)</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>Dispute (booking tanlash, muammo, tavsif, dalil, holat, qaror, apellyatsiya)</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>Cancellation (sabab, to'lov, qaytariladigan summa, tasdiq), Refund (holat)</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>Maxfiylik sozlamalari, qoidalar kutubxonasi, Yordam/support</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>Umumiy bo'sh/xato/muvaffaqiyat holatlari</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>Dark mode</td>
++<td>V2</td>
++</tr>
++<tr>
++<td>Google/Apple kirish</td>
++<td>V2</td>
++</tr>
++<tr>
++<td>Maskalangan qo'ng'iroq</td>
++<td>V2</td>
++</tr>
++<tr>
++<td>Yashirin (ovozsiz) SOS</td>
++<td>V2</td>
++</tr>
++<tr>
++<td>Ingliz tili</td>
++<td>V2</td>
++</tr>
++</tbody>
++</table>
++<h3>7.2 Customer</h3>
++<table>
++<thead>
++<tr>
++<th>Ekran</th>
++<th>Faza</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td>Home (10.5 tuzilma)</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>Explore: ro'yxat va karta (list/card) ko'rinishi</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>Filtrlar (bottom sheet), Saralash</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>Companion profili (foto galereya, sharhlar, ishonch, xavfsizlik)</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>Booking wizard: Xizmat, Sana, Vaqt, Davomiylik, Joy, Xulosa (contract), Qoidalar, To'lov, Tasdiq</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>Joy tanlash: tavsiya etilgan joylar, qidiruv, saqlanganlar, ogohlantirish, joy kartasi</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>Bookings: ro'yxat, booking tafsiloti, status holatlari</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>Uchrashuvga tayyorlanish, &quot;Men shu yerdaman&quot;, kod, Aktiv uchrashuv, End Meeting</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>Sharh yozish (reyting, teglar, matn, private, report)</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>Favorites (companion), Book Again</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>Explore xarita ko'rinishi</td>
++<td>V2</td>
++</tr>
++<tr>
++<td>Companion profilida intro video</td>
++<td>V2</td>
++</tr>
++<tr>
++<td>Joy tanlashda interaktiv xarita tanlagichi</td>
++<td>V2</td>
++</tr>
++<tr>
++<td>Booking wizard: Extras/Gift qadami (&quot;Add something special&quot;)</td>
++<td>MX</td>
++</tr>
++<tr>
++<td>Home: Gullar va sovg'alar bo'limi</td>
++<td>MX</td>
++</tr>
++<tr>
++<td>Gifts: bosh, kategoriya, mahsulot, savat, checkout, buyurtma kuzatuvi</td>
++<td>MX</td>
++</tr>
++<tr>
++<td>Bookings ichida &quot;Gift buyurtmalar&quot; segmenti</td>
++<td>MX</td>
++</tr>
++<tr>
++<td>Favorites (gift)</td>
++<td>MX</td>
++</tr>
++<tr>
++<td>Surprise Builder (9 qadam) va Home'dagi Surprise kirish nuqtasi</td>
++<td>V2</td>
++</tr>
++<tr>
++<td>Recommended (tavsiya mexanizmi)</td>
++<td>V2</td>
++</tr>
++<tr>
++<td>Natural language qidiruv</td>
++<td>V2</td>
++</tr>
++<tr>
++<td>Yondo Plus obuna</td>
++<td>V2</td>
++</tr>
++<tr>
++<td>Tadbirlar/eventlar, experience paketlari</td>
++<td>V3</td>
++</tr>
++</tbody>
++</table>
++<h3>7.3 Companion</h3>
++<table>
++<thead>
++<tr>
++<th>Ekran</th>
++<th>Faza</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td>Ariza, verification (Verification Agent tomonidan), profil yaratish (foto, bio, tillar, qiziqish)</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>Xizmatlar va narx</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>Availability kalendari (Available/Booked/Pending/Blocked)</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>Today dashboard, Requests ro'yxati, so'rov tafsiloti (Accept/Decline)</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>Upcoming, Aktiv uchrashuv</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>Earnings, payout tarixi</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>Sharhlar, mijozni baholash</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>Profil to'liqligi, Safety sozlamalari</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>Intro video yuklash</td>
++<td>V2</td>
++</tr>
++<tr>
++<td>Statistika, Pro obuna</td>
++<td>V2</td>
++</tr>
++<tr>
++<td>Profilni ko'tarish (reklama)</td>
++<td>V2</td>
++</tr>
++<tr>
++<td>Premium profil</td>
++<td>V3</td>
++</tr>
++</tbody>
++</table>
++<h3>7.4 Vendor (hammasi MX)</h3>
++<table>
++<thead>
++<tr>
++<th>Ekran</th>
++<th>Faza</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td>Ariza va do'kon yaratish, verification</td>
++<td>MX</td>
++</tr>
++<tr>
++<td>Orders (yangi, jarayonda, tugagan), status yangilash</td>
++<td>MX</td>
++</tr>
++<tr>
++<td>Products, mahsulot qo'shish/tahrirlash, narx, stock</td>
++<td>MX</td>
++</tr>
++<tr>
++<td>Earnings, Reviews, Settings</td>
++<td>MX</td>
++</tr>
++<tr>
++<td>Reklama/ko'tarilgan listing</td>
++<td>V2</td>
++</tr>
++<tr>
++<td>Kuryer integratsiyasi</td>
++<td>V2</td>
++</tr>
++</tbody>
++</table>
++<h3>7.5 Admin (web)</h3>
++<table>
++<thead>
++<tr>
++<th>Ekran</th>
++<th>Faza</th>
++<th>Rol</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td>Dashboard, Users, Companions</td>
++<td>MC</td>
++<td>Rolga qarab</td>
++</tr>
++<tr>
++<td><strong>Verification navbati</strong> (ID/selfie)</td>
++<td>MC</td>
++<td><strong>Faqat Verification Agent</strong></td>
++</tr>
++<tr>
++<td>Companion/vendor kontent tasdiqlash navbati</td>
++<td>MC</td>
++<td>Moderator</td>
++</tr>
++<tr>
++<td>Bookings (timeline), Payments, Payouts</td>
++<td>MC</td>
++<td>Support (ko'rish), Finance</td>
++</tr>
++<tr>
++<td>Reports (og'irlik bo'yicha), Disputes</td>
++<td>MC</td>
++<td>Moderator, Safety Officer</td>
++</tr>
++<tr>
++<td>Reviews moderatsiya</td>
++<td>MC</td>
++<td>Moderator</td>
++</tr>
++<tr>
++<td>Chat Review (L2 navbat, L3 kirish so'rovi), So'zlar lug'ati</td>
++<td>MC</td>
++<td>Moderator (L2), Safety Officer (L3)</td>
++</tr>
++<tr>
++<td>SOS hodisalari</td>
++<td>MC</td>
++<td>Safety Officer</td>
++</tr>
++<tr>
++<td>Moderation (warn/restrict/suspend/ban), Audit log, Rollar</td>
++<td>MC</td>
++<td>Moderator, Super Admin</td>
++</tr>
++<tr>
++<td>Sozlamalar (parametrlar reyestri, SOS qamrov rejimi, komissiyalar)</td>
++<td>MC</td>
++<td>Super Admin + Finance/Safety</td>
++</tr>
++<tr>
++<td>Analytics (asosiy)</td>
++<td>MC</td>
++<td>Rolga qarab</td>
++</tr>
++<tr>
++<td>Vendors, Gifts/Orders, gift attach rate analitikasi</td>
++<td>MX</td>
++<td>Moderator, Support, Finance</td>
++</tr>
++<tr>
++<td>Kengaytirilgan analytics, obuna/reklama boshqaruvi</td>
++<td>V2</td>
++<td>Super Admin</td>
++</tr>
++<tr>
++<td>Hamkor/event boshqaruvi</td>
++<td>V3</td>
++<td>Super Admin</td>
++</tr>
++</tbody>
++</table>
++<hr>
++<h2>8. Foydalanuvchi oqimlari</h2>
++<h3>8.1 Customer: signup → browse → booking (MC)</h3>
++<p>Splash → Onboarding → Telefon → OTP → Profil (ism, sana, jins, shahar, qiziqish, afzallik) → Qoidalar xulosasi → Roziliklar → Hisob tayyor → <strong>Home (browse, L0)</strong> → Qidiruv → Companion profili → <strong>Bron qilish</strong> → <em>[Booking gate: agar ID+selfie tasdiqlanmagan]</em> Verification → tasdiqlangach qoralama tiklanadi → Booking wizard → Contract → To'lov → Tasdiq → Chat.</p>
++<ul>
++<li><strong>Booking gate</strong> (bottom sheet): <em>&quot;Bron qilish uchun shaxsingizni tasdiqlang. Bu companionlar xavfsizligi uchun.&quot;</em> Tugmalar: &quot;Tasdiqlashni boshlash&quot; (asosiy), &quot;Keyinroq&quot; (profilga qaytadi). Companion va vaqt tanlovi saqlanadi (qoralama muddati sozlama).</li>
++<li>Verification yuborilgan (pending) bo'lsa: gate o'rniga holat kartasi (&quot;Tekshirilmoqda, tugagach xabar beramiz&quot;), booking tugmasi bloklangan.</li>
++<li>Verification tugamagan customer uchun chat, booking va sharh ekranlari ochilmaydi (ularning barchasi booking'ga bog'liq).</li>
++</ul>
++<p><em>Xato/qayta urinish:</em> OTP noto'g'ri, kod qayta yuborish, raqam formati xatosi, tarmoq xatosi. <strong>OTP parametrlari (uzunlik, urinishlar soni, blok muddati, qayta yuborish oralig'i) backend OTP siyosatidan olinadi: 🟡 TBD — backend bilan moslashtirish.</strong> UX shu qiymatlarga mos ravishda sozlanadi.</p>
++<h3>8.2 Verification (ID → selfie) — MC</h3>
++<p>Ruxsat so'rash (nima uchun kerak) → ⚖️ biometrik roziligi → ID turini tanlash → old tomon → orqa tomon → selfie (jonli) → yuborildi/processing → <strong>Verification Agent ko'rib chiqadi</strong> (3.2, 10.27) → Natija:</p>
++<ul>
++<li>✅ Approved → Verified belgisi, booking ochiladi</li>
++<li>⏳ Pending → taxminiy vaqt (SLA 🟡 TBD), qidiruv ishlaydi, booking yo'q</li>
++<li>❌ Rejected → sabab (xira, kesilgan, muddati o'tgan, ism/sana mos emas...) + qayta urinish</li>
++<li>🔁 3 marta rad → qo'llab-quvvatlashga yo'naltirish (Support, ID ko'rmaydi)</li>
++</ul>
++<p>Bu oqim customer, companion va vendor uchun bir xil; farq faqat natija: customer booking ochadi, companion ikkinchi darvozaga (kontent tasdig'i) o'tadi.</p>
++<h3>8.3 Companion onboarding (MC)</h3>
++<p>Ariza → Verification (Verification Agent) → Profil (foto ≥3, bio, tillar, qiziqish; intro video V2) → Xizmat va narx → Availability → Kelishuv → <strong>Kontent tasdig'i (Moderator)</strong> → Faollashdi (active) → Birinchi so'rov → Accept → Chat → Uchrashuv → Payout → Sharh.</p>
++<h3>8.4 Vendor onboarding (MX)</h3>
++<p>Ariza (biznes ma'lumotlari) → Verification (Verification Agent) → Do'kon profili → Birinchi mahsulot → Yetkazib berish zonasi/vaqt → Kelishuv → Kontent tasdig'i (Moderator) → Faol.</p>
++<h3>8.5 Booking va to'lov 🟡 TBD — payment provider verification required</h3>
++<pre><code>Profil → Xizmat → Sana → Vaqt → Davomiylik → Joy → [Extras/Gift — MX] → Xulosa
++→ Qoidalar (qisqa) → &#34;Tasdiqlayman&#34; (customer contract tasdig&#39;i) → To&#39;lov qadami (rejimga qarab)
++   ↓ companion 2 soat (sozlama) ichida javob beradi
++Accepted / Declined / Timeout
++   ↓ Accepted (= companion contract tasdig&#39;i) → to&#39;lov ta&#39;minlangan bo&#39;lsa → Confirmed
++</code></pre>
++<p><strong>Qaror:</strong> to'lov provayderi tanlanmagan (TZ §26: &quot;provider tanlash alohida tekshiriladi&quot;). Provayder pre-authorization qo'llaydimi, hali tekshirilmagan. Shuning uchun ikki rejim ham to'liq dizayn qilinadi va <strong>rejim sozlama qiymati</strong> sifatida turadi (<code>payment_flow = A | B</code>, 2.5). Ekranlar, mahsulot qoidalari va matnlar bitta rejimga qattiq yozilmaydi (hard-code qilinmaydi); backend tarafi ham shunday qurilishi kerak: bu backend jamoasi uchun TBD.</p>
++<table>
++<thead>
++<tr>
++<th></th>
++<th><strong>Variant A — pre-authorization</strong></th>
++<th><strong>Variant B — qabul qilgach to'lash</strong></th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td>Shart</td>
++<td>Provayder mablag'ni bloklashni qo'llaydi</td>
++<td>Provayder qo'llamaydi yoki tekshirilmagan</td>
++</tr>
++<tr>
++<td>To'lov qachon</td>
++<td>So'rov yuborilganda <strong>bloklanadi</strong> (hold)</td>
++<td>Companion qabul qilgach, customerda <strong>30 daqiqa</strong> to'lov oynasi (sozlama)</td>
++</tr>
++<tr>
++<td>Rad / timeout</td>
++<td>Blok avtomatik bekor bo'ladi</td>
++<td>To'lov hech qachon yechilmagan</td>
++</tr>
++<tr>
++<td>Statuslar</td>
++<td>pending → (companion qabul) → confirmed. <code>accepted</code> bir lahzalik, alohida ekran yo'q</td>
++<td>pending → accepted (&quot;to'lov kutilmoqda&quot;) → to'landi → confirmed</td>
++</tr>
++<tr>
++<td>Tugma matni</td>
++<td>&quot;Bloklab, so'rov yuborish&quot;</td>
++<td>&quot;So'rov yuborish&quot; (to'lov keyin)</td>
++</tr>
++<tr>
++<td>Xavf</td>
++<td>Bloklash muddati va provayder komissiyasi</td>
++<td>To'lov oynasi o'tib ketsa slot bo'shaydi, conversion pasayishi</td>
++</tr>
++</tbody>
++</table>
++<p><strong>Umumiy qoidalar (ikkala rejimda):</strong> pul platforma orqali aylanadi (TZ §27: Customer → Platform → Booking completed → Companion payout); dispute ochilsa payout ushlab turiladi; progress bar ikkala rejimda bir xil; ikki marta to'lovdan himoya (tugmani qulflash, &quot;Holatni tekshirmoqdamiz&quot; ekrani). Payout ushlab turish muddati 🟡 TBD (17-bo'lim). ⚖️ LEGAL REVIEW: mablag'ni ushlab turish va litsenziyalash talablari.</p>
++<h3>8.6 Uchrashuv (MC)</h3>
++<p>Eslatma (2 soat, 30 daqiqa) → Tayyorlanish (ishonchli kontakt, joy) → &quot;Men shu yerdaman&quot; (ikkalasi) → Kod (🧪 BETA TEST) → <strong>Start Meeting</strong> → Aktiv (taymer, chat, SOS, uzaytirish so'rovi) → <strong>End Meeting</strong> → Sharh.</p>
++<h3>8.7 Sharh (MC; vendor sharhi MX)</h3>
++<p>End → 2 soatdan keyin bildirishnoma → yulduzlar → teglar → matn (ixtiyoriy) → private feedback → report → yuborildi → ikkinchi tomon yuborsa (yoki muddat tugasa) ochiladi.</p>
++<h3>8.8 Bekor qilish (MC)</h3>
++<p>Booking → Bekor qilish → Sabab → <strong>Jarima va qaytariladigan summa (aniq)</strong> → Oqibatlar → Tasdiq (bir tegish) → Natija ekrani.
++Companion bekor qilsa: customerga to'liq qaytarish, alternativ companion tavsiyasi, companionga reyting/hisob oqibati ogohlantirishi.</p>
++<p><strong>🟡 TBD:</strong> free cancellation / partial refund / no refund (TZ §21) uchun vaqt oynalari va foizlar biznes model tasdiqlangandan keyin belgilanadi. Ekranlar qiymatlarni sozlamadan oladi, hujjatdagi raqamlar faqat namuna. ⚖️ LEGAL REVIEW: jarimalarning iste'molchi qonunchiligiga muvofiqligi.</p>
++<h3>8.9 Dispute (MC)</h3>
++<p>Booking → Muammo turi → Tavsif → Dalil (rasm, chat parchasi, ekran) → Yuborish → Holat (Ko'rib chiqilmoqda / Ma'lumot kerak / Qaror) → Qaror (refund, qisman, rad) → Apellyatsiya (1 marta). Payout dispute davomida ushlab turiladi. Qarorni Moderator tayyorlaydi, refund/payout amalini Finance bajaradi, katta summa ikki kishi tasdig'i bilan.</p>
++<h3>8.10 Gift xaridi (MX)</h3>
++<p>Gifts → Kategoriya → Mahsulot → Sozlash, izoh, sana → Savat → Manzil (qabul qiluvchi manzili faqat yetkazuvchiga) → Checkout → Kuzatuv (new → accepted → preparing → courier assigned → delivering → delivered) → Sharh. MX da yetkazish vendor tomonidan (to'liq kuryer tarmog'i TZ §45 bo'yicha MVP tashqarisida, V2), statuslar vendor tomonidan qo'lda yangilanadi. Yakka gift buyurtma uchun customer darajasi: 🟡 TBD (3.3, 17-bo'lim).</p>
++<hr>
++<h2>9. Booking holatlari</h2>
++<table>
++<thead>
++<tr>
++<th>Holat</th>
++<th>Nima bo'ldi</th>
++<th>Keyingi qadam</th>
++<th>Customer CTA</th>
++<th>Companion CTA</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td><strong>Pending</strong></td>
++<td>So'rov yuborildi</td>
++<td>Javob kutish</td>
++<td>So'rovni bekor qilish</td>
++<td>Qabul / Rad</td>
++</tr>
++<tr>
++<td><strong>Accepted</strong></td>
++<td>Companion qabul qildi (= companion contract tasdig'i)</td>
++<td>Variant A: darhol Confirmed ga o'tadi. Variant B: customer to'lovni kutadi (30 daqiqa)</td>
++<td>Variant B: To'lash. Variant A: —</td>
++<td>Kutish</td>
++</tr>
++<tr>
++<td><strong>Confirmed</strong></td>
++<td>Ikkala tomon contractni tasdiqladi, to'lov ta'minlangan (hold yoki to'langan)</td>
++<td>Uchrashuvni kutish</td>
++<td>Chat, Yo'nalish, Bekor qilish, Share</td>
++<td>Chat, Bekor qilish</td>
++</tr>
++<tr>
++<td><strong>Active</strong></td>
++<td>Meeting boshlandi</td>
++<td>Uchrashuvni o'tkazish</td>
++<td>SOS, End, Chat</td>
++<td>SOS, End, Chat</td>
++</tr>
++<tr>
++<td><strong>Completed</strong></td>
++<td>Yakunlandi</td>
++<td>Sharh, Book Again, payout</td>
++<td>Sharh, Book Again, Muammo xabar</td>
++<td>Sharh, Payout holati</td>
++</tr>
++<tr>
++<td><strong>Cancelled</strong></td>
++<td>Bekor qilindi</td>
++<td>Refund holati</td>
++<td>Qayta booking</td>
++<td>—</td>
++</tr>
++<tr>
++<td><strong>No-show</strong></td>
++<td>Bir tomon kelmadi</td>
++<td>Tekshiruv</td>
++<td>Dalil yuborish, Dispute</td>
++<td>Dalil yuborish, Dispute</td>
++</tr>
++<tr>
++<td><strong>Disputed</strong></td>
++<td>Nizo ochiq</td>
++<td>Qaror kutish</td>
++<td>Holat, Dalil qo'shish</td>
++<td>Holat, Dalil qo'shish</td>
++</tr>
++</tbody>
++</table>
++<p>Har holat ekranida: rangli belgi <strong>+ ikonka + matn</strong> (rang ko'rlik uchun), &quot;Nima bo'ldi&quot; bir jumla, &quot;Endi nima qilasiz&quot; bir jumla, tugmalar. Holatlar TZ §10 bilan bir xil; <code>accepted</code> ning ko'rinishi to'lov rejimiga (8.5) bog'liq.</p>
++<h3>9.1 Gift buyurtma holatlari (MX, TZ §31)</h3>
++<table>
++<thead>
++<tr>
++<th>Holat</th>
++<th>Nima bo'ldi</th>
++<th>Customer CTA</th>
++<th>Vendor CTA</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td><strong>new</strong></td>
++<td>Buyurtma keldi</td>
++<td>Buyurtmani bekor qilish</td>
++<td>Qabul / Rad</td>
++</tr>
++<tr>
++<td><strong>accepted</strong></td>
++<td>Vendor qabul qildi</td>
++<td>Kuzatish</td>
++<td>Tayyorlashni boshlash</td>
++</tr>
++<tr>
++<td><strong>preparing</strong></td>
++<td>Tayyorlanmoqda</td>
++<td>Kuzatish</td>
++<td>Kuryerga topshirish</td>
++</tr>
++<tr>
++<td><strong>courier assigned</strong></td>
++<td>Yetkazuvchi biriktirildi (MX da vendor o'zi belgilaydi)</td>
++<td>Kuzatish</td>
++<td>Yo'lga chiqarish</td>
++</tr>
++<tr>
++<td><strong>delivering</strong></td>
++<td>Yo'lda</td>
++<td>Kuzatish, yetkazish vaqti</td>
++<td>Yetkazildi</td>
++</tr>
++<tr>
++<td><strong>delivered</strong></td>
++<td>Yetkazildi</td>
++<td>Sharh (vendor sharhi), muammo xabar qilish</td>
++<td>—</td>
++</tr>
++<tr>
++<td><strong>cancelled</strong></td>
++<td>Bekor qilindi</td>
++<td>Refund holati</td>
++<td>—</td>
++</tr>
++</tbody>
++</table>
++<p>Companion booking bilan birga berilgan buyurtma bitta umumiy checkoutda to'lanadi, lekin holatlari alohida kuzatiladi va Bookings ichida bog'langan ko'rinadi.</p>
++<hr>
++<h2>10. Asosiy ekran spetsifikatsiyalari</h2>
++<p>Har ekran sarlavhasida faza ko'rsatilgan (MC/MX/V2/V3). Faza ko'rsatilmagan ekranlar MC.</p>
++<p>Format: Maqsad · Tuzilma (tepadan pastga) · Asosiy CTA · Ikkilamchi CTA · Holatlar · Chegara holatlar.</p>
++<h3>10.1 Onboarding (3 slayd + qoidalar) — MC</h3>
++<ul>
++<li><strong>Maqsad:</strong> Yondo nima ekanini va nima emasligini bir daqiqada tushuntirish.</li>
++<li><strong>Tuzilma:</strong> rasm/illyustratsiya · sarlavha · 2 qator matn · progress nuqtalari · Davom / O'tkazib yuborish.
++<ol>
++<li><em>Yondo nima?</em> Ijtimoiy hamrohlik: kafe, sayr, kino, suhbat.</li>
++<li><em>Nima ruxsat / nima taqiq</em> (ikki ustun, ikonka + qisqa matn).</li>
++<li><em>Xavfsizlik va to'lov:</em> bron qilish uchun shaxsni tasdiqlash (ID + selfie), pul platforma orqali, SOS (ishonchli kontaktga xabar va favqulodda raqamlar), ikki tomonlama sharhlar.</li>
++</ol>
++</li>
++<li><strong>CTA:</strong> Boshlash · <strong>Ikkilamchi:</strong> Kirish (akkaunt bor)</li>
++<li><strong>Holatlar:</strong> til tanlash, sekin internet (rasm o'rniga ikonka)</li>
++<li><strong>Chegara:</strong> ikkinchi ochilishda o'tkazib yuboriladi.</li>
++</ul>
++<h3>10.2 OTP — MC · parametrlar 🟡 TBD (backend bilan moslashtirish)</h3>
++<ul>
++<li><strong>Tuzilma:</strong> sarlavha · kod katakchalari (soni backend OTP uzunligiga qarab) · qayta yuborish taymeri · raqamni o'zgartirish.</li>
++<li><strong>Holatlar:</strong> yuklanmoqda, noto'g'ri kod (silkinish + matn), muddati tugagan, urinishlar tugagach vaqtinchalik blok (muddat backend siyosatidan), SMS kelmadi (yordam), muvaffaqiyat. Aniq son va muddatlar 🟡 TBD.</li>
++<li><strong>Chegara:</strong> SMS avto-o'qish ruxsati rad etilgan.</li>
++</ul>
++<h3>10.3 Qoidalar xulosasi va rozilik — MC · ⚖️ LEGAL REVIEW (matnlar)</h3>
++<p>4.3-bo'limda batafsil.</p>
++<h3>10.4 Verification (ID → selfie) — MC</h3>
++<ul>
++<li><strong>Kirish nuqtalari:</strong> (1) customer uchun booking gate (8.1), (2) Profile → Verification, (3) companion/vendor ariza oqimi.</li>
++<li><strong>Ko'rib chiquvchi:</strong> faqat Verification Agent (3.2). Tekshiruv usuli va SLA 🟡 TBD; ekranlar ikkalasiga tayyor.</li>
++<li><strong>Tuzilma:</strong> progress (1/3) · rasm namunasi (to'g'ri/noto'g'ri) · qo'llanma (&quot;yorug'lik, to'liq ramka, akslarsiz&quot;) · Kamera ochish.</li>
++<li><strong>Holatlar:</strong> kamera ruxsati yo'q (sozlamalarga o'tish tugmasi), yuklash xatosi (qayta urinish), sifat past (darhol ogohlantirish), processing (animatsiya + taxminiy vaqt), pending, rejected (aniq sabab), approved (Verified belgisi).</li>
++<li><strong>Chegara:</strong> ID muddati o'tgan, yuz mos emas, bir ID boshqa akkauntda.</li>
++<li><strong>Maxfiylik yozuvi:</strong> &quot;ID hujjatingiz faqat shaxsingizni tekshirish uchun ishlatiladi va boshqa foydalanuvchilarga ko'rsatilmaydi.&quot; ⚖️ LEGAL REVIEW: biometrik rozilik matni va saqlash muddati.</li>
++</ul>
++<h3>10.5 Home — MC (Gullar va sovg'alar bo'limi MX)</h3>
++<ul>
++<li><strong>Maqsad:</strong> 10 soniyada mos companion topish.</li>
++<li><strong>Tuzilma (ustuvorlik bo'yicha):</strong>
++<ol>
++<li>Salomlashish + shahar + bildirishnoma</li>
++<li>Qidiruv maydoni + filtr ikonkasi</li>
++<li>Xizmat kategoriyalari (chip qatori; TZ §5 MVP xizmatlari)</li>
++<li><strong>Hozir mavjud / Bugun mavjud</strong></li>
++<li><strong>Yana bron qilish</strong> (Book Again, faqat tarix bo'lsa)</li>
++<li>Yaqin atrofda</li>
++<li>Eng yuqori reytingli</li>
++<li>Yangi companionlar</li>
++<li>Mashhur tajribalar (Popular Experiences): xizmat turlari bo'yicha qo'lda tanlangan kartalar, tavsiya mexanizmisiz (TZ §6)</li>
++<li><strong>Gullar va sovg'alar</strong> (1 ta banner/karusel): faqat MX yoqilganda; MC da bu bo'lim ko'rsatilmaydi</li>
++</ol>
++</li>
++<li><strong>Home'da yo'q (MC/MX):</strong> <strong>Surprise butunlay olib tashlangan</strong> (Home kirish nuqtasi ham, banner ham; V2 da Home'ga qaytadi), Recommended (V2, tavsiya mexanizmi kerak), Events (V3), City Friend (alohida bo'lim emas, xizmat chipi).</li>
++<li><strong>CTA:</strong> kartaga teginish · <strong>Ikkilamchi:</strong> &quot;Hammasini ko'rish&quot;</li>
++<li><strong>Holatlar:</strong> skeleton, bo'sh (shaharda companion yo'q), oflayn (keshlangan), xato.</li>
++<li><strong>Chegara:</strong> birinchi marta (tarix yo'q → Book Again yo'q), L0 customer (verification tugallanmagan: tepada yumshoq banner &quot;Bron qilish uchun shaxsingizni tasdiqlang&quot;; qidiruv to'liq ishlaydi).</li>
++</ul>
++<h3>10.6 Explore + Filtrlar — MC (xarita V2)</h3>
++<ul>
++<li><strong>Tuzilma:</strong> qidiruv · ko'rinish almashtirgich (<strong>Ro'yxat / Karta</strong>; xarita ko'rinishi yo'q) · faol filtr chiplari · saralash · natijalar.</li>
++<li><strong>Filtr sheet (TZ §7):</strong> jins, yosh (slayder), narx, masofa, til, xizmat, mavjudlik (bugun/ertaga/sana), reyting, qiziqishlar. Pastda &quot;Natijalarni ko'rish (N)&quot; va &quot;Tozalash&quot;. <strong>&quot;Faqat Verified&quot; filtri yo'q:</strong> barcha companionlar Verified bo'lishi shart, ro'yxatda tasdiqlanmaganlari umuman chiqmaydi.</li>
++<li><strong>Saralash:</strong> mavjudlik, reyting, narx, masofa.</li>
++<li><strong>Holatlar:</strong> yuklanmoqda, natija yo'q (filtrni yumshatish taklifi), joylashuv ruxsati yo'q (masofa filtri o'chiq, shahar bo'yicha qidiruv).</li>
++<li><strong>Chegara:</strong> juda ko'p filtr → &quot;Ko'p filtr qo'llanildi&quot; xabari.</li>
++<li><strong>V2:</strong> xarita ko'rinishi (Explore), tabiiy til qidiruvi (masalan &quot;ertaga kechqurun Chilonzorda rus tilida&quot;).</li>
++</ul>
++<h3>10.7 Companion kartasi — MC</h3>
++<p>Foto (4:5) · Ishonch belgisi (Verified/Trusted/New) · Ism, yosh · ★ reyting (sharh soni) · asosiy xizmat · narx/soat · masofa · mavjudlik nuqtasi (&quot;Bugun 18:00&quot;) · ♡ favorite. Boshqa hech narsa. Sponsorlangan bo'lsa (V2) yuqorida &quot;Reklama&quot; yorlig'i.</p>
++<h3>10.8 Companion profili — MC (intro video V2)</h3>
++<ul>
++<li><strong>Tuzilma:</strong> hero foto + foto galereya (svayp; intro video V2 da qo'shiladi, MC da galereya yetarli) · ism, yosh, Verified/Trusted/New · reyting, bajarilgan booking · qisqa bio · tillar, qiziqishlar (chip) · xizmatlar va narxlar · mavjudlik (haftalik chiziq) · <strong>Ishonch bloki</strong> (ID tasdiqlangan, a'zolik davri, bekor qilish xulqi, sharh sifati) · sharhlar (tasdiqlangan booking yorlig'i) · xavfsizlik ma'lumoti (&quot;Faqat jamoat joylarida uchrashadi&quot;) · pastda yopishqoq <strong>&quot;Bron qilish&quot;</strong>.</li>
++<li><strong>Tepa bar:</strong> orqaga, ulashish, favorite, ⋯ (Report, Block).</li>
++<li><strong>Holatlar:</strong> yuklanmoqda, companion band, companion vaqtincha o'chirilgan, bloklangan (ko'rinmaydi).</li>
++<li><strong>Chegara:</strong> yangi companion (sharh yo'q → &quot;Yangi&quot; belgisi), ID tasdiqlanmagan (ro'yxatda bo'lmasligi kerak).</li>
++<li><strong>Maxfiylik:</strong> faqat taxminiy hudud.</li>
++</ul>
++<h3>10.9 Booking wizard — MC (Extras/Gift qadami MX)</h3>
++<ul>
++<li><strong>Kirish sharti:</strong> L1 (ID+selfie tasdiqlangan). L0 foydalanuvchi wizard o'rniga verification gate ko'radi (8.1).</li>
++<li><strong>Umumiy:</strong> yuqorida progress (qadamlar soni dinamik: MC da 8, MX yoqilganda 9), orqaga, yopish (saqlab chiqish), pastda yopishqoq CTA.</li>
++<li><strong>Qadamlar:</strong> 1 Xizmat · 2 Sana · 3 Vaqt (companion bo'sh soatlari) · 4 Davomiylik (narx real vaqtda o'zgaradi) · 5 Joy · 6 <strong>Extras/Gift (MX; MC da ko'rsatilmaydi)</strong> · Xulosa/Contract · Qoidalar (qisqa) · To'lov/Tasdiq. &quot;Extras&quot; mazmuni TZ §9 da aniqlanmagan: 🟡 TBD (17-bo'lim), MC da Extras qadami yo'q.</li>
++<li><strong>Holatlar:</strong> slot band bo'lib qoldi (&quot;Bu vaqt endigina band bo'ldi, boshqasini tanlang&quot;), companion qoidasi (min davomiylik), sessiya tugashi (qoralama saqlanadi).</li>
++<li><strong>Chegara:</strong> sana o'tib ketgan, davomiylik companion kunidan oshadi, kechki soat (qo'shimcha xavfsizlik eslatmasi).</li>
++</ul>
++<h3>10.10 Uchrashuv joyi — MC (interaktiv xarita tanlagichi V2)</h3>
++<ul>
++<li><strong>Tuzilma:</strong> qidiruv · Tavsiya etilgan joylar (companion va Yondo tavsiyasi) · Saqlanganlar · Tanlangan joy kartasi (joy nomi, hudud; kichik xarita ko'rinishi xarita provayderi tanlangandan keyin: 🟡 TBD, TZ §43). Bu Explore xaritasidan alohida: Explore xaritasi V2.</li>
++<li><strong>Xavfsizlik:</strong> faqat jamoat joylari; uy/mehmonxona/yopiq → qizil banner &quot;Yondo xavfsizlik qoidalariga ko'ra bu joy mumkin emas&quot;, davom etish o'chirilgan.</li>
++<li><strong>Maxfiylik:</strong> aniq manzil bookingdan keyin; oldin faqat joy nomi va hudud.</li>
++<li><strong>Holatlar:</strong> joylashuv ruxsati yo'q (qo'lda qidiruv), natija yo'q, xarita ko'rinishi yuklanmadi (faqat matnli joy kartasi).</li>
++</ul>
++<h3>10.11 Booking xulosasi / Contract — MC</h3>
++<ul>
++<li><strong>Tuzilma:</strong> Customer · Companion · Xizmat · Sana · Vaqt · Davomiylik · Joy · <strong>Narx jadvali</strong> · Bekor qilish qoidasi (3 qatorli vizual: bepul / qisman / qaytarilmaydi vaqt chizig'i bilan; vaqt oynalari va foizlar 🟡 TBD, 8.8) · Platforma qoidalari (3 punkt).</li>
++<li><strong>CTA:</strong> &quot;Tasdiqlayman va davom etaman&quot; · <strong>Ikkilamchi:</strong> O'zgartirish.</li>
++<li><strong>Ikkinchi tomon:</strong> companion tomonida xuddi shu ekran (payout ko'rsatiladi).</li>
++<li><strong>Chegara:</strong> narx o'zgardi (qayta tasdiq), qoidalar yangilandi.</li>
++</ul>
++<h3>10.12 Checkout — MC (gift qatorlari MX)</h3>
++<p>Namuna raqamlar (haqiqiy narx va komissiya sozlamadan):</p>
++<pre><code>Xizmat (2 soat)            180 000
++Gul (MX)                    120 000
++Yetkazib berish (MX)         15 000
++Platforma xizmati            18 000
++───────────────────────────────────
++Jami                        333 000
++</code></pre>
++<p>MC da gift va yetkazib berish qatorlari umuman ko'rinmaydi.</p>
++<ul>
++<li>To'lov usuli (karta / mahalliy wallet; ro'yxat provayderga bog'liq 🟡 TBD), saqlangan usullar, &quot;Bekor qilish qoidasi&quot; havolasi. <strong>CTA to'lov rejimiga qarab (8.5):</strong> Variant A — &quot;Bloklab, so'rov yuborish&quot;; Variant B — &quot;So'rov yuborish&quot; (to'lov companion qabul qilgach).</li>
++<li>Har qatorda (i) tushuntirish. Yashirin qator yo'q.</li>
++<li><strong>Holatlar:</strong> yuklanmoqda (tugmani qulflash, ikki marta to'lovdan himoya), to'lov xatosi (sabab + boshqa usul), 3DS/redirect, tugagan sessiya.</li>
++<li><strong>Chegara:</strong> ikki marta bosish, tarmoq uzilishi to'lov paytida (&quot;Holatni tekshirmoqdamiz&quot; ekrani, qayta to'lashga taklif qilmasdan).</li>
++</ul>
++<h3>10.13 Booking tafsiloti — MC</h3>
++<p>Status kartasi (9-bo'lim) · yo'l va joy · vaqt chizig'i · narx · Chat · Ulashish (ishonchli kontaktga) · Bekor qilish · Muammo xabar qilish.</p>
++<h3>10.14 Aktiv uchrashuv — MC</h3>
++<ul>
++<li><strong>Tuzilma:</strong> qolgan vaqt (katta) · companion/customer kartasi · <strong>SOS (qalqon)</strong> doim yuqorida · Chat · Ishonchli kontaktga ulashilgan indikator (&quot;Ulashilmoqda&quot;) · Uzaytirish so'rovi · <strong>End Meeting</strong>.</li>
++<li><strong>Holatlar:</strong> vaqt tugashiga 10 daqiqa (bildirish), uzaytirish so'rovi (ikkinchi tomon tasdiqlaydi), joylashuv o'chirilgan (ogohlantirish).</li>
++<li><strong>Chegara:</strong> telefon o'chsa/internet yo'q (oxirgi holat va SOS SMS rezerv).</li>
++</ul>
++<h3>10.15 Chat — MC · ⚖️ LEGAL REVIEW (monitoring matnlari)</h3>
++<ul>
++<li><strong>Tuzilma:</strong> tepa: ism, booking chipi (bosilsa tafsilot), ⋯ (Report, Block) · <strong>yopib bo'lmas xavfsizlik yozuvi</strong> · xabarlar · tizim xabarlari (kulrang, markazda: &quot;Booking tasdiqlandi&quot;) · booking kartasi (qattiq) · pastda: matn, rasm, uchrashuv nuqtasi (TZ §15), tezkor javoblar (&quot;Yo'ldaman&quot;, &quot;Kechikyapman&quot;).</li>
++<li><strong>Xavfsizlik:</strong> telefon/havola yozilsa: maskalanadi + inline ogohlantirish (L1; TZ §15 bilan farq, 17-bo'lim #8); xavfsizlik eslatmasi uchrashuvdan oldin avtomatik.</li>
++<li><strong>Holatlar:</strong> yuborilmoqda/yuborildi/o'qildi, yuborilmadi (qayta urinish), oflayn navbat, bloklangan (yozib bo'lmaydi), booking yopildi (faqat o'qish).</li>
++<li><strong>Chegara:</strong> rasm yuklash xatosi, nomaqbul rasm (bloklanadi), 24 soatdan keyin yopilish.</li>
++</ul>
++<h3>10.16 Safety Center — MC</h3>
++<p>Tepada katta <strong>SOS</strong> kartasi (aktiv booking bo'lsa faol, bo'lmasa &quot;Aktiv booking paytida ishlaydi&quot; tushuntirishi; kartadagi matn <strong>safety coverage rejimiga qarab</strong> o'zgaradi, 3.6, va &quot;24/7&quot; kabi va'dalar rejim 2 tasdiqlanmaguncha yozilmaydi) · Ishonchli kontakt (qo'shish/o'zgartirish) · Bookingni ulashish · Jonli joylashuv sozlamalari (Faqat aktiv booking / O'chiq) · Report · Bloklanganlar · Xavfsizlik maslahatlari · Favqulodda raqamlar.</p>
++<h3>10.17 SOS oqimi — MC · 🟡 TBD — operational safety coverage</h3>
++<ol>
++<li>Qalqonni 3 sek bosib turish (progress halqasi)</li>
++<li>Tasdiqlash: &quot;Yordam kerakmi?&quot; 5 sek hisoblagich, katta <strong>Bekor qilish</strong></li>
++<li><strong>Natija ekrani. Kafolatlangan qism (barcha rejimlarda):</strong> ishonchli kontaktga xabar va joylashuv havolasi yuborilgan holati, favqulodda raqamlarga bir teginishlik tugmalar (masalan 102 / 103, raqamlar 🟡 TBD), <strong>&quot;Men xavfsizman&quot;</strong>, jonli joylashuv ulashilmoqda indikatori.</li>
++<li><strong>Qamrov rejimiga qarab qo'shimcha blok:</strong>
++<ul>
++<li><strong>Rejim 0 (standart):</strong> &quot;Yondo bu signalni keyin ko'rib chiqadi. Zudlik bilan yordam uchun raqamlarga qo'ng'iroq qiling.&quot; Yondo jonli javobi haqida hech narsa deyilmaydi.</li>
++<li><strong>Rejim 1 (ish soatlari):</strong> soat ichida &quot;Yondo xavfsizlik jamoasi bilan bog'lanmoqdamiz&quot; + aloqa holati; soatdan tashqarida rejim 0 matni.</li>
++<li><strong>Rejim 2 (24/7):</strong> &quot;Yondo xavfsizlik jamoasi xabardor qilindi&quot; + to'liq aloqa holati ekrani.</li>
++</ul>
++</li>
++</ol>
++<ul>
++<li><strong>Chegara:</strong> internet yo'q (SMS rezerv), tasodifiy bosish (5 sek bekor qilish), ishonchli kontakt belgilanmagan (favqulodda raqamlar va joylashuv baribir ko'rsatiladi; ekran kontakt qo'shishni taklif qiladi).</li>
++<li><strong>Sozlama:</strong> rejim admin panelda Super Admin + Safety Officer ikki kishi tasdig'i bilan boshqariladi (2.5, 3.6).</li>
++</ul>
++<h3>10.18 Report — MC</h3>
++<p>Sabab (harassment, nomaqbul talab, soxta profil, xavfli xulq, firibgarlik, to'lov muammosi, no-show, boshqa) → <strong>Og'irlikka qarab yo'nalish:</strong></p>
++<ul>
++<li><em>Yuqori</em> (harassment, xavfli xulq, tahdid): Safety Officer navbatiga yuqori ustuvorlik bilan tushadi (ko'rib chiqish vaqti qamrov rejimiga bog'liq, 3.6; foydalanuvchiga &quot;darhol&quot; deb va'da qilinmaydi). Birinchi ekranda &quot;Hozir xavf ostidamisiz? → SOS/Favqulodda raqamlar&quot; tugmasi, tezkor blok taklifi.</li>
++<li><em>O'rta</em> (firibgarlik, soxta profil): tafsilot + dalil.</li>
++<li><em>Past</em> (boshqa): matn.
++Yuborilgach: raqam, kutilayotgan vaqt, &quot;Bloklash&quot; taklifi.</li>
++</ul>
++<h3>10.19 Block — MC</h3>
++<p>Tasdiq: &quot;Bloklasangiz: chat yo'q, yangi booking yo'q, tavsiyalarda chiqmaydi.&quot; <strong>Mavjud booking bo'lsa:</strong> &quot;Sizda bu foydalanuvchi bilan faol booking bor. Uni bekor qilasizmi yoki qo'llab-quvvatlashga murojaat qilasizmi?&quot; (jarima yo'q, agar sabab xavfsizlik bo'lsa — support tekshiradi.)</p>
++<h3>10.20 Bekor qilish — MC · 🟡 TBD (jarima qiymatlari)</h3>
++<ul>
++<li><strong>Tuzilma:</strong> sabab tanlash · <strong>Aniq hisob kartasi:</strong> &quot;To'langan 333 000 · Jarima 50 000 · Qaytariladi 283 000 · Qaytish muddati 3–5 kun&quot; (barchasi namuna; haqiqiy qiymatlar sozlama va 🟡 TBD) · oqibatlar (bekor qilish statistikasiga ta'siri) · qoida havolasi · CTA &quot;Bekor qilishni tasdiqlash&quot; (qizil) · Ikkilamchi &quot;Bookingni saqlash&quot;.</li>
++<li><strong>Bepul davri:</strong> yashil &quot;Bepul bekor qilish: 14:00 gacha&quot;.</li>
++<li><strong>Chegara:</strong> uchrashuvga 1 soatdan kam, companion allaqachon yo'lda, xavfsizlik sabab (jarimasiz yo'l).</li>
++</ul>
++<h3>10.21 Sharh — MC (vendor sharhi MX)</h3>
++<ul>
++<li><strong>Tuzilma:</strong> umumiy yulduz (1–5) · 5 ta mezon (customer→companion: punctuality, communication, friendliness, professionalism, profile accuracy) yoki (companion→customer: respect, punctuality, communication, safety, rule compliance) · tezkor teglar · ixtiyoriy matn (moderatsiya haqida eslatma) · <strong>Yondo'ga private fikr</strong> · <strong>Muammo xabar qilish</strong> (sharh bilan aralashtirilmaydi) · CTA &quot;Yuborish&quot;.</li>
++<li><strong>Past reyting (≤2):</strong> teglar majburiy + &quot;Bu xavfsizlik muammosimi?&quot; tugmasi.</li>
++<li><strong>Blind eslatma:</strong> &quot;Sharhlar ikkalangiz yuborgandan keyin ko'rinadi.&quot;</li>
++<li><strong>Vendor sharhi (MX):</strong> quality, packaging, delivery, accuracy.</li>
++</ul>
++<h3>10.22 Gift mahsulot sahifasi — MX</h3>
++<p>Galereya · nom · vendor (reyting) · narx · yetkazish vaqti (&quot;Bugun 16:00 gacha&quot;) · variantlar (o'lcham/rang) · sozlash · <strong>Kartochka matni</strong> · miqdor · yetkazish sanasi/vaqti · &quot;Buyurtmaga qo'shish&quot;. Zaxira tugagan holati, yetkazish zonasidan tashqari holati.</p>
++<h3>10.23 &quot;Add something special&quot; (booking ichida) — MX</h3>
++<p>Bitta yengil kartalar qatori: Gullar · Shokolad · Gift box (har biri 3 tayyor variant, narx bilan). &quot;O'tkazib yuborish&quot; birinchi darajali tugma. Tanlangach: yetkazish joyi <strong>uchrashuv nuqtasi</strong> yoki <strong>companionga oldindan</strong> (faqat companion roziligi bilan), kartochka matni.</p>
++<h3>10.24 Companion so'rov kartasi — MC</h3>
++<p>Customer (ism, yosh, foto, <strong>Trusted/New belgisi</strong>; barcha booking qiluvchi customerlar ID+selfie tasdiqlangan, shuning uchun alohida &quot;Verified&quot; ajratilmaydi, sharh soni) · xizmat · sana/vaqt · davomiylik · joy (nom + hudud) · <strong>Payout</strong> (kattaroq) · gift bor bo'lsa belgi (MX) · qolgan javob vaqti · <strong>Qabul</strong> (asosiy) / <strong>Rad</strong> (ikkilamchi, sabab tanlash: band, joy mos emas, boshqa). &quot;Report&quot; ⋯ ichida.</p>
++<ul>
++<li><strong>Chegara:</strong> so'rov muddati tugadi, vaqt boshqa bookingga to'qnashdi, customer trust past (ogohlantirish belgisi, ichki ball ko'rsatilmaydi).</li>
++</ul>
++<h3>10.25 Availability kalendari — MC</h3>
++<p>Hafta/oy ko'rinish; holatlar <strong>matn + ikonka + rang</strong> bilan: Bo'sh (○), Band (●), Kutilmoqda (◐), Bloklangan (✕). Tezkor: &quot;Har kuni 18:00–22:00 bo'sh&quot;. To'qnashuv tekshiruvi.</p>
++<h3>10.26 Vendor Orders — MX</h3>
++<p>Yangi/Jarayonda/Yetkazilmoqda/Tugagan tablar · buyurtma kartasi (mahsulot, yetkazish vaqti, kartochka matni) · <strong>Qabul / Rad</strong> · status tugmalari (Tayyorlanmoqda → Kuryer → Yetkazildi) · kechikish ogohlantirishi.</p>
++<h3>10.27 Admin — Verification navbati — MC · faqat Verification Agent</h3>
++<p>Chap: ID rasm · o'ng: selfie · o'rtada mos kelish ko'rsatkichi (yordamchi, agar avtomatik moslash tanlansa: 🟡 TBD) · ma'lumotlar (ism, tug'ilgan sana; foydalanuvchi kiritganiga solishtiriladi) · shablon sabablar bilan Tasdiqlash/Rad/Qayta so'rash · SLA taymeri · takror-ID belgisi · &quot;Eskalatsiya&quot; tugmasi (Moderator/Safety Officer'ga, ID nusxasiz). Boshqa rollar bu navbatni umuman ko'rmaydi (menyuda yo'q).</p>
++<h3>10.28 Admin — Chat Review — MC · Moderator (L2), Safety Officer (L3)</h3>
++<p>Flag qilingan xabar (kontekst ±10) · flag sababi · foydalanuvchi tarixi · harakatlar (Ogohlantirish, Cheklash, Eskalatsiya, Yopish) · <strong>&quot;To'liq suhbatni ochish&quot;</strong> (faqat Safety Officer) → sabab + tasdiq (L3) → audit logga yoziladi. ⚖️ LEGAL REVIEW.</p>
++<h3>10.29 Admin — Dispute — MC · Moderator qaror tayyorlaydi, Finance bajaradi</h3>
++<p>Booking vaqt chizig'i · ikkala tomon da'vosi · dalillar · GPS/check-in loglari · chat parchasi (sabab bilan) · qaror shablonlari (to'liq refund / qisman / rad / payout chiqarish) · apellyatsiya holati. Refund/payout amali Finance'da, katta summada ikki kishi tasdig'i.</p>
++<h3>10.30 Admin — Sozlamalar (parametrlar reyestri) — MC · Super Admin + Finance/Safety</h3>
++<p>2.5-bo'limdagi barcha sozlanadigan qiymatlar (komissiyalar, vaqt oynalari, sharh oynasi, chat davri, sanksiya muddatlari, to'lov rejimi <code>A | B</code>, SOS qamrov rejimi). Har o'zgarish: ikki kishi tasdig'i, kuchga kirish sanasi, versiya tarixi, audit. Sezgir o'zgarishlar (komissiya, to'lov rejimi, SOS rejimi) foydalanuvchilarga oldindan xabar bilan kuchga kiradi.</p>
++<hr>
++<h2>11. Dizayn tizimi</h2>
++<h3>11.1 Ranglar (Light / Dark)</h3>
++<p>🟢 DECIDED: MC/MX faqat <strong>light</strong> (Roadmap Phase 3). Dark tokenlar hozirdan belgilanadi (keyinchalik qo'shish arzon bo'lishi uchun), <strong>dark mode V2</strong> da chiqadi.</p>
++<table>
++<thead>
++<tr>
++<th>Token</th>
++<th>Light</th>
++<th>Dark</th>
++<th>Ishlatilishi</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td>primary</td>
++<td>#1F6F6B</td>
++<td>#4FB3AD</td>
++<td>Asosiy tugma, faol tab</td>
++</tr>
++<tr>
++<td>primary-container</td>
++<td>#DDF0EE</td>
++<td>#123B39</td>
++<td>Yengil fon</td>
++</tr>
++<tr>
++<td>accent</td>
++<td>#F2A65A</td>
++<td>#F2B47A</td>
++<td>Ijobiy urg'u, yulduz</td>
++</tr>
++<tr>
++<td>bg</td>
++<td>#FAF8F5</td>
++<td>#121214</td>
++<td>Fon</td>
++</tr>
++<tr>
++<td>surface</td>
++<td>#FFFFFF</td>
++<td>#1C1C1F</td>
++<td>Kartalar</td>
++</tr>
++<tr>
++<td>ink</td>
++<td>#1B1B1F</td>
++<td>#F1F0EE</td>
++<td>Matn</td>
++</tr>
++<tr>
++<td>ink-muted</td>
++<td>#5F5F66</td>
++<td>#A9A9B0</td>
++<td>Ikkilamchi matn</td>
++</tr>
++<tr>
++<td>border</td>
++<td>#E6E2DC</td>
++<td>#2F2F35</td>
++<td>Chiziq</td>
++</tr>
++<tr>
++<td>success</td>
++<td>#2E7D5B</td>
++<td>#5CC29A</td>
++<td>Muvaffaqiyat</td>
++</tr>
++<tr>
++<td>warning</td>
++<td>#B7791F</td>
++<td>#E0A94A</td>
++<td>Ogohlantirish</td>
++</tr>
++<tr>
++<td>danger</td>
++<td>#C0392B</td>
++<td>#EF7B6E</td>
++<td>Xato, SOS</td>
++</tr>
++<tr>
++<td>info</td>
++<td>#2F6FB0</td>
++<td>#7DB2E8</td>
++<td>Ma'lumot</td>
++</tr>
++</tbody>
++</table>
++<p>Kontrast: matn ≥ 4.5:1, katta matn/ikonka ≥ 3:1. <strong>Rang yolg'iz ma'no tashimaydi</strong> — har holat ikonka va matn bilan.</p>
++<h3>11.2 Tipografiya</h3>
++<p>Shrift: <strong>Inter</strong> (lotin, kirill va o'zbek harflari <code>oʻ gʻ</code> uchun) yoki Noto Sans. Ikkilamchi sarlavha uchun Manrope (ixtiyoriy).</p>
++<table>
++<thead>
++<tr>
++<th>Uslub</th>
++<th>Hajm/Qator</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td>Display</td>
++<td>32/40</td>
++</tr>
++<tr>
++<td>H1</td>
++<td>24/32</td>
++</tr>
++<tr>
++<td>H2</td>
++<td>20/28</td>
++</tr>
++<tr>
++<td>Body</td>
++<td>16/24 (minimum)</td>
++</tr>
++<tr>
++<td>Body-sm</td>
++<td>14/20</td>
++</tr>
++<tr>
++<td>Caption</td>
++<td>12/16 (faqat yordamchi)</td>
++</tr>
++</tbody>
++</table>
++<p>Tizim shrift kattalashtirishini 200% gacha qo'llab-quvvatlaydi.</p>
++<h3>11.3 Spacing, grid, radius, soya</h3>
++<ul>
++<li><strong>Spacing (4-pt):</strong> 4, 8, 12, 16, 24, 32, 48, 64.</li>
++<li><strong>Grid:</strong> mobil 4 ustun, 16 margin, 12 gutter; tablet 8 ustun; admin 12 ustun.</li>
++<li><strong>Radius:</strong> 8 (kichik), 12 (input/tugma), 16 (karta), 24 (sheet), pill (chip).</li>
++<li><strong>Soya:</strong> e1 (karta), e2 (sticky bar/sheet), e3 (modal). Dark mode'da soya o'rniga surface ranglari farqi.</li>
++<li><strong>Tap target:</strong> ≥ 48×48 dp. <strong>Ikonkalar:</strong> 24 dp, yagona chiziq qalinligi.</li>
++</ul>
++<h3>11.4 Komponentlar</h3>
++<table>
++<thead>
++<tr>
++<th>Komponent</th>
++<th>Variantlar / Holatlar</th>
++<th>Faza</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td><strong>Tugma</strong></td>
++<td>Primary, Secondary, Tertiary/Text, Destructive, SOS (bosib turish halqasi bilan); default, pressed, disabled, loading; L/M/S</td>
++<td>MC</td>
++</tr>
++<tr>
++<td><strong>Input va tanlov</strong></td>
++<td>Text, phone (+998), OTP, date, search, textarea, select; checkbox, radio, toggle; default, focus, filled, error, disabled; yordam matni</td>
++<td>MC</td>
++</tr>
++<tr>
++<td><strong>Sana/vaqt tanlagich va kalendar katakchasi</strong></td>
++<td>Bo'sh (○), Band (●), Kutilmoqda (◐), Bloklangan (✕): ikonka + matn + rang</td>
++<td>MC</td>
++</tr>
++<tr>
++<td><strong>Karta</strong></td>
++<td>Companion, Booking, Request, Info, Trust; skeleton varianti. Product va Order kartalari</td>
++<td>MC; Product/Order: MX</td>
++</tr>
++<tr>
++<td><strong>Chip</strong></td>
++<td>Filtr, tanlov, teg, holat</td>
++<td>MC</td>
++</tr>
++<tr>
++<td><strong>Tab</strong></td>
++<td>Yuqori tab (masalan Vendor Orders holatlari)</td>
++<td>MC / MX</td>
++</tr>
++<tr>
++<td><strong>Segmented control</strong></td>
++<td>Ro'yxat / Karta (Explore); Companion / Gift (Bookings)</td>
++<td>MC; Companion/Gift: MX</td>
++</tr>
++<tr>
++<td><strong>Bottom navigation</strong></td>
++<td>5 tab, o'qilmagan indikator, &quot;Aktiv uchrashuv&quot; mini-bar</td>
++<td>MC</td>
++</tr>
++<tr>
++<td><strong>Top app bar</strong></td>
++<td>Orqaga, sarlavha, amallar (ulashish, favorite, ⋯)</td>
++<td>MC</td>
++</tr>
++<tr>
++<td><strong>Sidebar (admin)</strong></td>
++<td>Rolga qarab ko'rinadigan bo'limlar</td>
++<td>MC</td>
++</tr>
++<tr>
++<td><strong>Modal / Dialog</strong></td>
++<td>Tasdiqlash, ogohlantirish, destruktiv</td>
++<td>MC</td>
++</tr>
++<tr>
++<td><strong>Bottom sheet</strong></td>
++<td>Filtr, joy, to'lov usuli, sabab tanlash, verification gate</td>
++<td>MC</td>
++</tr>
++<tr>
++<td><strong>Toast / Snackbar</strong></td>
++<td>Muvaffaqiyat, xato (Qayta urinish), oflayn</td>
++<td>MC</td>
++</tr>
++<tr>
++<td><strong>Loader / Skeleton</strong></td>
++<td>Spinner, progress, karta skeleti, ro'yxat skeleti</td>
++<td>MC</td>
++</tr>
++<tr>
++<td><strong>Stepper / progress</strong></td>
++<td>Booking wizard (dinamik qadamlar soni), verification 1/3</td>
++<td>MC</td>
++</tr>
++<tr>
++<td><strong>Badge va verification indikatori</strong></td>
++<td>Verified ✓, Trusted ★, New ◇, holat belgilari, sanoq; &quot;Reklama&quot; yorlig'i</td>
++<td>MC; Reklama: V2</td>
++</tr>
++<tr>
++<td><strong>Rating</strong></td>
++<td>Yulduz chiqishi, yulduz kiritish, mezon paneli</td>
++<td>MC</td>
++</tr>
++<tr>
++<td><strong>Avatar</strong></td>
++<td>Foto, initsial, verified ring, status nuqtasi</td>
++<td>MC</td>
++</tr>
++<tr>
++<td><strong>Media galereya</strong></td>
++<td>Foto galereya (svayp, kattalashtirish). Video pleer (poster + bosib yuklash)</td>
++<td>Foto: MC; Video: V2</td>
++</tr>
++<tr>
++<td><strong>Empty / Error / Success / Warning</strong></td>
++<td>Ikonka + sarlavha + 1 qator + CTA</td>
++<td>MC</td>
++</tr>
++<tr>
++<td><strong>Booking status pill</strong></td>
++<td>8 holat (ikonka + matn + rang)</td>
++<td>MC</td>
++</tr>
++<tr>
++<td><strong>Gift order status pill</strong></td>
++<td>7 holat (ikonka + matn + rang)</td>
++<td>MX</td>
++</tr>
++<tr>
++<td><strong>Price breakdown</strong></td>
++<td>Qatorlar + Jami</td>
++<td>MC</td>
++</tr>
++<tr>
++<td><strong>Timeline</strong></td>
++<td>Booking va buyurtma vaqt chizig'i</td>
++<td>MC</td>
++</tr>
++<tr>
++<td><strong>Safety banner</strong></td>
++<td>Ma'lumot / ogohlantirish / xavf; SOS qamrov banneri (rejim 0 / 1 / 2)</td>
++<td>MC</td>
++</tr>
++<tr>
++<td><strong>Chat elementlari</strong></td>
++<td>Xabar pufagi, tizim xabari, booking kartasi, yopib bo'lmas xavfsizlik yozuvi, maskalangan xabar yozuvi</td>
++<td>MC</td>
++</tr>
++<tr>
++<td><strong>Xarita markeri va xarita kartasi</strong></td>
++<td>Explore xaritasi uchun</td>
++<td>V2</td>
++</tr>
++</tbody>
++</table>
++<h3>11.5 Bo'sh holatlar (matn namunalari)</h3>
++<table>
++<thead>
++<tr>
++<th>Holat</th>
++<th>Sarlavha</th>
++<th>Matn</th>
++<th>CTA</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td>Booking yo'q</td>
++<td>Hali bron yo'q</td>
++<td>Birinchi uchrashuvni rejalashtiring</td>
++<td>Companion topish</td>
++</tr>
++<tr>
++<td>Xabar yo'q</td>
++<td>Suhbatlar yo'q</td>
++<td>Bron qilingach shu yerda suhbat ochiladi</td>
++<td>Explore</td>
++</tr>
++<tr>
++<td>Favorite yo'q</td>
++<td>Sevimlilar bo'sh</td>
++<td>Yoqqan profilni ♡ bilan saqlang</td>
++<td>Explore</td>
++</tr>
++<tr>
++<td>Companion yo'q</td>
++<td>Hozir mos companion topilmadi</td>
++<td>Filtrni kengaytiring yoki boshqa vaqtni tanlang</td>
++<td>Filtrni tozalash</td>
++</tr>
++<tr>
++<td>Mahsulot yo'q (MX)</td>
++<td>Mahsulot yo'q</td>
++<td>Birinchi mahsulotni qo'shing</td>
++<td>Mahsulot qo'shish</td>
++</tr>
++<tr>
++<td>Bildirishnoma yo'q</td>
++<td>Hammasi tinch</td>
++<td>Yangi xabarlar shu yerda</td>
++<td>—</td>
++</tr>
++</tbody>
++</table>
++<h3>11.6 Xato holatlari</h3>
++<table>
++<thead>
++<tr>
++<th>Holat</th>
++<th>Foydalanuvchi ko'radi</th>
++<th>Amal</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td>To'lov muvaffaqiyatsiz</td>
++<td>Sabab (mablag' yetarli emas/rad etildi) · &quot;Pul yechilmadi&quot;</td>
++<td>Boshqa usul, qayta urinish</td>
++</tr>
++<tr>
++<td>Booking mavjud emas</td>
++<td>&quot;Bu vaqt band bo'ldi&quot;</td>
++<td>Boshqa vaqt/companion</td>
++</tr>
++<tr>
++<td>Companion bekor qildi</td>
++<td>To'liq qaytarish, kechirim</td>
++<td>Shunga o'xshash companionlar</td>
++</tr>
++<tr>
++<td>Verification muvaffaqiyatsiz</td>
++<td>Aniq sabab</td>
++<td>Qayta yuklash</td>
++</tr>
++<tr>
++<td>Yuklash xatosi</td>
++<td>Fayl nomi + sabab</td>
++<td>Qayta urinish</td>
++</tr>
++<tr>
++<td>Yetkazish kechikmoqda (MX)</td>
++<td>Yangi vaqt, kechirim</td>
++<td>Kutish / bekor qilish / support</td>
++</tr>
++<tr>
++<td>Tarmoq xatosi</td>
++<td>&quot;Internet yo'q&quot;, keshlangan kontent</td>
++<td>Qayta urinish (avto)</td>
++</tr>
++<tr>
++<td>Ruxsat rad etildi</td>
++<td>Nima uchun kerak</td>
++<td>Sozlamalarga o'tish</td>
++</tr>
++</tbody>
++</table>
++<h3>11.7 Sekin internet</h3>
++<p>Skeleton hamma ro'yxatda · keshlangan Home/booking/chat · rasmlar 2 o'lchamda (kichik avval) · video avtomatik ijro etilmaydi · yuborilmagan xabarlar navbatda · to'lov paytida &quot;Holatni tekshirmoqdamiz&quot; · Ma'lumot tejash rejimi.</p>
++<h3>11.8 Maxfiylik sozlamalari</h3>
++<p>Profil ko'rinishi (hamma / faqat booking qilganlar) · taxminiy hudud (aniq joylashuv hech qachon ochiq emas) · oxirgi faollik (yoq/o'chiq) · media ko'rinishi · bloklanganlar ro'yxati · bildirishnoma toifalari (booking, xabar, to'lov, xavfsizlik, sharh; MX da gift va yetkazish; V2 da reklama/aksiyalar — alohida yoqish, <strong>xavfsizlik va to'lov o'chirilmaydi</strong>) · &quot;Chatlar qanday tekshiriladi&quot; · Ma'lumotlarimni yuklash/o'chirish so'rovi.</p>
++<h3>11.9 Accessibility</h3>
++<p>Kontrast ≥ 4.5:1 · Body ≥ 16 · tap ≥ 48 dp · barcha ikonkalarda screen-reader yorlig'i (&quot;Verified profil&quot;, &quot;Reyting 4.8, 32 sharh&quot;) · fokus tartibi · holat = rang + ikonka + matn · animatsiyani kamaytirish rejimi · SOS uchun katta tap va haptic · light (MC/MX), dark (V2) · admin uchun klaviatura navigatsiyasi.</p>
++<hr>
++<h2>12. Wireframe rejasi</h2>
++<ol>
++<li><strong>Tartib (MC birinchi):</strong> (1) Auth + Onboarding → (2) Home/Explore/Profil → (3) Verification gate + Booking + Checkout → (4) Chat + Meeting + SOS → (5) Companion dashboard → (6) Admin (Verification navbati, Reports, Dispute, Sozlamalar). <strong>MX keyin:</strong> (7) Gifts → (8) Vendor. Roadmap Phase 2 gifts wireframe'ni ham o'z ichiga oladi, shuning uchun MX ekranlari chiziladi, lekin MC dan keyingi ustuvorlikda.</li>
++<li><strong>Format:</strong> oq-qora past aniqlik, haqiqiy matn (uz/ru), 390×844 asosiy kadr, 360×800 tekshiruv kadri.</li>
++<li><strong>Har ekranda:</strong> bo'sh, yuklanmoqda, xato holatlari alohida kadrda. To'lov va SOS ekranlari uchun rejim variantlari (to'lov A/B, SOS qamrov 0/1/2) alohida kadrlarda.</li>
++<li><strong>Sinash:</strong> 5–8 foydalanuvchi bilan: &quot;ishonchli companion topib bron qila oladimi?&quot; (ROADMAPdagi asosiy savol). Alohida sinash: SOS tasodifiy bosishi, SOS natija matnini to'g'ri tushunish (foydalanuvchi Yondo jonli javobini kutmayaptimi?), qoidalar xulosasi tushunilishi, narx shaffofligi, <strong>verification gate konversiyasi</strong> (booking bosgan L0 foydalanuvchilarning qanchasi tasdiqdan o'tadi) 🧪.</li>
++<li><strong>Natija:</strong> clickable wireframe (Roadmap Phase 2), keyin UI (Phase 3).</li>
++</ol>
++<hr>
++<h2>13. MC / MX / V2 / V3</h2>
++<blockquote>
++<p>Ketma-ketlik (Roadmap): MC = Phase 6–14 (+18–19), MX = Phase 15–17. Ikkalasi MVP launch doirasida (TZ §45, Phase 21). Agar MC ni MX'siz beta/launch qilish istalsa, bu TZ §45 va Phase 21 ni o'zgartiradi: 18-bo'lim C qismi.</p>
++</blockquote>
++<p><strong>MC — MVP Core</strong> (companion discovery → booking → payment → meeting → safety → rating): telefon OTP ro'yxatdan o'tish, profil, L0 browse va <strong>L1 verification (booking uchun ID+selfie)</strong>, Home (MC tuzilma, 10.5), qidiruv va filtr (list/card), companion profili (foto galereya), favorites (companion), Book Again, booking wizard va contract, joy tanlash (ro'yxat/qidiruv), to'lov (A/B rejim, 🟡 TBD), chat (matn, rasm, uchrashuv nuqtasi, booking details, tizim xabarlari; L1/L2/L3 nazorat), check-in/Start/End, no-show, sharh (blind), bekor qilish/refund, report/block/dispute, Safety Center + SOS (qamrov rejimlari) + ishonchli kontakt, companion dashboard (Today, Requests, Calendar, Earnings, Reviews, Services, Availability, Safety), payout, bildirishnomalar (booking, xabar, to'lov, xavfsizlik, sharh), admin (MC: rol asosida, Verification Agent navbati), uz/ru, light mode.</p>
++<p><strong>MX — MVP Commerce</strong> (gifts/vendor): gift marketplace (kategoriyalar, mahsulot sahifasi, savat, checkout), gift favorites, <strong>&quot;Add something special&quot;</strong> va booking + gift bitta checkout (Roadmap Phase 16), vendor onboarding va panel (Orders, Products/Stock, Earnings, Reviews, Settings), gift buyurtma holatlari (vendor qo'lda yangilaydi), gift/yetkazish bildirishnomalari, vendor sharhi, admin: Vendors va Gifts/Orders.</p>
++<p><strong>V2:</strong> Explore xarita ko'rinishi, companion intro video, interaktiv joy xaritasi tanlagichi, <strong>Surprise Builder va Home kirish nuqtasi</strong>, Recommended/tavsiya mexanizmi, tabiiy til qidiruvi, Companion Pro va Yondo Plus obunalari, promoted profil/listing, kuryer integratsiyasi, maskalangan qo'ng'iroq, yashirin SOS, <strong>dark mode</strong>, Google/Apple kirish, ingliz tili, Bayes reyting va shubhali sharh aniqlash, yaxshilangan Trust Score, turist rejimi, TZ §5 V2 xizmatlari (Tourist Local Friend, Birthday Companion, Wedding/Event Companion, Custom Experience), kengaytirilgan analytics.</p>
++<p><strong>V3:</strong> restoran integratsiyasi, activity marketplace, experience paketlari, tadbirlar bozori, loyalty, premium profillar, korporativ/event hamkorlik, ko'p shahar.</p>
++<hr>
++<h2>14. Prototip oqimlari</h2>
++<ol>
++<li><strong>Customer signup → browse → verification gate → booking (MC):</strong> Onboarding → OTP → Profil → Roziliklar → Home → Profil → &quot;Bron qilish&quot; → Verification gate → ID → selfie → tasdiqlandi → Wizard → Contract → To'lov (Variant A/B almashtirgich) → Tasdiq.</li>
++<li><strong>Companion signup → verification → kontent tasdig'i → booking qabul qilish (MC):</strong> Ariza → Verification → Profil → Xizmat/Availability → Kontent tasdig'i → Faol → So'rov → Qabul → Contract.</li>
++<li><strong>Booking → gift add-on → checkout (MX):</strong> Wizard Extras/Gift qadami → Add something special → Gul tanlash → Xulosa → Bitta checkout.</li>
++<li><strong>Meeting → safety → review (MC):</strong> Tayyorlanish → Men shu yerdaman → Kod → Start → SOS sinovi (bekor qilish; SOS natija ekrani rejim 0 va rejim 2 variantlarida) → End → Sharh.</li>
++<li><strong>Gift order → delivery → review (MX):</strong> Gifts → Mahsulot → Checkout → Kuzatuv → Yetkazildi → Vendor sharhi.</li>
++<li><strong>Dispute (MC):</strong> Booking → Muammo → Dalil → Holat → Qaror.</li>
++</ol>
++<hr>
++<h2>15. Figma tuzilmasi</h2>
++<table>
++<thead>
++<tr>
++<th>Sahifa</th>
++<th>Mazmun</th>
++<th>Faza</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td>00 Foundations</td>
++<td>Ranglar, tipografiya, spacing, grid, radius, soya, ikonkalar, tokenlar (light; dark tokenlar tayyor, dark mode V2)</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>01 Components</td>
++<td>Barcha komponentlar va holatlari (11.4)</td>
++<td>MC (MX/V2 komponentlar belgilangan)</td>
++</tr>
++<tr>
++<td>02 Customer</td>
++<td>Home, Explore (list/card), Profil, Bookings, Messages, Profile</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>03 Companion</td>
++<td>Dashboard, Requests, Calendar, Profile, Earnings</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>04 Vendor</td>
++<td>Orders, Products, Earnings</td>
++<td>MX</td>
++</tr>
++<tr>
++<td>05 Booking</td>
++<td>Wizard, Contract, Statuslar, Check-in, Aktiv, Bekor qilish</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>06 Safety</td>
++<td>Safety Center, SOS (qamrov rejimi 0/1/2 variantlari), Report, Block, Dispute, Trusted contact</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>07 Payments</td>
++<td>Checkout (Variant A/B), Refund, Payout, xatolar</td>
++<td>MC</td>
++</tr>
++<tr>
++<td>08 Marketplace</td>
++<td>Gifts, Product, Savat (MX); Surprise sahifasi V2 uchun zaxira</td>
++<td>MX / V2</td>
++</tr>
++<tr>
++<td>09 Admin</td>
++<td>Barcha admin ekranlar, rolga qarab ko'rinishlar (Verification Agent, Moderator, Safety Officer, Finance, Super Admin, Support)</td>
++<td>MC (Vendors/Orders: MX)</td>
++</tr>
++<tr>
++<td>10 Prototype</td>
++<td>6 oqim (14-bo'lim)</td>
++<td>MC / MX</td>
++</tr>
++</tbody>
++</table>
++<hr>
++<h2>16. Yuqori xavfli oqimlar (alohida e'tibor)</h2>
++<ol>
++<li><strong>Verification</strong> — soxta ID, yosh tekshiruvi, biometrik ma'lumot (⚖️), Verification Agent ish yuki.</li>
++<li><strong>Booking gate</strong> — L0 → L1 o'tishida konversiya yo'qolishi va noto'g'ri bloklash.</li>
++<li><strong>Booking + joy tanlash</strong> — xavfli joylarni bloklash.</li>
++<li><strong>Check-in / Start Meeting</strong> — soxta &quot;keldi&quot; belgisi.</li>
++<li><strong>SOS</strong> — tasodifiy yoki kech javob; mavjud bo'lmagan xizmatni va'da qilish xavfi (qamrov rejimi).</li>
++<li><strong>Chat nazorati</strong> — huquqiy rozilik va shaffoflik (⚖️), noto'g'ri bloklash.</li>
++<li><strong>To'lov/payout</strong> — ikki marta to'lov, ushlab turish, provayder cheklovlari (A/B).</li>
++<li><strong>Sharh yaxlitligi</strong> — soxta va qasos sharhlari.</li>
++<li><strong>Companion profil kontenti</strong> — noo'rin foto/matn, brend xavfi.</li>
++<li><strong>Rollar</strong> — xodimlarning ma'lumotga ortiqcha kirishi (3.2).</li>
++</ol>
++<hr>
++<h2>17. Open Decisions Before Development</h2>
++<p>Faqat haqiqatan qaror talab qiladigan masalalar. Qabul qilingan qarorlar (customer verification, dark mode V2, Explore xaritasi V2, intro video V2, Surprise V2, &quot;faqat Verified&quot; filtri yo'qligi, admin rollari, MC/MX bo'linishi) bu yerda yo'q.</p>
++<table>
++<thead>
++<tr>
++<th>#</th>
++<th>Qaror</th>
++<th>Status</th>
++<th>Nimani bloklaydi</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td>1</td>
++<td><strong>To'lov provayderi va avtorizatsiya rejimi (A: pre-authorization / B: qabul qilgach to'lash).</strong> Provayder pre-authorization qo'llashi tekshirilishi kerak. Rejim sozlama sifatida qoladi, hard-code qilinmaydi</td>
++<td>🟡 TBD — payment provider verification required</td>
++<td>Checkout, booking statuslari semantikasi, refund (Roadmap Phase 9)</td>
++</tr>
++<tr>
++<td>2</td>
++<td><strong>Payout ushlab turish muddati</strong> va dispute vaqtidagi qoida</td>
++<td>🟡 TBD</td>
++<td>Payout, companion Earnings matnlari</td>
++</tr>
++<tr>
++<td>3</td>
++<td><strong>Bekor qilish va no-show jarimalari</strong> (free / partial / no refund oynalari, foizlar, ulush)</td>
++<td>🟡 TBD (TZ §21: biznes model tasdiqlangach)</td>
++<td>Cancellation ekranlari, contract matni</td>
++</tr>
++<tr>
++<td>4</td>
++<td><strong>Operational safety coverage:</strong> Yondo jonli javobi bormi (rejim 0 / 1 / 2), soatlar, protokol, kim javob beradi</td>
++<td>🟡 TBD — operational safety coverage</td>
++<td>SOS matnlari, Terms/Safety Center matnlari, xodim rejasi</td>
++</tr>
++<tr>
++<td>5</td>
++<td><strong>Verification usuli</strong> (Verification Agent qo'lda / yordamchi avtomatik moslash) va SLA</td>
++<td>🟡 TBD (+ ⚖️ biometrik)</td>
++<td>Verification pipeline, Agent navbat hajmi</td>
++</tr>
++<tr>
++<td>6</td>
++<td><strong>Xarita provayderi</strong> (TZ §43): meeting place ko'rinishi va joy bazasi manbai</td>
++<td>🟡 TBD</td>
++<td>Joy tanlash ekrani (MC), keyin V2 xaritalar</td>
++</tr>
++<tr>
++<td>7</td>
++<td><strong>Backend bilan moslashtirish:</strong> OTP/session parametrlari (Phase 5), rollar modeli, sozlamalar reyestri (2.5) saqlash joyi. Hujjat backend qarorini dikte qilmaydi</td>
++<td>🟡 TBD (backend jamoasi bilan)</td>
++<td>OTP ekranlari, rol almashtirgich, Sozlamalar ekrani</td>
++</tr>
++<tr>
++<td>8</td>
++<td><strong>Avtomatik kontakt aniqlash/maskalash MC da bo'ladimi?</strong> TZ §15 uni &quot;keyingi bosqich&quot; deydi; bu hujjat MC da rule-based L1 tavsiya qiladi (kontakt maskalash daromadni himoya qiladi)</td>
++<td>🟡 TBD — mahsulot egasi qarori</td>
++<td>Chat L1, So'zlar lug'ati, 2.2</td>
++</tr>
++<tr>
++<td>9</td>
++<td><strong>MX: yakka gift buyurtma uchun customer darajasi</strong> (L0 yetarlimi yoki ID+selfie)</td>
++<td>🟡 TBD</td>
++<td>Gift checkout gate</td>
++</tr>
++<tr>
++<td>10</td>
++<td><strong>&quot;Extras&quot; (TZ §9) nima?</strong> Companion qo'shimchalari bormi yoki bu faqat Gift. MC da Extras qadami yo'q</td>
++<td>🟡 TBD</td>
++<td>Booking wizard tuzilishi</td>
++</tr>
++<tr>
++<td>11</td>
++<td><strong>TZ/ROADMAP o'zgartirishlarini tasdiqlash:</strong> customer ID+selfie, Surprise Home'dan olingani, intro video V2, MC/MX bo'linishi, uz/ru tillar, admin rollari (18-bo'lim C)</td>
++<td>🟡 TBD — mahsulot egasi</td>
++<td>Hujjatlar yagona haqiqat manbai bo'lishi</td>
++</tr>
++</tbody>
++</table>
++<p><strong>⚖️ LEGAL REVIEW</strong> bandlari (4.4, 15 ta) alohida darvoza: ular final siyosat matnlarini, roziliklar shaklini va saqlash muddatlarini bloklaydi, wireframe/UI ishini emas. Beta'dan oldin tasdiqlanishi kerak.</p>
++<p><strong>Development'ni bloklamaydi, Beta'da hal bo'ladi (🧪 BETA TEST):</strong> komissiya va xizmat haqi qiymatlari, Trusted mezonlari, 4 xonali kod, sharh oynasi vaqtlari, &quot;Faqat Trusted mijozlar&quot; sozlamasi ta'siri, vizual yo'nalish (A/B/C), o'zbekcha &quot;companion&quot; atamasi (masalan &quot;hamroh&quot;) tushunarliligi.</p>
++<hr>
++<h2>18. Hujjat holati: v1.1 → v1.2, qolgan qarorlar va TZ/ROADMAP bilan farqlar</h2>
++<p>Bu bo'lim hujjat mazmunini takrorlamaydi; yuqoridagi bo'limlarning o'zi allaqachon sinxronlangan. Bu yerda faqat tekshiruv natijasi va manba hujjatlar bilan solishtirish.</p>
++<h3>A. v1.1 dan nima o'zgardi</h3>
++<table>
++<thead>
++<tr>
++<th>Mavzu</th>
++<th>Sinxronlangan bo'limlar</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td>Verification Agent alohida rol; Moderator verification qilmaydi; ID/selfie va navbat faqat Verification Agent</td>
++<td>0, 3.2, 3.3, 6.4, 7.5, 8.2–8.4, 10.4, 10.27, 15</td>
++</tr>
++<tr>
++<td>Customer verification FINAL: browse/search = telefon OTP, booking = ID+selfie. &quot;Tavsiya&quot;, &quot;Beta'da sinash&quot; va ochiq savol olib tashlandi</td>
++<td>0, 3.3, 3.7, 4.1, 4.2, 8.1, 10.4, 10.9, 17</td>
++</tr>
++<tr>
++<td>Faza belgilari: M o'rniga MC / MX / V2 / V3 hamma jadvalda</td>
++<td>Sarlavha, 2.1, 5, 7, 10 sarlavhalari, 11.4, 13, 14, 15</td>
++</tr>
++<tr>
++<td>Explore xaritasi V2; MC da faqat list/card</td>
++<td>5, 7.2, 10.6, 13, 11.4</td>
++</tr>
++<tr>
++<td>Intro video V2; MC da foto galereya</td>
++<td>7.2, 7.3, 10.8, 13, 11.4</td>
++</tr>
++<tr>
++<td>Surprise: MC Home'dan butunlay olib tashlandi, Builder faqat V2</td>
++<td>5, 7.2, 10.5, 13</td>
++</tr>
++<tr>
++<td>&quot;Faqat Verified&quot; filtri olib tashlandi; companion sozlamasi &quot;Faqat Trusted mijozlar&quot; ga almashtirildi</td>
++<td>3.7, 10.6</td>
++</tr>
++<tr>
++<td>SOS: kafolatlangan qism (ishonchli kontakt + favqulodda raqamlar + joylashuv) va qamrov rejimlari 0/1/2; &quot;Yondo jamoasi xabardor&quot; faqat rejim 1/2 da</td>
++<td>0, 3.6, 4.3, 10.16, 10.17, 15, 16</td>
++</tr>
++<tr>
++<td>To'lov: 🟡 TBD — payment provider verification required; Variant A/B sozlama, hard-code emas</td>
++<td>0, 8.5, 9, 10.12, 14, 17</td>
++</tr>
++<tr>
++<td>MC/MX bo'linishi to'liq: gifts/vendor MX; booking wizard'da gift qadami MX</td>
++<td>7, 8.4, 8.10, 9.1, 10.9, 10.12, 10.22–10.26, 13</td>
++</tr>
++<tr>
++<td>Open Decisions bo'limi tozalandi (faqat haqiqiy TBD / LEGAL)</td>
++<td>17</td>
++</tr>
++<tr>
++<td>Yagona ⚖️ LEGAL REVIEW ro'yxati qo'shildi</td>
++<td>4.4</td>
++</tr>
++<tr>
++<td>Dizayn tizimi: Tab/Segmented jadval xatosi tuzatildi, komponentlar to'ldirildi, jadval formatlari tuzatildi</td>
++<td>11.2, 11.4</td>
++</tr>
++<tr>
++<td>Noto'g'ri ichki havolalar tuzatildi (5.3, 5.4, 6.5 → 4.3, 3.9, 10.11)</td>
++<td>2.2, 3.1, 4.3</td>
++</tr>
++<tr>
++<td>Aniqlik: &quot;sug'urta&quot; va'dasi olib tashlandi; Bayes/anomaliya aniqlash V2 ga o'tdi (TZ §45 &quot;advanced Trust Score&quot; MVPda yo'q); Popular Experiences Home'ga qo'shildi (TZ §6)</td>
++<td>2.2, 3.4, 10.5</td>
++</tr>
++<tr>
++<td>Gift buyurtma holatlari (TZ §31) va booking <code>accepted</code> ning A/B rejimga bog'liqligi</td>
++<td>9, 9.1</td>
++</tr>
++</tbody>
++</table>
++<h3>B. Qolgan TBD qarorlar</h3>
++<p>17-bo'limdagi 11 ta band. Ular hujjatning boshqa joylarida 🟡 TBD belgisi bilan turibdi va 17-bo'limga havola qiladi.</p>
++<h3>C. TZ.md / ROADMAP.md bilan topilgan ziddiyatlar va kengaytmalar</h3>
++<table>
++<thead>
++<tr>
++<th>#</th>
++<th>Manba</th>
++<th>TZ / ROADMAP nima deydi</th>
++<th>Bu hujjatda</th>
++<th>Kerakli harakat</th>
++</tr>
++</thead>
++<tbody>
++<tr>
++<td>1</td>
++<td>TZ §45, ROADMAP Phase 15–17, 21</td>
++<td>Flowers/gifts basic marketplace MVP ichida; launch fokusida gifts bor</td>
++<td>MC/MX bo'lingan, ikkalasi MVP doirasida, MX ketma-ketlikda keyin</td>
++<td>Ziddiyat yo'q, agar MX launchdan oldin bo'lsa. MC ni MX'siz chiqarish TZ §45 va Phase 21 ni o'zgartiradi</td>
++</tr>
++<tr>
++<td>2</td>
++<td>TZ §6</td>
++<td>Home'da &quot;Surprise&quot; bor</td>
++<td>MC Home'da yo'q; Builder V2</td>
++<td>ROADMAP Phase 23 (surprise builder = V2) bilan mos; TZ §6 yangilanishi kerak</td>
++</tr>
++<tr>
++<td>3</td>
++<td>TZ §4, §8</td>
++<td>Companion foto/video qo'shadi; profilda intro video bor</td>
++<td>Intro video V2, MC da foto galereya</td>
++<td>TZ §4/§8 yangilanishi kerak yoki video MC da ixtiyoriy qoldiriladi</td>
++</tr>
++<tr>
++<td>4</td>
++<td>TZ §3, §14; ROADMAP Phase 13</td>
++<td>Customer tomonida ID/selfie talab yozilmagan (faqat companion, §4). ID verification Phase 13 da, Booking (Phase 8) va Payment (Phase 9) dan keyin</td>
++<td>Booking uchun customer ID+selfie majburiy (FINAL)</td>
++<td>TZ §3 yangilanishi kerak. Ketma-ketlik ziddiyati: real booking'dan oldin verification tayyor bo'lishi kerak, ya'ni Phase 13 ning customer qismi Phase 8 dan oldinga surilishi yoki booking gate bilan birga qurilishi kerak (backend jamoasi bilan kelishiladi, 🟡)</td>
++</tr>
++<tr>
++<td>5</td>
++<td>TZ §15</td>
++<td>Telefon/kontaktni avtomatik aniqlash/moderatsiya &quot;keyingi bosqich&quot;da</td>
++<td>MC da rule-based L1 tavsiya qilingan</td>
++<td>17-bo'lim #8: mahsulot egasi hal qiladi</td>
++</tr>
++<tr>
++<td>6</td>
++<td>TZ §12</td>
++<td>Check-in: ikkala tomon &quot;I'm here&quot; → Start Meeting</td>
++<td>Qo'shimcha: GPS yordami va 4 xonali kod (🧪)</td>
++<td>Kengaytma; TZ §12 ni buzmaydi. Kod ishqalanish yaratsa ixtiyoriy bo'ladi</td>
++</tr>
++<tr>
++<td>7</td>
++<td>TZ §38, §39, §40</td>
++<td>Admin: approve/reject/warn/restrict/suspend/ban; holatlar active/verification pending/restricted/suspended/banned</td>
++<td>Rollar (Support, Verification Agent, Moderator, Safety Officer, Finance, Super Admin), ikki darvoza, Chat Review, So'zlar lug'ati, Sozlamalar</td>
++<td>Kengaytma; TZ §38 ro'yxatiga qo'shish kerak. Hisob holatlari TZ §40 nomlari bilan mos</td>
++</tr>
++<tr>
++<td>8</td>
++<td>TZ §18</td>
++<td>SOS: tasdiqlash, booking details, location, emergency contact</td>
++<td>Aynan shu kafolatlangan; Yondo jonli javobi qamrovga bog'liq</td>
++<td>Ziddiyat yo'q; jonli javob TZ da yo'q, shuning uchun alohida TBD</td>
++</tr>
++<tr>
++<td>9</td>
++<td>TZ §43; ROADMAP Phase 23 (&quot;better maps&quot;)</td>
++<td>Xarita provayderi tanlanmagan; V2 da yaxshiroq xarita</td>
++<td>Explore xaritasi V2; meeting place'da joy kartasi va (provayderga qarab) kichik xarita ko'rinishi</td>
++<td>Faraz: Phase 23 &quot;better maps&quot; MVP'da asosiy xarita ishlatilishini nazarda tutadi. 17-bo'lim #6</td>
++</tr>
++<tr>
++<td>10</td>
++<td>TZ §26</td>
++<td>Lokal provayder integratsiyasi, tanlash alohida tekshiriladi</td>
++<td>To'lov A/B sozlama, 🟡 TBD</td>
++<td>Mos; 17-bo'lim #1</td>
++</tr>
++<tr>
++<td>11</td>
++<td>TZ §21, §27</td>
++<td>Aniq foizlar biznes model tasdiqlangach; dispute'da payout ushlanadi</td>
++<td>Jarima qiymatlari TBD, payout ushlab turish TBD</td>
++<td>Mos; 17-bo'lim #2–3</td>
++</tr>
++<tr>
++<td>12</td>
++<td>TZ §45</td>
++<td>Advanced Trust Score, subscription, complex recommendation MVP'da yo'q</td>
++<td>Trusted oddiy qoida; Bayes/anomaliya, obuna, Recommended V2</td>
++<td>Mos</td>
++</tr>
++<tr>
++<td>13</td>
++<td>TZ (til haqida yo'q)</td>
++<td>Lokalizatsiya yozilmagan</td>
++<td>uz + ru MC da majburiy, ingliz V2</td>
++<td>Kengaytma; TZ ga qo'shish kerak</td>
++</tr>
++<tr>
++<td>14</td>
++<td>TZ §33</td>
++<td>Bildirishnomalar ro'yxatida aksiyalar yo'q</td>
++<td>Reklama/aksiya toifasi V2</td>
++<td>Mos</td>
++</tr>
++<tr>
++<td>15</td>
++<td>ROADMAP Phase 3</td>
++<td>Faqat light mode</td>
++<td>Dark mode V2, tokenlar tayyor</td>
++<td>Mos</td>
++</tr>
++<tr>
++<td>16</td>
++<td>ROADMAP Phase 5 (Copilot ishlayapti)</td>
++<td>Phone signup, OTP, profil, rol tanlash, logout, session/token</td>
++<td>Rol almashtirgich; OTP parametrlari backendga bog'liq</td>
++<td>Mos; hujjat backend kodiga/qarorlariga tegmaydi, moslashtirish 17-bo'lim #7</td>
++</tr>
++<tr>
++<td>17</td>
++<td>TZ §34</td>
++<td>Favorite: companion va gift</td>
++<td>Companion: MC, gift: MX</td>
++<td>Mos</td>
++</tr>
++<tr>
++<td>18</td>
++<td>TZ §31, §45</td>
++<td>Gift statuslarida &quot;courier assigned&quot; bor; full courier network MVP'da yo'q</td>
++<td>Statuslar bor, vendor qo'lda yangilaydi; kuryer integratsiyasi V2</td>
++<td>Mos</td>
++</tr>
++</tbody>
++</table>
++<h3>D. Qolgan ⚖️ LEGAL REVIEW bandlari</h3>
++<p>4.4-bo'limdagi 15 ta band (yagona reyestr). Hech biri tasdiqlanmagan; hujjat ularni final siyosat sifatida ko'rsatmaydi.</p>
++<h3>E. Consistency audit natijasi</h3>
++<p>Quyidagilar butun hujjat bo'ylab tekshirildi:</p>
++<ul>
++<li>&quot;M&quot; faza belgisi qolmagan; barcha jadvallarda faqat MC / MX / V2 / V3.</li>
++<li>Customer verification bitta joyda aniq (3.3) va boshqa joylar unga havola qiladi; &quot;tavsiya&quot;/&quot;beta'da sinash&quot; iboralari yo'q.</li>
++<li>Verification navbati va ID/selfie faqat Verification Agent; Moderator jadvalida &quot;ID/selfie (hech qachon)&quot;.</li>
++<li>Explore xaritasi, intro video, Surprise, &quot;faqat Verified&quot; filtri faqat V2 yoki yo'q sifatida yozilgan.</li>
++<li>SOS'da &quot;Yondo jamoasi xabardor&quot; faqat qamrov rejimi 1/2 shartida.</li>
++<li>Komissiya foizlari faqat 2.1a va 2.5 da; boshqa joylarda raqam qattiq yozilmagan.</li>
++<li>Statuslar (DECIDED/TBD/LEGAL REVIEW/BETA TEST) bir xil belgilar bilan ishlatilgan.</li>
++</ul>
++
++</body></html>

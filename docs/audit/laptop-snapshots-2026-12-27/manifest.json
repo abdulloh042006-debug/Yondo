@@ -1,0 +1,211 @@
+{
+  "description": "Archived unique laptop deltas, not applied to the recovery code. For exact restoration use the identified base commit and git apply --unidiff-zero in a separate checkout. Redacted phone fixtures require replacement before tests; existing historic source files remain unmodified. No new test result claimed.",
+  "files": [
+    {
+      "label": "laptop-main",
+      "path": "CLAUDE.md",
+      "base": "f14b5ea7aa132d52a3983b2eeb6e39821f956ef1",
+      "source_sha256": "b5d6a0ab131656cc88d30797ee75368a46aa4c3a39efb3f9e2eff71c77961a73",
+      "patch_sha256": "048c10b977ead68c5d86af6a3b7bcdb62149a7a8874855c89073402884aaa903",
+      "public_patch_sha256": "048c10b977ead68c5d86af6a3b7bcdb62149a7a8874855c89073402884aaa903",
+      "privacy_adjusted": false,
+      "flags": []
+    },
+    {
+      "label": "laptop-main",
+      "path": "skills-lock.json",
+      "base": "f14b5ea7aa132d52a3983b2eeb6e39821f956ef1",
+      "source_sha256": "c4a5c32370a445277198a450df3beca3260a6ab3972fca0eaf02ef90adfa13f8",
+      "patch_sha256": "9b00e28f55acb200ce7540098808ee978248c626a887acae49feb4b9350761cc",
+      "public_patch_sha256": "9b00e28f55acb200ce7540098808ee978248c626a887acae49feb4b9350761cc",
+      "privacy_adjusted": false,
+      "flags": []
+    },
+    {
+      "label": "laptop-main",
+      "path": "apps/web/e2e/run.mjs",
+      "base": "f14b5ea7aa132d52a3983b2eeb6e39821f956ef1",
+      "source_sha256": "59e8efdca8252ba46dd414e92d003b85b09d0c9b1e6fbe4c69c472f11e38a640",
+      "patch_sha256": "5f298f52696f24d88dceec831f0bc9c1c565e616368fc78fdf65a55d2e725b4a",
+      "public_patch_sha256": "5f298f52696f24d88dceec831f0bc9c1c565e616368fc78fdf65a55d2e725b4a",
+      "privacy_adjusted": false,
+      "flags": []
+    },
+    {
+      "label": "laptop-main",
+      "path": "apps/web/src/styles.css",
+      "base": "f14b5ea7aa132d52a3983b2eeb6e39821f956ef1",
+      "source_sha256": "ba79d34581b19d532708cb91f6eab281572632d8c8633d082ea5d1da2dc930b7",
+      "patch_sha256": "817f2b734925afe312ce496d8d4313f377e8d58a4908ede2be996846ec1669f7",
+      "public_patch_sha256": "817f2b734925afe312ce496d8d4313f377e8d58a4908ede2be996846ec1669f7",
+      "privacy_adjusted": false,
+      "flags": []
+    },
+    {
+      "label": "laptop-main",
+      "path": "apps/web/src/ui/Layout.tsx",
+      "base": "f14b5ea7aa132d52a3983b2eeb6e39821f956ef1",
+      "source_sha256": "2587c4ad194cc3daaee95e0c00df41a2681a564247d9101eb5ee3aed16e25c4f",
+      "patch_sha256": "2a0a8a22443c924a59db8f66c099e54df9391dc3b8146f3b6585291f711f94ef",
+      "public_patch_sha256": "2a0a8a22443c924a59db8f66c099e54df9391dc3b8146f3b6585291f711f94ef",
+      "privacy_adjusted": false,
+      "flags": []
+    },
+    {
+      "label": "laptop-main",
+      "path": "docs/WORKLOG.md",
+      "base": "f14b5ea7aa132d52a3983b2eeb6e39821f956ef1",
+      "source_sha256": "bc747f1a2fa12776ca58780f522a60d9b0728b5302788c79dff56e3dc89b74d0",
+      "patch_sha256": "d6f0bcda44973287f3639528dc2bd39d0ebc9069bfc996ea88dba70fbed26bfb",
+      "public_patch_sha256": "d6f0bcda44973287f3639528dc2bd39d0ebc9069bfc996ea88dba70fbed26bfb",
+      "privacy_adjusted": false,
+      "flags": []
+    },
+    {
+      "label": "laptop-main",
+      "path": "docs/YONDO_CORE_MASTER.md",
+      "base": "f14b5ea7aa132d52a3983b2eeb6e39821f956ef1",
+      "source_sha256": "9ffcfc2f700a65c5e574c5b699343a2554ec906648d83e8474bd6eea8fe5d469",
+      "patch_sha256": "c0dfa6ad9f5dae5050b333da771bc1eb5ed26fe7a165b87cc3eee1d649915c96",
+      "public_patch_sha256": "1217d107d4a513d6a1bce00afdcc35d25b73e16f49882f2ee0605fb5b6096798",
+      "privacy_adjusted": true,
+      "flags": [
+        "local-personal-path"
+      ]
+    },
+    {
+      "label": "phase6-validation",
+      "path": "Yondo-References/Yondo UX_UI System v1.2.html",
+      "base": "000fa41819a0116aa31e40f8bc4b5dbe9e8936c7",
+      "source_sha256": "89fef72635d9fdcd8447d4b0947dca0a3ac72b1f27e8c65f326a24273e3ce533",
+      "patch_sha256": "413c137a3f481157f08ebc5a89a374d6118d25d58c7c86e9f94e53b19e74da38",
+      "public_patch_sha256": "413c137a3f481157f08ebc5a89a374d6118d25d58c7c86e9f94e53b19e74da38",
+      "privacy_adjusted": false,
+      "flags": []
+    },
+    {
+      "label": "copilot-animated",
+      "path": ".github/workflows/ci.yml",
+      "base": "fee34c9b67a40a6afe54f4e6702c0c9e121b9c44",
+      "source_sha256": "0bc606c30c7fd5ba949485b5f8595783e93c96ea83aa5a3d4b5da86d7379f486",
+      "patch_sha256": "ae96f858ac5504992b64a0c1b16a1c3835bfadecde23c0d15deeaf25e042d67c",
+      "public_patch_sha256": "ae96f858ac5504992b64a0c1b16a1c3835bfadecde23c0d15deeaf25e042d67c",
+      "privacy_adjusted": false,
+      "flags": []
+    },
+    {
+      "label": "copilot-animated",
+      "path": "apps/api/pyproject.toml",
+      "base": "fee34c9b67a40a6afe54f4e6702c0c9e121b9c44",
+      "source_sha256": "a9a58afc01cf53e58210ba71792ff6bdeb54cb9361ebbe080834fdf1b61c4294",
+      "patch_sha256": "5a33ed08674302e61f73bba44d7b28a3828f71951c0d36a7b88c7094ca500879",
+      "public_patch_sha256": "5a33ed08674302e61f73bba44d7b28a3828f71951c0d36a7b88c7094ca500879",
+      "privacy_adjusted": false,
+      "flags": []
+    },
+    {
+      "label": "copilot-animated",
+      "path": "apps/api/tests/test_auth_environment.py",
+      "base": "fee34c9b67a40a6afe54f4e6702c0c9e121b9c44",
+      "source_sha256": "4b0d18c832a567f67f287c0e633f191671e856ac443431b1928ecdda80f33120",
+      "patch_sha256": "62879b2596b05bd8d4d72617d11bc661bbff181e046a57d0fbc3f9f1d6e8aa92",
+      "public_patch_sha256": "62879b2596b05bd8d4d72617d11bc661bbff181e046a57d0fbc3f9f1d6e8aa92",
+      "privacy_adjusted": false,
+      "flags": []
+    },
+    {
+      "label": "copilot-animated",
+      "path": "apps/api/tests/integration/conftest.py",
+      "base": "fee34c9b67a40a6afe54f4e6702c0c9e121b9c44",
+      "source_sha256": "781ebce28899afb1dd64ba78f161698468baabd98501f56d22da8736e8764f5a",
+      "patch_sha256": "209f287ec2ee61c21fa0e7bf59155c0d7ec823e552bb0bcc32259eb2a9cf689f",
+      "public_patch_sha256": "a0283ef06d5a2068a00bdbd7b62893fb597d7c0644b24af6d9bd9b29e9883ec4",
+      "privacy_adjusted": true,
+      "flags": [
+        "phone"
+      ]
+    },
+    {
+      "label": "copilot-animated",
+      "path": "apps/api/tests/integration/test_auth_postgres.py",
+      "base": "fee34c9b67a40a6afe54f4e6702c0c9e121b9c44",
+      "source_sha256": "b770e3a5f1527899ce6d6d4204983f10ffffee44868abcd76e537a250f1f6990",
+      "patch_sha256": "1f7c6a463b37e12fdd1de5193e1ffaac2e7c4467175925d0164afa78ecba39bc",
+      "public_patch_sha256": "f6a1f19ea92085e633cffde6b49ac4270e07059708cc6cf9ef755adc7fc51768",
+      "privacy_adjusted": true,
+      "flags": [
+        "phone"
+      ]
+    },
+    {
+      "label": "copilot-ideal",
+      "path": "apps/api/src/yondo_api/api/health.py",
+      "base": "000fa41819a0116aa31e40f8bc4b5dbe9e8936c7",
+      "source_sha256": "89117f608c9a0c01bbdd72a8b2d6fa2b040353cc06bb36a1535ee846a852f4f0",
+      "patch_sha256": "fc74dd21dc6e127e3f2f1ab3a9d5ad31392007bc1e8a5b32c5ab014dae92fec8",
+      "public_patch_sha256": "fc74dd21dc6e127e3f2f1ab3a9d5ad31392007bc1e8a5b32c5ab014dae92fec8",
+      "privacy_adjusted": false,
+      "flags": []
+    },
+    {
+      "label": "copilot-ideal",
+      "path": "apps/api/src/yondo_api/auth/providers.py",
+      "base": "000fa41819a0116aa31e40f8bc4b5dbe9e8936c7",
+      "source_sha256": "eda6cbc19bb1b0c61036d43a271d1d6ee37760d6d333d14acdb6ee4bbcbb8430",
+      "patch_sha256": "00daeb6871a62564b9514319d780ae217601cd3c6a4d1f32f7ee8960cff0bb0c",
+      "public_patch_sha256": "00daeb6871a62564b9514319d780ae217601cd3c6a4d1f32f7ee8960cff0bb0c",
+      "privacy_adjusted": false,
+      "flags": []
+    },
+    {
+      "label": "copilot-ideal",
+      "path": "apps/api/src/yondo_api/auth/service.py",
+      "base": "000fa41819a0116aa31e40f8bc4b5dbe9e8936c7",
+      "source_sha256": "0b3e08d3b62f2030164f2522881c1c2e0e9315ccc824602bff0f1c953361eb7a",
+      "patch_sha256": "96d967761554efad380e78952ed2bd63db41b615de005bc73c06cac0d567e2d6",
+      "public_patch_sha256": "96d967761554efad380e78952ed2bd63db41b615de005bc73c06cac0d567e2d6",
+      "privacy_adjusted": false,
+      "flags": []
+    },
+    {
+      "label": "copilot-ideal",
+      "path": "apps/api/src/yondo_api/companions/photos.py",
+      "base": "000fa41819a0116aa31e40f8bc4b5dbe9e8936c7",
+      "source_sha256": "dd2bfd001fdb87dad4165069d04bc653d68f80fa51d52d98c408d5767dc34b15",
+      "patch_sha256": "56c4478ac9ad0af859b81e976c57f8d2d637b9ef0961b8714f4aa9a5ebf2896f",
+      "public_patch_sha256": "56c4478ac9ad0af859b81e976c57f8d2d637b9ef0961b8714f4aa9a5ebf2896f",
+      "privacy_adjusted": false,
+      "flags": []
+    },
+    {
+      "label": "copilot-ideal",
+      "path": "apps/api/src/yondo_api/companions/service.py",
+      "base": "000fa41819a0116aa31e40f8bc4b5dbe9e8936c7",
+      "source_sha256": "e796228a00c0b0e855e8c426bcb85e48e50442a168ce9bad9d4497e73b94ada0",
+      "patch_sha256": "f3177708e88176833246e2aa1f62bcdf9a133db54f5c60af41cc939c29fe0b45",
+      "public_patch_sha256": "f3177708e88176833246e2aa1f62bcdf9a133db54f5c60af41cc939c29fe0b45",
+      "privacy_adjusted": false,
+      "flags": []
+    },
+    {
+      "label": "copilot-ideal",
+      "path": "apps/api/tests/test_auth.py",
+      "base": "000fa41819a0116aa31e40f8bc4b5dbe9e8936c7",
+      "source_sha256": "1f99afb40a4f106ddacc79f9a4ac42c7e20933bb6e49cbde9a0c97155ca320f4",
+      "patch_sha256": "c72b0699df866b0f7cc1daed864eb5906f42e3eeb39f1331f093ab4518196ccc",
+      "public_patch_sha256": "c72b0699df866b0f7cc1daed864eb5906f42e3eeb39f1331f093ab4518196ccc",
+      "privacy_adjusted": false,
+      "flags": []
+    },
+    {
+      "label": "copilot-ideal",
+      "path": "apps/api/tests/test_health.py",
+      "base": "000fa41819a0116aa31e40f8bc4b5dbe9e8936c7",
+      "source_sha256": "e78a5ba02212ed7bfdae68ac2b697e69d2367405376e5fd074fde79777752058",
+      "patch_sha256": "4c2b8726bf60af0c0519cdfac744c07aa3ccc822af71d5eb6e17854f3f4d3b35",
+      "public_patch_sha256": "4c2b8726bf60af0c0519cdfac744c07aa3ccc822af71d5eb6e17854f3f4d3b35",
+      "privacy_adjusted": false,
+      "flags": []
+    }
+  ]
+}

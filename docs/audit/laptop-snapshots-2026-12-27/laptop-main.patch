@@ -1,0 +1,1047 @@
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -2 +2 @@
+-Also read `AGENTS.md` (repo rules; not repeated here) and **`docs/WORKLOG.md` → "Next steps"** before doing anything. Do not re-audit items the worklog marks PASS with evidence.
++Before work, read **`docs/YONDO_CORE_MASTER.md`** for the unified product, owner-decision and cross-chat history; current explicit owner decisions and verified code/tests take precedence. Also read `AGENTS.md` (repo rules; not repeated here) and **`docs/WORKLOG.md` → "Next steps"** before doing anything. Do not re-audit items the worklog marks PASS with evidence.
+@@ -90,0 +91,7 @@
++- **Original motion graphics — strict owner requirement (2026-11-07):** Every new Yondo animation must be conceived and authored from a blank page as a distinctive Yondo motion-design system—not selected from, adapted from, or cosmetically modified from an internet example. **Never copy, clone, trace, imitate, or recreate** another product's animation, a website showcase, CodePen/Dribbble/Behance shot, social-media clip, tutorial, library demo, or ready-made preset. Do not browse for visual inspiration or search for "best tab animation" and then reproduce a result. The internet may be consulted only for factual technical documentation (CSS/SVG/Canvas/Web Animations APIs, browser compatibility, accessibility, and performance); technical research must not determine the visual concept.
++  - Before coding, inspect Yondo's actual brand assets, design tokens, UI structure, interaction purpose, and existing motion. Invent a concept that could plausibly belong only to Yondo. Write a short motion brief first: core metaphor/story, visual elements, choreography and sequence, timing, spatial movement, easing/physics, entry/exit/state changes, interaction feedback, and reduced-motion equivalent.
++  - Think like a motion-graphics designer, not someone adding hover effects: where useful, compose several coordinated layers (for example, custom SVG geometry, masks, paths, shape transformations, typography, light/shadow, depth, and carefully timed transitions). These are options to invent with—not a checklist or a preset. The animation must have a recognisable authored idea and a coherent beginning, development, and finish; avoid generic pill indicators, glowing trails, bouncing icons, particle presets, and random movement unless a genuinely new Yondo concept makes them necessary.
++  - Use only the approved Yondo identity: ink/paper/carrot palette, approved logo and ornament assets, and product meaning. Do not introduce new brand colours or distort the logo. Motion should explain a state, guide attention, express the brand, or make an important interaction understandable—not merely decorate the screen.
++  - Build bespoke CSS/SVG/React motion for the real interface. Avoid adding animation libraries/dependencies unless there is a documented technical reason. Do not treat a standalone HTML mock-up as proof that the production app has the animation; integrate and test the actual target component when implementation is requested.
++  - Validate the full choreography at mobile and desktop sizes, repeated/rapid interactions, loading and error states where relevant, frame/performance behaviour, keyboard/accessibility, and `prefers-reduced-motion`. Reduced-motion mode must provide a clear non-animated state change, not hide functionality. Record the concept and test evidence in the worklog.
++  - **Quality bar:** if the result looks like a familiar template or a lightly edited example, it is not original enough—discard it and invent another direction. The owner explicitly disliked the generic Spring Pill + Glow Trail tab demo shown on 2026-11-07; do not use that demo as the next design's starting point or present it as the finished Yondo motion identity.
+--- /dev/null
++++ b/skills-lock.json
+@@ -0,0 +1,12 @@
++{
++  "version": 2,
++  "skills": {
++    "ponytail": {
++      "source": "DietrichGebert/ponytail",
++      "commit": "ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10",
++      "sourceType": "github",
++      "skillPath": "skills/ponytail/SKILL.md",
++      "computedHash": "56d72677aca02689ac89bd48734e8c19b40ab86716d1257eaf5f1238b43cda6b"
++    }
++  }
++}
+--- a/apps/web/e2e/run.mjs
++++ b/apps/web/e2e/run.mjs
+@@ -776,0 +777,13 @@
++    await mp.locator('.dock a[href="/login"]').click();
++    await mp.waitForURL(/\/login$/);
++    const loginTab = mp.locator('.dock a[href="/login"]');
++    await loginTab.locator('.nav-pill-mobile').waitFor();
++    const loginCurrent = await loginTab.getAttribute('aria-current');
++    const dockState = await mp.locator('.dock a').evaluateAll((links) => links.map((link) => ({ href: link.getAttribute('href'), current: link.getAttribute('aria-current'), text: link.textContent?.trim() })));
++    assert(loginCurrent === 'page', `login tab becomes active: current=${loginCurrent}, path=${new URL(mp.url()).pathname}, links=${JSON.stringify(dockState)}`);
++    await loginTab.locator('.nav-pill-mobile').waitFor();
++    await mp.locator('.dock a[href="/"]').click();
++    await mp.waitForURL((url) => url.pathname === '/');
++    const discoverTab = mp.locator('.dock a[href="/"]');
++    await discoverTab.locator('.nav-pill-mobile').waitFor();
++    assert((await discoverTab.getAttribute('aria-current')) === 'page', 'discover tab becomes active');
+@@ -818 +831,4 @@
+-    const dur = await rp.evaluate(() => getComputedStyle(document.querySelector('.aurora i')).animationDuration);
++    const [dur, navComet] = await rp.evaluate(() => [
++      getComputedStyle(document.querySelector('.aurora i')).animationDuration,
++      getComputedStyle(document.querySelector('.nav-pill-main'), '::after').animationDuration,
++    ]);
+@@ -819,0 +836 @@
++    assert(parseFloat(navComet) < 0.01, `navigation comet animation ${navComet}`);
+--- a/apps/web/src/styles.css
++++ b/apps/web/src/styles.css
+@@ -283,0 +284,63 @@
++  pointer-events: none;
++}
++/* Main navigation: a spring-shared pill with one restrained carrot comet on arrival. */
++.nav-pill-main {
++  overflow: hidden;
++  background: color-mix(in oklab, var(--c-glow, var(--c-primary)) 10%, transparent);
++  border: 1px solid color-mix(in oklab, var(--c-glow, var(--c-primary)) 18%, transparent);
++  box-shadow:
++    inset 0 1px 0 color-mix(in oklab, white 28%, transparent),
++    0 5px 16px -12px color-mix(in oklab, var(--c-glow, var(--c-primary)) 72%, transparent);
++}
++.nav-pill-main::before {
++  content: '';
++  position: absolute;
++  top: 1px;
++  left: 18%;
++  right: 18%;
++  height: 1px;
++  border-radius: 999px;
++  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--c-glow, var(--c-primary)) 70%, white), transparent);
++  opacity: 0.62;
++}
++.nav-pill-main::after {
++  content: '';
++  position: absolute;
++  top: 50%;
++  left: 10%;
++  width: 5px;
++  height: 5px;
++  border-radius: 50%;
++  background: var(--c-glow, var(--c-primary));
++  box-shadow:
++    0 0 5px 1px color-mix(in oklab, var(--c-glow, var(--c-primary)) 65%, transparent),
++    0 0 12px 2px color-mix(in oklab, var(--c-glow, var(--c-primary)) 32%, transparent);
++  opacity: 0;
++  transform: translate(-50%, -50%) scale(0.55);
++  animation: nav-comet 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
++}
++.dock-icon {
++  transform-origin: 50% 65%;
++}
++.dock a[aria-current='page'] {
++  font-weight: 700;
++}
++@keyframes nav-comet {
++  0% {
++    left: 10%;
++    opacity: 0;
++    transform: translate(-50%, -50%) scale(0.55);
++  }
++  18% {
++    opacity: 0.92;
++  }
++  100% {
++    left: 90%;
++    opacity: 0;
++    transform: translate(-50%, -50%) scale(0.28);
++  }
++}
++@media (prefers-reduced-motion: reduce) {
++  .nav-pill-main::after {
++    animation: none;
++  }
+--- a/apps/web/src/ui/Layout.tsx
++++ b/apps/web/src/ui/Layout.tsx
+@@ -17 +17 @@
+-function Pill() {
++function Pill({ scope }: { scope: 'desktop' | 'mobile' }) {
+@@ -20,3 +20,5 @@
+-      layoutId="nav-pill"
+-      className="nav-pill"
+-      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
++      layoutId={`nav-pill-${scope}`}
++      className={`nav-pill nav-pill-main nav-pill-${scope}`}
++      data-testid={`nav-pill-${scope}`}
++      transition={{ type: 'spring', stiffness: 540, damping: 34, mass: 0.72 }}
++      aria-hidden="true"
+@@ -65 +67 @@
+-                    {isActive && <Pill />}
++                    {isActive && <Pill scope="desktop" />}
+@@ -95,2 +97,8 @@
+-                {isActive && <Pill />}
+-                <motion.span whileTap={{ scale: 0.8, y: -2 }} transition={{ type: 'spring', stiffness: 500, damping: 18 }} style={{ display: 'grid' }}>
++                {isActive && <Pill scope="mobile" />}
++                <motion.span
++                  className="dock-icon"
++                  animate={isActive ? { scale: [1, 1.12, 1], y: [0, -2, 0] } : { scale: 1, y: 0 }}
++                  transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
++                  whileTap={{ scale: 0.88, y: -1 }}
++                  style={{ display: 'grid' }}
++                >
+--- a/docs/WORKLOG.md
++++ b/docs/WORKLOG.md
+@@ -10,0 +11,2 @@
++000000. **Login security proposal (2026-11-07):** owner suggested Google Authenticator/TOTP to avoid recurring Telegram/SMS code costs. It is recorded as PROPOSED in `docs/YONDO_CORE_MASTER.md` §7; do not replace OTP or call it two-factor until the owner confirms the factor design (password + TOTP, enrolment, recovery codes, lost-device recovery, admin policy).
++00000. **Unified project core (2026-11-07):** start with `docs/YONDO_CORE_MASTER.md` for the cross-source product/decision history; it records conflicts and source limits. It is context, not a replacement for CLAUDE.md/TZ/ROADMAP/current code or a release approval.
+@@ -30,0 +33,10 @@
++## S42 — Spring/comet tab-bar motion + TOTP proposal (2026-11-07) [local Desktop Commander]
++Done: updated `apps/web/src/ui/Layout.tsx` so desktop and mobile active pills use separate shared-layout IDs, quicker spring movement, an arriving active icon lift, and a brief Yondo-carrot comet trail in `apps/web/src/styles.css`. Added mobile E2E assertions for active-pill movement between Login and Discovery. Recorded the owner's Google Authenticator/TOTP idea as PROPOSED in `docs/YONDO_CORE_MASTER.md` (not implemented; not Google Sign-In).
++Evidence: `npm run typecheck` PASS; `npm run lint` PASS; `npm run test` PASS (22 files / 156 tests); `npm run build` PASS; `STEP='mobile: no horizontal scroll' npm run e2e` PASS (1/1, Edge, 390px; no overflow, dock visible, booking bar does not overlap, active pill switches to Login and Discovery); `STEP='prefers-reduced-motion' npm run e2e` PASS (1/1, comet animation disabled); `git diff --check` PASS.
++Not done: full 73-step E2E, real-device Android/iOS visual review, screenshot review, and independent verifier. No backend/auth code changed; no tests for TOTP because it remains a proposal. No commit/push/merge/deploy.
++
++## S41 — Unified Yondo core knowledge base (2026-11-07) [local Desktop Commander]
++Done: inventoried D:\\Yondo and D:\\Yondo-Phase6-validation; read current repo rules, TZ, ROADMAP, WORKLOG, Phase 6, payment, cancellation, Stories, admin/web and legal/research notes; reviewed four local Claude Code Yondo transcripts and project memory; reviewed ChatGPT Library UX/UI v1.1/v1.2 and recent decision context; searched laptop filenames for Yondo assets and inspected the 2026-10-31 Yondo-main.zip historical snapshot (103 entries, no Git metadata). Recorded logo copies and UZ/RU promo videos without moving originals. Created docs/YONDO_CORE_MASTER.md, linked it from CLAUDE.md, and added this handoff to Next steps.
++Not done: Claude Desktop Chat tab cloud history and all account-wide ChatGPT historical conversations were not accessible through the available controls; no project tests were rerun; no code tests, commit, push, merge or deploy performed. Original sources preserved.
++Evidence: Desktop Commander online; PowerShell command execution PASS; master file read-back PASS; working tree/status check PASS (master and .claude/ untracked; current branch remains 2 commits ahead of origin).
++
+--- /dev/null
++++ b/docs/YONDO_CORE_MASTER.md
+@@ -0,0 +1,882 @@
++# YONDO CORE MASTER
++## Yondo loyihasining birlashtirilgan mahsulot, qarorlar, texnik holat va ish xotirasi
++
++**Yig‘ilgan sana:** 2026-11-07  
++**Asosiy repo:** abdulloh042006-debug/Yondo  
++**Tekshirilgan ishchi nusxa:** D:\Yondo  
++**Ishchi branch:** ccr-15294129-n60ucy  
++**Tekshirilgan HEAD:** f14b5ea7aa132d52a3983b2eeb6e39821f956ef1  
++**Hujjat turi:** integratsiyalangan loyiha xotirasi; kod o‘zgartirish yoki release emas.
++
++> Bu hujjat Yondo haqidagi turli davr va vositalarda qolgan ma’lumotlarni bitta joyga jamlaydi. U manba hujjatlarni almashtirmaydi. Qarorlar to‘qnashsa, quyidagi ustuvorlik qo‘llanadi. Hech qanday parol, token, API kalit, maxfiy URL yoki shaxsiy hisob ma’lumoti bu hujjatga ko‘chirilmagan.
++
++---
++
++## 0. Eng muhim xulosa
++
++Yondo — O‘zbekiston bozori uchun **hamroh topish, xizmatni ko‘rish, bron qilish va xavfsiz uchrashuvni boshqarish platformasi**. Bu tanishuv, eskort yoki romantik xizmat emas.
++
++Mahsulotning asosiy aylanishi:
++
++**Discover → Trust → Book → Meet → Review → Rebook**
++
++Yondo quyidagi katta qismlardan iborat:
++
++1. **Mijoz tajribasi:** qidirish, hamroh profili, xizmat va narxlar, bo‘sh vaqt, bron, aloqa, uchrashuv, sharh, yordam.
++2. **Hamroh tajribasi / Studio:** ro‘yxatdan o‘tish, ariza, profil, xizmatlar, rasmlar, jadval, so‘rovlarni boshqarish va keyin daromad.
++3. **Trust & Safety:** shaxsni tasdiqlash, report, block, SOS signali, shikoyat, no-show/cancellation qaydlari, administrator ko‘rigi.
++4. **Vendor / Gifts:** sovg‘a katalogi, do‘kon, mahsulotlar, buyurtmalar va moderatsiya. Egasining 2026-10-28 qarori bilan yopiq beta qamroviga kiritilgan, ammo ish hali to‘liq tugamagan.
++5. **Admin:** foydalanuvchi, ariza, kontent va xavfsizlik qarorlari, audit va kelajakdagi moliya boshqaruvi.
++6. **Platforma/infratuzilma:** FastAPI API, PostgreSQL, React/TypeScript web, OTP va payment adapterlari, object storage, deploy va monitoring.
++
++Hozirgi asosiy holat: API va webning katta qismi qurilgan; companion foundation, qidiruv, profil, booking, admin va Stories bo‘yicha muayyan sinovlar o‘tgan. Ammo **haqiqiy payment, production identity provider, production object storage, to‘liq real-time chat, barcha meeting/SOS oqimi, gift/vendor UI va beta-operatsiya** to‘liq tayyor deb bo‘lmaydi.
++
++---
++
++## 1. Manbalar tartibi va bu hujjatdan foydalanish qoidasi
++
++### 1.1 Ustuvorlik
++
++Qaror yoki talab ikki manbada farq qilsa, quyidagi tartibda hal qilinadi:
++
++1. Egasining eng so‘nggi, aniq yozilgan qarori.
++2. Shu qarorga moslab yangilangan TZ, ROADMAP, CLAUDE.md va WORKLOG.
++3. Amaldagi kod, OpenAPI shartnomasi, migratsiyalar va test dalillari.
++4. Yondo UX/UI System v1.2 (mahsulot/UX spetsifikatsiyasi; kod emas).
++5. v1.1 va undan oldingi konsept hujjatlari.
++6. Claude Code/Claude Chat/ChatGPT suhbatlaridagi takliflar, agent xulosalari va tadqiqotlar.
++7. AI tomonidan berilgan, egasi tasdiqlamagan tavsiyalar.
++
++**Muhim:** kodda mavjud bo‘lishi biznes qarori tasdiqlanganini anglatmaydi. UX hujjatidagi “DECIDED” yozuvi keyinchalik egasining yangi qarori bilan bekor qilingan bo‘lishi mumkin.
++
++### 1.2 Status belgilari
++
++- **DECIDED** — egasi qaror bergan; hali ham amaldaligini so‘nggi manbadan tekshirish kerak.
++- **IMPLEMENTED** — kodda mavjud.
++- **TESTED** — aniq ko‘rsatilgan test dalili bor.
++- **PARTIAL** — faqat bir qismi bajarilgan.
++- **DEMO ONLY** — demo/test muhitida, production emas.
++- **PROPOSED** — tavsiya yoki AI/agent g‘oyasi; egasi tasdiqlamagan.
++- **TBD / OPEN** — egasining qarori yoki tashqi provayder tasdig‘i kerak.
++- **BLOCKED** — tashqi shart, resurs yoki ruxsat sabab davom eta olmaydi.
++- **NOT IMPLEMENTED** — qurilmagan.
++- **UNVERIFIED** — kod yoki ish bor, ammo kerakli mustaqil tekshiruv tugamagan.
++
++### 1.3 Manba va ko‘lam cheklovi
++
++Yig‘ishda quyidagilar tekshirildi:
++- Laptopdagi asosiy repo D:\Yondo, Phase 6 validation nusxasi, asosiy hujjatlar, research_notes va Git holati.
++- Claude Code’ning D--Yondo loyihasidagi to‘rtta mahalliy sessiya transkripti, sessiya papkalari va Claude Code project memory fayllari.
++- Claude Desktop ilovasi jarayon holati va ayrim lokal sessiya kataloglari.
++- ChatGPT Library’dagi Yondo UX/UI System v1.2 HTML va v1.1 Markdown hujjatlari hamda joriy suhbat xotirasida mavjud bo‘lgan Yondo qarorlari.
++
++**Cheklov:** Claude Desktop ilovasi ishlayotgan edi, lekin mavjud masofaviy boshqaruv vositalarida oynadagi tablarni bosish/screenshot orqali navigatsiya qilish funksiyasi yo‘q. Shu sabab Claude Code’ning lokal Yondo sessiyalari va xotirasi o‘qildi, ammo Claude.ai/Claude Desktop ichidagi “Chat” tabning barcha cloud suhbatlari to‘liq ochib ko‘rilmadi. ChatGPT account tarixidagi barcha eski suhbatlarni qamrab oluvchi global chat-qidiruv ham mavjud emas; saqlangan Library hujjatlari va joriy kontekstdagi suhbat xotirasi ishlatildi. Shuning uchun bu hujjat **mavjud va topilgan manbalarning birlashtirilgan to‘plami**, har bir tarixiy chatning to‘liq eksporti emas.
++
++---
++
++## 2. Mahsulotning maqsadi va chegaralari
++
++### 2.1 Yondo nima?
++
++Odamlar shahar bo‘ylab kundalik faoliyatlar uchun ishonchli hamroh topadi:
++- shahar bo‘ylab sayr;
++- kofe yoki ovqatlanish;
++- tadbir, ko‘rgazma yoki kino;
++- xarid qilish;
++- suhbat va ijtimoiy hamrohlik;
++- keyinchalik egasi tasdiqlaydigan boshqa xavfsiz xizmat kategoriyalari.
++
++Hamrohlar mustaqil xizmat ko‘rsatuvchi sifatida platformada profil yaratadi, xizmat va narxini belgilaydi, bo‘sh vaqtini ko‘rsatadi va buyurtma so‘rovini qabul/rad qiladi. Yondo — vositachi platforma; bu maqomning shartnoma, soliq va javobgarlik tafsilotlari huquqiy tekshiruv talab qiladi.
++
++### 2.2 Nima emas?
++
++- Tanishuv/dating ilovasi emas.
++- Eskort yoki jinsiy xizmat platformasi emas.
++- Romantik/intim xizmat va’dasi yo‘q.
++- Uydagi uchrashuv, uy manzili yoki real-time kuzatuv MVPning odatiy qismi emas.
++- Xavfsizlik xizmati mavjud bo‘lmagan holatda “yordam yuborildi” deb ko‘rsatish mumkin emas.
++- Sug‘urta, kafolat yoki 24/7 operator xizmati tasdiqlanmasdan va’da qilinmaydi.
++
++### 2.3 Ishonch va xavfsizlik tamoyillari
++
++- 18+ auditoriya bo‘yicha TZ va UX hujjatlaridagi qarorlar saqlanadi; amaldagi onboarding/age gate bajarilishini alohida tekshirish kerak.
++- Uchrashuvlar jamoat joylarida bo‘lishi kerak.
++- Companion profili fotosuratlari va kontenti moderatsiyadan o‘tadi.
++- Verified belgisi faqat backend verified=true qaytarsa chiqadi.
++- Foydalanuvchiga boshqa foydalanuvchining ichki ID raqami berilmaydi.
++- Mijoz hamroh haqida report/blockni booking identifikatori orqali yuboradi; server qarshi tomonni o‘zi aniqlaydi.
++- SOS — qayd etilgan signal. Operator yoki favqulodda xizmatga xabar yetganini tizim isbotlamasa, bunday da’vo qilinmaydi.
++- Xavfsizlik funksiyalari pullik bo‘lmasligi kerak.
++
++---
++
++## 3. Rollar va ilova tuzilmasi
++
++### 3.1 Asosiy rollar
++
++- **Customer / Mijoz:** qidiradi, profil ko‘radi, bron yuboradi, uchrashuvni yakunlaydi, sharh beradi, xavfsizlik vositalaridan foydalanadi.
++- **Companion / Hamroh:** ariza beradi, profil va xizmatlarini yaratadi, bo‘sh vaqtini belgilaydi, booking so‘rovini qabul/rad qiladi.
++- **Vendor:** do‘kon ochish uchun ariza beradi, mahsulot va narx joylaydi, sovg‘a buyurtmalarini boshqaradi.
++- **Admin:** foydalanuvchi, ariza, kontent va xavfsizlik qarorlarini bajaradi.
++- Kelajakdagi operatsion rollar: Support, Verification Agent, Moderator, Safety Officer, Finance va Super Admin. Rol huquqlari serverda tekshiriladi; client yuborgan admin qiymatiga ishonilmaydi.
++
++### 3.2 Bitta ilova yoki ikkita ilova
++
++**Asosiy tavsiya va oldingi egasi yo‘nalishi:** bitta Yondo ilovasi, bitta account va aniq Customer/Hamroh rejimlari. Admin alohida, desktop-first konsol bo‘lib qoladi. Hamroh rejimi o‘z uy sahifasi va navigatsiyasiga ega bo‘lishi kerak; rejim almashishi tushunarli va ko‘rinadigan bo‘lsin.
++
++Alohida native “Yondo Studio” ilovasi hozir talab emas. Keyin supply-side vositalar juda kattalashsa yoki real-time dispatch talab qilinsa, qayta ko‘rib chiqish mumkin. Shu bo‘yicha research_notes ichidagi bir ilova/ikki rejim tahlili tavsiya beradi, ammo tavsiya o‘zi egasining yangi qarori hisoblanmaydi.
++
++### 3.3 Hamroh rejimining taklif etilgan navigatsiyasi
++
++Research audit taklifi:
++- Bugun;
++- So‘rovlar;
++- Kalendar;
++- Profil/Studio;
++- Yordam.
++
++Umumiy bo‘limlar: bildirishnomalar, chat, SOS, yordam va sozlamalar. Hamrohning “Earnings/Daromad” sahifasi faqat payout qoidalari aniqlanganda haqiqiy summalar bilan chiqariladi. Hozirgi web ilovada Studio mavjud, lekin to‘liq alohida Hamroh home/tab navigatsiyasi hali yakunlangan deb bo‘lmaydi.
++
++---
++
++## 4. Brend, UX va vizual tizim
++
++### 4.1 Hozirgi brend qarorlari
++
++- Brend nomi: **Yondo**.
++- Shior: **“Yondo doim yoningda”**.
++- Rasmiy belgi: tugunli/fork shaklidagi Y belgisi; logotipni matn bilan qayta terib yasamaslik, mavjud SVG/path manbasini ishlatish.
++- Asosiy palitra:
++  - Ink: #111111
++  - Paper: #F5F2EC
++  - Carrot: #E8501A
++- Carrot kichik matn rangi sifatida ishlatilmaydi; asosan grafik/fill aksent.
++- Yondo day/night: yondo (kunduz, paper fon) va yondo-tun (tun, ink fon).
++- Klassik skin default. “Yondo · iliq” (R yo‘nalishi) tanlanadigan qo‘shimcha skin; boshqa E konsepsiya rad etilgan.
++- Glass UI, shaffoflik/blur va mazmunli animatsiya yoqilgan, ammo prefers-reduced-motion doim hurmat qilinadi.
++- **Tab bar motion (2026-11-07):** desktop topnav va mobile dock alohida shared-layout spring pill ishlatadi; faol pill ichida Yondo carrot rangidagi bitta qisqa kometa/yorug‘lik izi o‘tadi, faol ikonka yengil ko‘tarilib joyiga tushadi. 3D flip, particles, seesaw va slot-reel rad etildi — navigatsiya tezligi va tushunarliligi birinchi. prefers-reduced-motion da CSS comet o‘chadi; MotionConfig user settingni hurmat qiladi. Implementatsiya `apps/web/src/ui/Layout.tsx` va `apps/web/src/styles.css`; test: typecheck/lint/build PASS, Vitest 156/156, mobile dock E2E 1/1.
++- Theme switcher faqat Settings ichida. Role switcher — account/profile hududida ko‘rinadigan va target rejimni nomlaydigan control bo‘lishi ma’qul.
++
++### 4.2 Eski UX/UI hujjati bilan farq
++
++ChatGPT Library’dagi Yondo UX/UI System v1.2 eski konseptual dizayn hujjati: u o‘zini “kod, API, baza va infratuzilma yo‘q; faqat mahsulot, UX, UI, biznes va qoidalar” deb ta’riflaydi. Undagi dastlabki turquoise/peach/soft-pastel yo‘nalishlar hozirgi CLAUDE.md/egasi tasdiqlagan ink/paper/carrot tizimidan oldingi dizayn bosqichidir. Hozirgi kod/brend qarori ustun.
++
++### 4.3 Til va yozuv
++
++- Web: Uzbek (default), Russian, English.
++- Uzbek lotin yozuvi uchun tarixiy ikki variantni qo‘llab-quvvatlash talabi bo‘lgan: 1995 va 2026 imlosi.
++- CLAUDE.md qaydiga ko‘ra 2026 harflari: sh→ş, ch→ç, o‘→ö, g‘→ğ; ng ikki harf sifatida, tutuq belgisi ʼ.
++- UZ 2026 asosiy manba, 1995 variant esa hosil qilinadi; foydalanuvchi tanlovi saqlanadi. WORKLOGda 1995 defaulti 2027-04-22 gacha bo‘lishi ko‘rsatilgan. Ushbu qonuniy sana va yakuniy amaliy talabni e’lon qilishdan oldin rasmiy matn bilan qayta tasdiqlash kerak.
++- Yangi web matnlari apps/web/src/i18n/{uz,ru,en}.ts orqali kiritiladi; API xatolari message bo‘yicha emas, code bo‘yicha tarjima qilinadi.
++- Ruscha/inglizcha tarjimalar native-speaker tekshiruvidan o‘tmagan deb belgilangan.
++- ChatGPT UX/UI v1.2 rus tilini MC uchun, ingliz tilini V2 uchun taklif qilgan; keyingi web build amalda uz/ru/en taqdim etadi.
++
++### 4.4 Animatsiya va onboarding
++
++- Login/ekranlar uchun animatsiyalar; reduced-motion rejimida qisqartirish yoki o‘chirish.
++- 2026-10-29 S37/S38 ishlari: concept-A Y bilan taxminan 2.8 soniyalik opening animation; birinchi kirishda, skip qilish mumkin, reduced-motion variant mavjud; 3 kartali onboarding va qayta ochish yo‘li qo‘shilgan.
++- S40 bo‘yicha intro E2E muammolariga tuzatish kiritilgan va intro qadamlarining maqsadli E2E natijasi 4/4 PASS.
++- Video qo‘llanma — keyingi bosqich. Opening animation va onboarding haqidagi keyingi egasi qarorlari bilan tasdiqlangan yakuniy xatti-harakatni yana tekshirish kerak.
++
++---
++
++## 5. Mahsulot modullari va funksional holat
++
++Quyidagi “holat” 2026-11-07 dagi tekshiruvda topilgan repo hujjatlari va WORKLOG dalillariga asoslanadi. Har bir sahifaning hozirgi real server holatini qayta E2E qilmaganman.
++
++### 5.1 Mijoz ilovasi
++
++| Modul | Hozirgi holat |
++|---|---|
++| OTP bilan kirish / session | Webda mavjud va E2E sinovlari bor; Telegram Gateway adapteri egasining o‘z raqamida bir marta jonli sinovdan o‘tgan |
++| Discovery/qidiruv | Webda search/filter/paging va ikkala Uzbek imlosi bilan qidirish bo‘yicha E2E PASS qaydlari bor |
++| Hamroh profili | Bio, til, qiziqish, xizmat/narx, foto va Verified belgisi API’dan olinadi; E2E PASS qaydlari bor |
++| Favorites | Web + server tasdig‘i bilan ishlashi E2E PASS qayd etilgan |
++| Booking request | 5 ta aniq API maydoni bilan so‘rov yaratish, ro‘yxat va accept/decline/cancel oqimlari E2E PASS qayd etilgan |
++| Booking payment | Haqiqiy checkout/production payment yo‘q; sozlanmagan holat 503 bo‘lishi kerak |
++| Chat | API/konsept bo‘yicha qisman tayyorgarlik bor, ammo webda real chat NOT IMPLEMENTED deb qayd etilgan; oldingi prototip chatini real mahsulot deb hisoblamaslik |
++| Meeting/check-in | To‘liq web oqimi va real check-in tekshirilmagan |
++| Review/rating | Web UI NOT IMPLEMENTED yoki tekshirilmagan |
++| Notifications | Web in-app inbox qismi bor; push/SMS/e-mail va rejalashtirilgan meeting reminderlar mavjudligi tasdiqlanmagan |
++| Help/Support | Yordam va ilova ichidagi murojaat shakli mavjud; tashqi xizmat va javob vaqti aniqlanmagan |
++| SOS/Trusted contacts | Backend/UX qismlari mavjud bo‘lishi mumkin; barcha real web oqimi va tashqi xabar yetkazilishi tasdiqlanmagan |
++| Account deletion | 30 kun ichida shaxsiy ma’lumotni o‘chirish yoki de-identifikatsiya qilish talabi bo‘lgan; scheduled job deploymentda o‘rnatilgani tasdiqlanmagan |
++
++### 5.2 Hamroh Studio / companion system
++
++Phase 6 backend foundation alohida tekshirilgan.
++
++Asosiy entitylar:
++- companion_applications;
++- companion_profiles;
++- companion_services;
++- companion_photos;
++- companion_availability.
++
++Muhim qoidalar:
++- foydalanuvchining egasi bearer sessiondan olinadi;
++- mijoz-only account companion resurslarini o‘zgartira olmaydi;
++- admin tasdig‘i serverda;
++- ariza, kontent tasdig‘i, account statusi, rol va identity eligibility alohida gate;
++- application/content approval avtomatik ravishda public activation bermaydi;
++- production identity adapter unknown/unconfigured bo‘lsa, hamroh public bo‘la olmaydi;
++- availability UTC instantlarda, IANA timezone saqlanadi; booking availability’ni qayta tekshirishi kerak;
++- foto JPEG/PNG/WebP qabul qiladi, qayta kodlaydi, EXIF/location metadata olib tashlanadi;
++- haqiqiy S3/MinIO adapter yo‘q bo‘lsa, photo upload 503 bilan fail-closed bo‘ladi;
++- soft-deleted foto tombstone bo‘lib qoladi; saqlash/GC muddati egasi qarorini kutadi.
++
++API bo‘limida application/profile CRUD, submit/withdraw, status/activate/deactivate, services, availability, photos va admin qaror yo‘llari bor. Endpointlarning to‘liq ro‘yxati docs/companion-system.md ichida.
++
++### 5.3 Admin
++
++apps/web/src/admin — apps/web ichidagi admin konsol. apps/admin/README.md shu joyni ko‘rsatadi.
++
++Web-and-admin hujjati bo‘yicha:
++- dashboard counters;
++- companion application queue/detail va approve/reject;
++- safety report va SOS signalini acknowledge qilish;
++- users filter, masked phone va account statusni sabab bilan o‘zgartirish;
++- read-only bookings;
++- admin audit log.
++
++Admin bootstrap: birinchi adminni public API orqali o‘zi admin qila olmaydi. Hujjatda birinchi adminni DB orqali bir martalik bootstrap qilish kerakligi yozilgan; buni faqat xavfsiz operatsion runbook bilan bajarish kerak.
++
++Admin console’da cancellation review/restriction, vendor moderatsiyasi, gift order va refund boshqaruvi to‘liq UI sifatida yakunlangan deb bo‘lmaydi.
++
++### 5.4 Gifts / Vendor
++
++Egasi ROADMAP Phase 20 bo‘yicha gift/vendor funksiyalarini closed beta qamroviga aniq kiritgan (2026-10-28).
++
++Rejalashtirilgan oqim:
++- vendor arizasi va admin approval;
++- storefront/do‘kon profili;
++- mahsulotlar va suratlar;
++- gift catalog/detail;
++- cart/test order;
++- buyurtmalar tarixi;
++- vendor orders/earnings dashboard;
++- admin vendor/product/order moderation.
++
++Holat:
++- backend API qisman bor, ayrim vendor order/earnings endpointlari 503 stub;
++- web UI (catalog, detail, cart, vendor dashboard, admin moderation) WORKLOG bo‘yicha qurilishi kerak;
++- booking + gift checkout real payment bo‘lmaguncha 503 bo‘lib qoladi;
++- vendorning o‘z narxi, komissiya va yetkazish qoidalari alohida aniqlanishi kerak.
++- Gift+booking checkout alohida cart flow; booking bilan birgalikda checkout doim 503, payment end-to-end mavjud bo‘lmaguncha.
++
++### 5.5 Stories / Cards va avatarlar
++
++S39 (2026-10-29) va S40 (2026-10-31) ishlari:
++- companion tomonidan cards/stories joylash;
++- availability card va note card;
++- 24 soatlik yashash muddati;
++- 5 ta faol story, kuniga 10 ta limit;
++- 3 tagacha yaqin availability window;
++- guest story ko‘rishi mumkin; viewerni serverda yozib borish yo‘q;
++- report manual reviewga tushadi;
++- story ring, viewer, report sheet va Studio Cards UI qo‘shilgan;
++- service card booking sahifasini service preselect bilan ochadi, lekin story o‘zi booking yaratmaydi.
++
++Avatar taklifi:
++- mijoz yuz fotosuratini yuklamaydi;
++- account ID asosida avtomatik ornament avatar;
++- 12 naqsh × 3 fon × 2 fold variant;
++- hamroh o‘zining moderatsiyadan o‘tgan fotosuratini saqlaydi;
++- avatar settings picker va serverdagi users.avatar_code maydoni rejalashtirilgan, ammo NOT IMPLEMENTED deb qayd etilgan.
++
++S39’dagi story/avatar qoidalarining bir qismi agent tomonidan taklif qilingan va egasi to‘liq tasdiqlamagan. Ochiq nuqtalar:
++1. Story auto-advance vaqtlari;
++2. Note story foto ko‘tara oladimi;
++3. Avatar picker qachon qo‘shiladi;
++4. Hamroh bookingdan oldin mijoz avatarini ko‘ra oladimi.
++
++S40 dalillari: story E2E 1/1, intro E2E 4/4, web vitest 156/156, typecheck/lint/build PASS. Biroq to‘liq E2E, PostgreSQL full suite va mustaqil verifier o‘sha sessiyada bajarilmagan.
++
++### 5.6 Cancellation / no-show / dispute
++
++Migration 20261028_0018 bilan cancellation/abuse tracking qo‘shilgan.
++
++Qayd qilinadigan holatlar:
++- customer/companion/admin/system cancellation;
++- declined, expired;
++- last-minute cancellation;
++- no-show;
++- emergency excuse claim;
++- admin review, temporary restriction va audit.
++
++Egasi qarori (2026-10-28):
++- cancellations, last-minute va no-shows kuzatilsin;
++- restriction faqat admin ko‘rigidan keyin;
++- pul jarimasi yo‘q;
++- favqulodda vaziyat avtomatik jazolanmaydi;
++- barcha admin qarorlari audit qilinsin.
++
++docs/cancellation-policy.md ichidagi barcha threshold va vaqtlar **PLACEHOLDER**. 24 soat, 30 kunlik rolling window, 3/5 threshold, 7/30 kun restriction kabi raqamlar tasdiqlangan siyosat emas. Hozircha pul, cancellation fee, refund amount yoki avtomatik restriction qo‘shilmaydi.
++
++### 5.7 SOS / Safety
++
++- Safety Center, trusted contact va SOS oqimi TZ hamda UX v1.2 da ko‘rsatilgan.
++- Mahalliy telefonning tel:/sms: harakatlari orqali favqulodda raqam/trusted contact bilan bog‘lanish g‘oyasi bor.
++- Geolocation faqat foydalanuvchi aniq ruxsat berganda.
++- Yondo monitoring soatlari va navbatchi operator mavjudligi aniqlanmagan.
++- Admin paneldagi SOS — recorded signal; bu real emergency dispatcher yoki 112 ga avtomatik yuborilgan degani emas.
++- Ishonchli kontakt, location consent, 150 m proximity, live map va location retention alohida keyingi bosqich/issue’larda.
++
++---
++
++## 6. Booking, pul va biznes qoidalari
++
++### 6.1 Booking contract
++
++Backend qoidasi: booking yaratish uchun aynan 5 maydon:
++1. service_id
++2. starts_at (UTC instant)
++3. duration_minutes
++4. meeting_place
++5. timezone
++
++Vaqt zonasi va overlap serverda tekshiriladi. PostgreSQL’da concurrency/overlap himoyasi mavjud bo‘lishi kerak.
++
++Booking bo‘yicha asosiy qoida:
++- companion accepted qilmaguncha payment yo‘q;
++- payment success faqat tekshirilgan provider webhook bilan;
++- Idempotency-Key talab qilinadi;
++- booking+gift integratsiyasi hozir 503;
++- payment provider/config yo‘q holatda “payment declined” deyilmaydi, “sozlanmagan”/503 deb ko‘rsatiladi.
++
++UX v1.2’da companion javob muddati 2 soat sifatida parametrik konsept qilingan; haqiqiy SLA va timeout xatti-harakatini TZ va amaldagi backend bilan solishtirish kerak.
++
++### 6.2 Komissiya va checkout
++
++Eng so‘nggi joriy ChatGPT suhbatlarida foydalanuvchi bergan yo‘nalish:
++- beta platforma komissiyasi: **5%**;
++- soliqlar komissiyadan alohida hisoblanadi;
++- checkoutda mijozga umumiy summa va chegirmalar ochiq ko‘rsatiladi;
++- hamrohga gross, deductions va net summalar alohida ko‘rsatiladi;
++- komissiya haqida foydalanuvchini haddan tashqari erta xavotirga solmaslik, lekin checkoutdagi to‘liq summa va shartlarni yashirmaslik.
++
++Biroq repo/TZ §26 va oldingi kod qarori bilan ziddiyat:
++- egasining 2026-10-28 qarori 5% “hamroh daromadidan ushlab qolinadi” degan;
++- TZ §26 va mavjud checkout semantikasi “service price + platform fee + gift + delivery = total” tarzida fee’ni mijoz ustiga qo‘shadi;
++- shuning uchun aynan kimdan, qaysi bazadan va qachon olinishi bo‘yicha yagona buxgalteriya qoidasi yo‘q.
++
++**Qat’iy qoida:** 5% raqamini backendga qotirib qo‘ymang. Komissiya bazasi, mijozga alohida fee qo‘shiladimi, hamrohdan ushlanadimi, vendor komissiyasi va soliqlar qanday aks etishi TZ §26 va to‘lov shartnomasiga aniq yozilmaguncha pul hisoblashni o‘zgartirmang. Mavjud qiymat unset bo‘lsa, 503/Aniqlanmagan holat saqlanadi.
++
++### 6.3 Payout
++
++Oldingi owner/WORKLOG yo‘nalishi:
++- haftalik payout;
++- dastlab qo‘lda;
++- companion gross/deductions/netni ko‘radi;
++- payout hold va dispute vaqtidagi qoida TBD;
++- real avtomatik payout yo‘q.
++
++### 6.4 Refund
++
++- Egasi qo‘lda refundni TezCheck kabinetidan bajarish yo‘nalishini tasdiqlagan.
++- Refund holatlari konseptda requested/approved/processing/completed/rejected tarzida ko‘rsatilgan.
++- Providerning refund API endpointi rasmiy yozma tasdiq bilan tekshirilmagan.
++- Refundni avtomatlashtirish, foiz/miqdor va cancellation refund qoidalari tasdiqlanmaguncha qilinmaydi.
++- Booking bekor qilinganda payment refund_required kabi manual flag bo‘lishi mumkin; avtomatik pul qaytarilmaydi.
++
++### 6.5 TezCheck
++
++Egasi 2026-10-28 TezCheck’ni asosiy gateway sifatida tanlagan. docs/payments-tezcheck.md bo‘yicha adapter yozilgan, lekin real TezCheck API’ga ulanib test qilinmagan.
++
++Hujjatdagi API kontrakt xususiyatlari:
++- API base: https://api.tezcheck.uz/api/merchant/v1;
++- Bearer token server environmentda;
++- integer tiyin, UZS;
++- bill yaratish, idempotency key va webhook;
++- webhook signature HMAC-SHA256;
++- payment success webhook tekshirilgandan keyin;
++- test payment va live payment farqlanadi.
++
++Adapter apps/api/src/yondo_api/payments/tezcheck.py ga moslangan. Muammolar va tekshirilmagan jihatlar:
++- domain sotib olinishi kerak;
++- merchant cash desk ochilishi kerak;
++- API key va webhook secret server env’da;
++- test provider bilan real integratsiya test hali o‘tkazilmagan;
++- refund initiation API yo‘q/aniqlanmagan;
++- amount_minor webhook summasi DB’dagi saqlangan summa bilan solishtirilishi kerak;
++- individual (yakka shaxs) onboardingi egasining aytishicha mumkin, ammo provider’dan yozma tasdiq kerak;
++- TezCheck fee, limit va onboarding talablari qayta tekshiriladi.
++
++**Haqiqiy token/secret hech qachon chat, repo yoki master hujjatga yozilmaydi.**
++
++### 6.6 Payment failure va retry
++
++- TezCheck hujjati bo‘yicha failed attempt bookingni avtomatik bloklab qo‘ymaydi; mijoz bill sahifasida qayta urinish qilishi mumkin.
++- Keyinroq success webhook kelsa booking tasdiqlanishi mumkin.
++- Late success after cancellation — manual refund_required, avtomatik refund emas.
++- Bular adapter darajasidagi qoida; real provider bilan test talab qilinadi.
++
++---
++
++## 7. Authentication, identity va account verification
++
++### 7.1 Qaysi login qarorlari bo‘lgan?
++
++Tarix davomida bir necha xil qaror bor:
++- Eski TZ §42: phone number → OTP; keyinchalik Google va Apple.
++- 2026-10-28 (S35/S36): Telegram Gateway orqali telefon + kod; parol yo‘q, keyinroq Google; SMS fallback keyin.
++- 2026-10-29 (S38): egasi telefon + parolni ham qo‘shishni aytgan; parol faqat reja, TZ amendment kerak, hali qurilmagan.
++- Joriy ChatGPT suhbat xotirasidagi keyingi yo‘nalish: boshlang‘ich account kirishi Telegram yoki Google orqali, keyin tasdiqlash kodi Telegram/Google orqali; SMS OTP keyingi bosqich.
++
++**Hozirgi repo haqiqatiga eng yaqin qayd:** phone OTP login mavjud; Telegram Gateway delivery adapteri mavjud va bir marta egasining o‘z raqamida jonli testdan o‘tgan. Google login, password login va SMS fallback ishlab chiqarish darajasida tayyor deb bo‘lmaydi.
++- **2026-11-07 egasining yangi taklifi — Google Authenticator/TOTP:** birinchi ro‘yxatdan o‘tish yoki qayta kirish paytida ilova ishlab chiqaradigan 6 xonali kod bilan ikkinchi bosqich qo‘shish; maqsad — Telegram/SMS kodlarini qayta-qayta yuborish xarajatini kamaytirish va loginni qulaylashtirish. **PROPOSED — hali mahsulot qarori yoki implementatsiya emas.** Bu Google Sign-In (Google account OAuth) bilan boshqa narsa. TOTP internet/SMSsiz kod yaratishi mumkin, ammo birinchi enrolmentda hozirgi ishonchli login orqali qurilmani bog‘lash, serverda secretni shifrlab saqlash, bir martalik recovery kodlari va qurilma yo‘qolganda account recovery oqimi kerak. Agar TOTP yagona login kodi bo‘lsa, bu mustaqil ikki faktorli himoya emas; uni parol yoki boshqa birinchi faktor bilan juftlash kerak.
++
++### 7.2 Password login
++
++docs/password-login-plan.md — PLAN ONLY:
++- telefon + parol, telefon + kod variantlari;
++- kod sign-up, yangi qurilma va password reset uchun;
++- argon2id yoki scrypt;
++- rate limit, lockout, session revoke;
++- web Login va Settings UI;
++- TZ §42 amendment;
++- owner approval va verifier talab etiladi.
++
++Hujjatning o‘zida login tabidagi refresh token 30 kun, access token 15 daqiqa, frontend token esa o‘sha paytda sessionStorage’da saqlanishi qayd etilgan. Bu kod tafsilotlarini o‘zgartirishdan oldin hozirgi branchda qayta tekshirish kerak.
++
++### 7.3 Companion identity verification
++
++- S37 owner yo‘nalishi: beta’da hamrohni admin qo‘lda tekshiradi.
++- Companion foundation’da identity eligibility adapteri bor, ammo production’da UnconfiguredIdentityEligibility / unknown qaytaradi; unknown verified hisoblanmaydi.
++- Demak production’da companion public activation hozir identity adapterga bog‘liq va fail-closed.
++- Hujjatlarda ID/selfie workflow’ni saqlamaslik va provider tomonida qoldirish yo‘nalishi bor; lekin ChatGPT UX v1.2’da customer booking uchun ID+selfie, companion/vendor uchun ID+selfie + kontent tasdig‘i talab qilingan. Bu ikki manba o‘rtasidagi **katta mahsulot/huquqiy ziddiyat**.
++
++### 7.4 ID/selfie ma’lumotini saqlash
++
++Joriy ChatGPT kontekstidagi keyingi foydalanuvchi fikri: ID fotosuratlari qaror qabul qilingandan keyin o‘chirilsin. Bu siyosatni:
++- qaysi provayder tekshiradi;
++- Yondo o‘zi ID/selfie faylni umuman oladimi;
++- o‘chirish zudlik bilanmi yoki qonuniy retention muddati bormi;
++- faqat verification natijasi/audit yozuvi qoldiriladimi;
++degan bandlar bilan TZ, Privacy va provider shartnomasiga kiritish kerak.
++
++**Hozirgi kod:** Phase 6 companion foundation’da ID/selfie saqlash yoki identity write workflow qurilmagan. Buni “ID verification tayyor” deb ko‘rsatmaslik kerak.
++
++---
++
++## 8. Architecture va repository
++
++### 8.1 Asosiy stack
++
++- Backend: Python + FastAPI.
++- DB: PostgreSQL; SQLite local/test uchun.
++- Migration: Alembic.
++- ORM/schemas: SQLAlchemy + Pydantic.
++- Web: React 19 + TypeScript + Vite.
++- API contract: docs/openapi-v1.json; web type generation npm run gen:api.
++- Admin: apps/web/src/admin.
++- Storage: S3-compatible adapter interfeysi; concrete production adapter alohida.
++- Chat/realtime: WebSocket/Redis yo‘nalishi konseptda bor; real-time web chat to‘liq tayyor emas.
++- Notifications: in-app inbox mavjud; push provider va schedule deploymenti alohida.
++- Mobile: apps/mobile hozircha README stub; native app deb hisoblamaslik.
++- Supabase ishlatilmaydi va ikkinchi backend qurilmaydi. Asosiy API — FastAPI.
++
++### 8.2 Repo joylashuvi
++
++- apps/api — backend.
++- apps/web — customer, companion Studio va admin UI.
++- apps/mobile — stub.
++- apps/admin — README orqali apps/web/src/admin ga yo‘naltiradi.
++- design-prototype/ — brand, tokenlar, komponentlar, mock-backed prototype, ekranlar va testlar.
++- docs/ — TZga bog‘liq hujjatlar, WORKLOG, ADR, API, cancellation, TezCheck, stories/avatar va validation.
++- infra/ — deploy/demo/jobs.
++- marketing/ad-video/ — reklama video pipeline va skriptlar.
++- research_notes/Yondo ishga tushirish va ilova tuzilmasi/ — local product, UX, hosting va legal research.
++- reports/ — oldingi hisobotlar, ba’zilari gitignore/local-only bo‘lishi mumkin.
++
++### 8.3 Phase 6 validation nusxasi
++
++Alohida D:\Yondo-Phase6-validation nusxasidagi docs/phase6-validation.md quyidagi natijalarni qayd etadi:
++- Windows Python 3.13: full suite 111 passed, 0 skipped;
++- native PostgreSQL 17.11;
++- Phase 6 coverage 90 passed;
++- PG migration upgrade/check/downgrade/up PASS;
++- GiST overlap rejection PASS;
++- parallel overlapping inserts: one commit, one conflict;
++- SQLite 109 passed + 2 PG-only skips;
++- ruff, package build, diff check PASS.
++
++Bu dalil **Phase 6 foundation uchun**. U branch phase6-validation va boshqa baseline’da bajarilgan; hozirgi ccr branchning barcha keyingi funksiyalarini tasdiqlamaydi.
++
++### 8.4 Current working tree
++
++2026-11-07 tekshiruvi:
++- branch: ccr-15294129-n60ucy;
++- HEAD: f14b5ea7aa132d52a3983b2eeb6e39821f956ef1;
++- origin branchdan 2 commit oldinda;
++- tracked changes ko‘rinmadi;
++- D:\Yondo\.claude\ untracked (uni o‘chirib yubormang yoki avtomatik stage qilmang);
++- qo‘shimcha worktree: D:\Yondo\.claude\worktrees\agent-a0... (ceo-idv branch).
++- D:\Yondo-Phase6-validation — boshqa validation nusxasi; asosiy D:\Yondo bilan aralashtirmang.
++- C:\Users\<USER>\Yondo to‘liq loyiha nusxasi emas, .git-ga o‘xshash alohida katalog sifatida topildi; ishchi kod D:\Yondo’da.
++
++Git push/merge/deploy avtomatik qilinmaydi. Verifier ruxsati va CLAUDE.md qoidalari bajarilsin. main ga merge, force push, branch o‘chirish yoki production deploy — alohida aniq egasi ko‘rsatmasisiz yo‘q.
++
++---
++
++## 9. Deploy, demo, storage va legal
++
++### 9.1 Hozirgi demo
++
++WORKLOG va research hujjatlarida:
++- Render free service: yondo-demo;
++- Neon PostgreSQL persistent DB;
++- demo OTP ekranda ko‘rsatiladi;
++- demo payment simulyatsiya;
++- foto storage memory/in-memory double;
++- identity “always verified” test double;
++- demo muhitida haqiqiy shaxsiy ma’lumot kiritish mumkin emas;
++- bu production emas.
++
++Demo URL sifatida hujjatlarda https://yondo-demo.onrender.com bor; hozirgi uptime yoki tashqi ochiqligi bu sessiyada tekshirilmagan. Demo’ni real foydalanuvchi ma’lumotlari yoki haqiqiy to‘lov uchun ishlatmaslik kerak.
++
++### 9.2 Production hosting
++
++Tarixiy tanlovlar:
++- DigitalOcean kreditlari bilan deploy qilish rejalangan, ammo u bepul emas va to‘lov usuli talab qilishi mumkin.
++- Toshkent VPS / UzCloud / boshqa mahalliy provayderlar qonuniy data residency uchun research qilingan.
++- Oracle Always Free ham ko‘rib chiqilgan, lekin card/signup va instance availability xavfi bor.
++- University lab PC 24/7 production host sifatida tavsiya etilmagan.
++- Noutbukda Docker talab qilinmaydi; production image server yoki CI’da build qilinishi kerak.
++
++Hozirgi production host yakuniy tanlangan/ishga tushgan deb aytish mumkin emas. Hosting notes ichidagi narxlar va mavjudlik 2026-10 atrofidagi snapshot; yangi xarid oldidan qayta tekshiriladi.
++
++### 9.3 O‘zbekiston shaxsiy ma’lumotlari
++
++uzbekistan_hosting_law_providers.md research notes 2026 yildagi ZRU-1125 o‘zgarishlari va 29-iyuldagi 49 mamlakat ro‘yxati haqida xulosalar beradi. Biroq:
++- telefon raqami “telecom subscriber data” toifasiga kiradimi;
++- biometrik ma’lumot nimani anglatadi;
++- chet elda saqlashga qaysi shartlar aniq qo‘llanadi;
++- reyestr/notification majburiyati;
++masalalari huquqshunos bilan tasdiqlanishi kerak.
++
++Research tavsiyasi: huquqiy javob aniqlanmaguncha telefon raqami, safety report, trusted contact va ID/biometrik ma’lumotni lokal serverda saqlash variantini jiddiy ko‘rib chiqish. Bu yuridik xulosa emas.
++
++### 9.4 Production uchun qolgan integratsiyalar
++
++- real identity provider yoki tasdiqlangan qo‘lda verification operatsiyasi;
++- real S3/MinIO storage adapter;
++- TezCheck real test merchant flow va webhook;
++- Telegram Gateway production token/balance va boshqa raqamlar sinovi;
++- SMS fallback keyingi bosqich;
++- admin bootstrap runbook;
++- scheduled account deletion/booking jobs;
++- monitoring, backup va restore drill;
++- Docker production image CI build;
++- domain, legal operator name, Terms/Privacy finalization;
++- CORS, secret rotation, logging va incident response.
++
++---
++
++## 10. UX/UI System v1.2 va v1.1 dan saqlangan mahsulot g‘oyalari
++
++ChatGPT Library’dagi v1.2 hujjati 2,528 qatorli HTML mahsulot/UX spetsifikatsiyasi. v1.1 — 881 qatorli Markdown. Bu hujjatlarda kod/API yo‘qligi ochiq yozilgan. Quyidagi g‘oyalar ularning asosiy foydali mazmuni; mavjud kodga tenglashtirilmaydi.
++
++### 10.1 UX yondashuvi
++- Login wallni birinchi sahifada qo‘ymaslik; browse/searchdan keyin bookingga commit bo‘lganda login talab qilish.
++- Trust signallarini profil va kartalarda aniq ko‘rsatish.
++- Narxning yagona “Jami” xulosasi; yashirin to‘lov yo‘q.
++- Har wizard qadamida bitta asosiy qaror.
++- Sekin internetga skeleton, kesh va kichik rasm.
++- Bo‘sh holatda qisqa izoh va bitta keyingi harakat.
++
++### 10.2 Companion xizmatlari va booking
++- Narxni companion belgilaydi; vendor mahsulot narxini vendor belgilaydi.
++- Xizmat, sana, vaqt, davomiylik, joy va xulosa.
++- Narx contract/booking tasdiqlangandan keyin o‘zgarmaydi.
++- Companion va mijozning majburiyatlari alohida mini-contractga tushishi mumkin.
++- Pre-authorization yoki accepted’dan keyin to‘lov varianti provayder tasdig‘iga bog‘liq edi; hozir TezCheck tanlangan, lekin uning pre-auth imkoniyati tasdiqlanmagan.
++
++### 10.3 Verification konsepti
++- v1.2: browse/search uchun telefon OTP; booking uchun customer ID+selfie; companion/vendor uchun ID+selfie va kontent tekshiruvi.
++- Verification Agent alohida rol; Moderator verification qilmaydi.
++- Bu UX v1.2 qarori joriy repo/owner yo‘nalishidagi “beta’da hamrohni qo‘lda tasdiqlash, ID workflow hali yo‘q” holati bilan to‘qnashadi. Owner va huquqiy qaror bilan yangilash kerak.
++
++### 10.4 Chat nazorati
++- v1.2 da chat moderatsiyasi ochiq va shaffof bo‘lishi; avtomatik tekshiruv, report/SOS/dispute/flagda inson moderator, moderator ochishi auditga yozilishi konsepti bor.
++- Yashirin chat kuzatuvi yo‘q.
++- Consent, saqlash muddati, avtomatik kontakt aniqlash/maskalash huquqiy/mahsulot TBD.
++- Bu konsept to‘liq real-time chat tizimi allaqachon ishlab turganini anglatmaydi.
++
++### 10.5 SOS
++- Har doim kafolatlanadigan qism: trusted contact, emergency number, location share.
++- Yondo jamoasining live response faqat aniq operatsion qamrov, soat va javob beruvchi tasdiqlanganda.
++- Safety coverage mode 0/1/2 konsepti mavjud; amaliy rejim belgilanmagan.
++
++### 10.6 Roadmap fazalari
++- **MC:** companion discovery → booking → payment → meeting → safety → rating.
++- **MX:** gifts/vendor commerce.
++- **V2:** AI recommendations, improved Trust Score, smart matching, Surprise Builder, subscription/promoted profiles, courier, maps va tourist mode.
++- **V3:** restaurant/activity integration, experience packages, loyalty, premium profiles, corporate/event partnerships.
++- AI matching, advanced Trust Score, complex loyalty va kuchli recommendation engine MVPning bosh maqsadi emas.
++
++### 10.7 v1.2 ochiq qarorlari
++- payment provider / authorization mode;
++- payout hold va dispute paytidagi qoida;
++- cancellation/no-show fee va refund policy;
++- SOS operational hours/protocol;
++- verification usuli va SLA;
++- xarita provayderi;
++- OTP/session va role-switch storage;
++- chat contact detection/masking;
++- gift-only checkout uchun customer verification;
++- Extras mazmuni;
++- TZ/ROADMAP bilan UX hujjatini yakuniy sinxronlash.
++
++---
++
++## 11. Marketing, video va kommunikatsiya
++
++marketing/ad-video/ da Yondo reklama video pipeline va skriptlari bor.
++
++Oldingi egasi ko‘rsatmalari:
++- 9:16 va 16:9;
++- Uzbek va Russian versiya;
++- egasi taqdim etgan voice recordingsdan foydalanish;
++- subtitles yo‘q;
++- RU cut’da ilova to‘liq ruscha ko‘rinishi;
++- videoda DEMO yozuvlari bo‘lmasin;
++- original music/SFX;
++- line-art va brendning ink/paper/carrot palitrasi;
++- ilovadagi ekranlar real web builddan olinadi.
++- Oldingi “til mashqi/English practice” xizmat matni egasining qarori bilan olib tashlangan; oddiy suhbat xizmati qoladi.
++- Yangi versiyalarda romantik/eskort ohangi bo‘lmasin.
++- Ovozlarga oid fayllar bir payt egasi tomonidan chatda berilgan, ammo ular Git repo ichida saqlanmagan bo‘lishi mumkin; hozirgi fayl mavjudligi tekshirilmagan.
++
++---
++
++## 12. Test dalillari va ularning chegarasi
++
++### 12.1 Phase 6 alohida validation nusxasi
++D:\Yondo-Phase6-validation\docs\phase6-validation.md:
++- PostgreSQL 17.11 native validation;
++- Phase 6 90 test PASS;
++- full suite 111 passed, 0 skipped;
++- migration downgrade/upgrade/check PASS;
++- GiST overlap va parallel concurrency PASS;
++- ruff, package build, diff check PASS.
++Bu eski Phase 6 baseline’iga tegishli; keyingi branchdagi Stories, warm skin yoki cancellation kodini tekshirmaydi.
++
++### 12.2 S39 / S40
++- S39 Stories/avatar implementatsiyasi to‘liq tasdiqlanmagan WIP bo‘lgan.
++- S40 (2026-10-31): tests/companions/test_stories.py 14/14; web vitest 156/156; typecheck/lint/build PASS; ruff PASS; OpenAPI check PASS; intro E2E 4/4; story E2E 1/1.
++- S40 da full e2e 73 qadam, PostgreSQL backend full suite va mustaqil verifier tugamagan.
++- S39 eski run’da backend SQLite 396 passed + 9 skipped, e2e 70/72 bo‘lgan; intro muammolari S40 da maqsadli tuzatilgan.
++
++### 12.3 Web/admin oldingi dalillari
++docs/web-and-admin.md:
++- discovery, profile, booking, favorites, companion application/profile/service/photo upload, admin queue, safety acknowledgement, users, audit log — ma’lum E2E qadamlarida PASS.
++- E2E backend SQLite va test doubles ishlatgan: in-memory storage, “always verified” identity, development OTP. Bu production integratsiyasi emas.
++- iOS Safari, Android real device, screen reader, Firefox/WebKit tekshiruvlari bajarilmagan deb qayd etilgan.
++- activate/deactivate, availability, withdraw ekranlari ayrim davrda browser-test qilinmagan.
++- Payment, chat, meeting check-in/SOS creation, review, push notifications, trusted contacts, customer-side block/report va gift/vendor UI to‘liq tayyor emas deb ko‘rsatilgan.
++
++### 12.4 Joriy sessiyada nima bajarilmadi
++Bu master hujjatni tuzishda loyiha testlarini qayta ishga tushirmadim. Bu sessiya repository status, docs, Claude Code local history va ChatGPT Library materiallarini o‘qish hamda sintez qilish bilan cheklandi. Shuning uchun bu hujjatning yozilishi **yangi test PASS** degani emas.
++
++---
++
++## 13. Ochiq qarorlar reyestri
++
++Quyidagilar alohida tasdiqlanmasdan yakuniy qoida sifatida kodga kiritilmasin.
++
++| # | Masala | Hozirgi holat | Nima aniqlanishi kerak |
++|---|---|---|---|
++| 1 | Login usuli | Qarama-qarshi vaqtli qarorlar | Phone+Telegram code, Telegram/Google, password va SMS fallbackning final tartibi |
++| 2 | 5% commission | 5% beta yo‘nalishi bor; fee bazasi ziddiyatli | Customerga qo‘shimcha fee bormi yoki companion’dan ushlanadimi; vendor commission; tax accounting |
++| 3 | Payment authorization | TezCheck tanlangan, real integration test yo‘q | pre-auth bormi, accepted pay flow, expiry, retries |
++| 4 | Refund | Manual TezCheck yo‘nalishi | kim tasdiqlaydi, holatlar, miqdor, deadline, provayder API |
++| 5 | Payout | Haftalik manual yo‘nalish | kim to‘laydi, muddat, bank usuli, dispute hold |
++| 6 | Cancellation | Tracking kod bor; raqamlar placeholder | last-minute, window, thresholds, pending cancel, restriction duration, appeal |
++| 7 | Customer ID verification | UX v1.2 ID+selfie deydi, code workflow yo‘q | booking uchun majburiy yoki yo‘q; provider; data deletion |
++| 8 | Companion verification | Manual beta yo‘nalishi; production adapter unknown | admin workflow, ID provider, activation gate |
++| 9 | ID/selfie retention | Keyingi ChatGPT fikri: qarordan so‘ng o‘chirish | faylni olamizmi, qayerda saqlanadi, o‘chirish SLA, audit |
++| 10 | SOS monitoring | “Aniqlanmagan” | monitoring hours, operator, response protocol, escalation |
++| 11 | Stories | Backend/UI bor, qisman sinovdan o‘tgan | 6/8 s timing, photo note, customer avatar visibility, picker |
++| 12 | Vendor/Gifts | Beta scope tasdiqlangan, lekin UI/backend gaps | approval, delivery, fee, cancellation, checkout |
++| 13 | Hosting | Demo Render+Neon; production host yakuniy emas | Uzbek vs foreign hosting, budget, legal data residency |
++| 14 | Domain | yondo.uz va yondo.me WORKLOG'da egasining xarid qilishi kerak bo‘lgan nomzodlar sifatida tilga olingan; tanlangan/egalik qilingan yoki sotib olingan holati tekshirilmagan | domen tanlovi va xarid holatini tasdiqlash |
++| 15 | Legal operator | Terms/Privacy placeholder | yuridik nom, operator maqomi, shartnoma, consent |
++| 16 | Data retention | Account deletion 30 kun; photo tombstone | backup, chat, safety, ID retention |
++| 17 | Beta access | closed beta g‘oyasi bor, enrollment to‘liq UI emas | invite-only enforcement, cohort, moderation staffing |
++| 18 | Role mode | bitta ilova tavsiya | cross-role booking va mode UX |
++| 19 | Chat moderation | UX konsept | disclosure/consent, auto-filter, human review policy, retention |
++| 20 | UX language | uz/ru/en va 1995/2026 alphabet | native review, Cyrillic scope, legal implementation date |
++| 21 | Google Authenticator/TOTP | Egasi taklif qildi (2026-11-07), PROPOSED | password/Telegram factor bilan kombinatsiya, enrolment, secret encryption, recovery codes, lost-device recovery, admin enforcement |
++
++### 13.1 Eng muhim ziddiyatlar
++
++1. **Phone OTP vs Telegram/Google vs password:** eski TZ, 2026-10-28 owner decisions, 2026-10-29 password plan va keyingi ChatGPT fikrlari bir xil emas.
++2. **Fee payer:** oldingi repo code/TZ §26 fee’ni mijozga qo‘shadi; owner 5% hamroh daromadidan ushlashni aytgan; keyingi ChatGPT konteksti checkout transparency va companion gross/netni talab qiladi. Yagona formula yo‘q.
++3. **Customer ID/selfie:** UX v1.2 booking uchun majburiy deydi, keyingi companion backend esa ID workflow qurmagan; owner data deletion haqida so‘nggi fikr bildirgan.
++4. **Hosting:** DigitalOcean credit, Toshkent VPS/UzCloud va foreign cloud variantlari turli bosqichlarda ko‘rib chiqilgan; production host tasdiqlangan deb bo‘lmaydi.
++5. **Stories:** S39 dizayn doc “web build qilinmagan” eski holatda; WORKLOG S39/S40 keyingi UI implementatsiyasini va targeted E2E’ni qayd etadi. Eng so‘nggi S40 yozuvi ustun, ammo to‘liq verification yo‘q.
++
++---
++
++## 14. Tavsiya etilgan ishlar tartibi
++
++Bu tartib — hozirgi repo WORKLOG va mavjud to‘siqlarning jamlanmasi. Egasi yoki verifier qarorisiz release qilinmaydi.
++
++1. **Branch va working tree xavfsizligi:** origin bilan farqni tekshirish; .claude/ untracked materialni saqlash; boshqa worktree’larni aralashtirmaslik.
++2. **Mustaqil verifier:** S40 va undan oldingi verifier ko‘rmagan commit/difflarni scope, secrets, test evidence va product rules bo‘yicha ko‘rib chiqishi.
++3. **Stories/avatar QA:** full backend, full e2e, axe, keyboard, reduced-motion, viewport 360/390/1440 va language parity; owner story/avatar qarorlarini tasdiqlaydi.
++4. **Cancellation UI:** schema.d.ts regenerate; mijozning cancellation/dispute sahifasi; admin review/restriction sahifasi; raqamlar placeholder sifatida qoladi.
++5. **Vendor/Gifts backend gaps:** vendor profile/admin approval, storefront, image upload, product deletion, admin lists, vendor order/earnings stublarini hal qilish.
++6. **Vendor/Gifts UI:** katalog, mahsulot tafsiloti, cart/test order, order history, vendor dashboard, admin moderation. Payment yo‘q bo‘lsa checkout 503.
++7. **SOS own-alerts va Safety Center:** faqat haqiqiy status; monitoring hours berilmaguncha “Aniqlanmagan”.
++8. **Money read-side:** fee quote, payouts, refund entity, finance-setting audit — komissiya bazasi tasdiqlanmaguncha pul formula o‘zgarmaydi.
++9. **Login rejasini birlashtirish:** password/Google/Telegram/SMS variantini owner tasdiqlaydi, TZ §42 yangilanadi, keyin API+UI+tests.
++10. **Production readiness:** TezCheck live test, S3/MinIO, identity, real OTP, secrets, backup/restore, monitoring, legal, domain, hosting, scheduled jobs.
++11. **Beta gates:** invite-only, real safety operations, real payment reconciliation, support SLA, incident flow, deletion/retention, real-device testing.
++12. **Release:** verifier APPROVE, ownerning aniq push/deploy ko‘rsatmasi, git remote/HEAD tekshiruvi, production checklist.
++
++---
++
++## 15. Hozircha o‘zgartirilmasligi kerak bo‘lgan qat’iy qoidalar
++
++- Main backend FastAPI; Supabase yoki duplicate backend/tables kiritilmaydi.
++- Hech qachon komissiya, delivery fee, cancellation fee, refund miqdori yoki payout qoidasini to‘qib chiqarmaslik.
++- 503/config unavailable — payment declined emas.
++- Money integer tiyin; float bilan hisoblanmaydi.
++- Payment faqat booking accepted bo‘lgach; idempotency key shart.
++- Booking create contract — 5 maydon.
++- Verified faqat API verified=true bo‘lsa.
++- Customer report/block booking_id bilan; companion user ID customerga oshkor qilinmaydi.
++- SOS signal qayd etilganini “112/operator xabardor bo‘ldi” deb talqin qilmaslik.
++- ID/photo/biometric data retentionni o‘ylab topmaslik.
++- Har UI matni uz/ru/en i18n tizimiga qo‘shiladi.
++- Reduced motion va accessibility saqlanadi.
++- Tokens, passwords, keys, private contact va payment details fayl/repo/logga kiritilmaydi.
++- Test ishlatilmagan bo‘lsa, PASS deb yozilmaydi.
++- Commit/push uchun verifier approval qoidasi; merge-to-main, force-push, PR va deploy faqat aniq owner ruxsati bilan.
++
++---
++
++## 16. Source inventory — qayerdan nimalar olingan
++
++### 16.1 Laptopdagi asosiy repo (D:\Yondo)
++
++Asosiy hujjatlar:
++- CLAUDE.md — repo qoidalari, product invariants, design va owner decisions.
++- AGENTS.md — agent/repo ish tartibi.
++- README.md — loyiha overview.
++- TZ.md — asosiy texnik topshiriq; §1–48.
++- ROADMAP.md — fazalar 0–25, closed beta qamrovi.
++- docs/WORKLOG.md — S40/S39/S37 va next steps.
++- docs/companion-system.md — Phase 6 backend architecture/endpoints.
++- docs/phase6-validation.md — Phase 6 test dalillari.
++- docs/web-and-admin.md — web/admin feature matrix.
++- docs/payments-tezcheck.md — TezCheck adapter kontrakti va owner checklist.
++- docs/cancellation-policy.md — cancellation event/threshold placeholderlari.
++- docs/mvp-safety-ops.md — SOS/safety backend.
++- docs/stories-avatars-design.md — avatar/story dizayn qarorlari.
++- docs/password-login-plan.md — password login, PLAN ONLY.
++- docs/decision-brief-2026-10-28.md — hosting, app structure, beta va owner questions.
++- docs/master-prompt-next-chat.md — S39 handoff.
++- docs/design-plan-s37.md — dizayn/theme/screen gaps/build order.
++- docs/frontend-api-integration.md — frontend/API contract.
++- docs/login-telegram-gateway.md, docs/otp-telegram-gateway.md — Telegram Gateway.
++- docs/legal/pre-publication-checklist.md — legal/pub readiness.
++- docs/archive/ — tiklangan eski qarorlar va research artefaktlar.
++
++Research notes:
++- research_notes/Yondo ishga tushirish va ilova tuzilmasi/companion_admin_pages_audit.md
++- research_notes/Yondo ishga tushirish va ilova tuzilmasi/customer_pages_audit.md
++- research_notes/Yondo ishga tushirish va ilova tuzilmasi/demo_to_launch.md
++- research_notes/Yondo ishga tushirish va ilova tuzilmasi/hosting_cloud_docker.md
++- research_notes/Yondo ishga tushirish va ilova tuzilmasi/intro_onboarding_video.md
++- research_notes/Yondo ishga tushirish va ilova tuzilmasi/one_app_vs_two_modes.md
++- research_notes/Yondo ishga tushirish va ilova tuzilmasi/uzbekistan_hosting_law_providers.md
++
++### 16.2 Claude Code local materiallari
++
++C:\Users\<USER>\.claude\projects\D--Yondo\ ichida:
++- 4ae0d9d0-a80f-45d1-b22b-d8f308fef086.jsonl
++- 4b372425-55c5-4fdc-af56-99851864b951.jsonl
++- 4d10ae33-c6d9-4a5e-8ebf-9459889daa7b.jsonl
++- efcca13d-20cf-43e0-8257-ef5b2d672976.jsonl
++- memory/MEMORY.md
++- memory/yondo-state-and-next-steps.md
++- memory/yondo-demo-deploy.md
++- memory/reference-yondo-services.md
++- memory/feedback-working-style.md
++- memory/feedback-push-means-everything-before-wipe.md
++- memory/environment-disk-and-docker.md
++- memory/user-owner-profile.md
++
++Bu masterga loyiha konteksti va qarorlari olindi; shaxsiy telefon, e-mail, token, secret yoki account ma’lumoti ko‘chirilmagan.
++
++### 16.3 ChatGPT Library materiallari
++
++- Yondo UX_UI System v1.2.html — 2,528 qator, mahsulot/UX/business/ops konsept; kod/API emas.
++- Yondo_UX_UI_System_v1.1_1.md — 881 qator, eski UX/system talablari.
++- Joriy va yaqindagi suhbat xotirasida: 5% beta komissiya, soliqlarni alohida hisoblash, checkout transparency, companion gross/deductions/net, login variantlari, vendor approval, ID fotosuratlarni qarordan keyin o‘chirish kabi fikrlar.
++
++### 16.4 Alohida nusxa va chalkashtirmaslik kerak bo‘lgan narsalar
++
++- D:\Yondo-Phase6-validation — Phase 6 validation checkout; asosiy D:\Yondo bilan bir xil branch emas.
++- D:\Yondo\.claude\worktrees\... — alohida agent worktree.
++- C:\Users\<USER>\Pictures\yondo-symbol.svg, yondo-symbol-small.svg, yondo-symbol-mono.svg va yondo-horizontal-light-1024w.png — qo‘shimcha logo nusxalari; repo ichidagi canonical SVG/P​​NG variantlari o‘rniga avtomatik ishlatilmasin.
++- C:\Users\<USER>\Pictures\yondo-reklama-uz-16x9.mp4 va yondo-reklama-ru-16x9.mp4 — oldingi reklama videolari (2026-10-23/25); ular mavjud asset sifatida saqlanadi, yangi cut yoki skript manbasi sifatida tekshirilishi mumkin.
++- D:\yuklamalar\Yondo-main.zip (2026-10-31, 93,482 bytes) — 103 entryli eski source archive, Git metadata yo‘q. README `Planning / Pre-MVP` deydi, TZ v1.0 va faqat 4 ta migratsiyani o‘z ichiga oladi; undagi Phase 6 baseline’ni hozirgi kod bilan adashtirmaslik kerak. Archive README’da eski service taxonomy (Coffee, Walking, Cinema, Shopping, Event, City Friend, Conversation, Study/Coworking), Gifts (Flowers, Chocolate, Gift Box, Birthday/Romantic/Custom Gifts) va Toshkent-first launch → Samarqand/Andijon/Farg‘ona/Buxoro kengayishi yozilgan. Bular eski snapshotdagi konseptlar, hozirgi owner approval/TZ/ROADMAP ustidan hukmron emas. `Study/Coworking` kategoriyasini qayta joriy qilishdan oldin owner tasdig‘i kerak; “til mashqi” olib tashlangan.
++- D:\Yondo-Phase6-validation\Yondo-References\Yondo UX_UI System v1.2.html — ChatGPT Library v1.2 ning mahalliy nusxasi/qo‘shimcha reference.
++- C:\Users\<USER>\AppData\Roaming\Claude ichidagi auth, cookie, buddy-token, app config, Sentry va session state fayllari ushbu masterga ko‘chirilmagan.
++- Claude.ai Chat tabning cloud suhbatlari to‘liq ko‘rilmagan.
++- ChatGPT accountidagi barcha tarixiy chatlar to‘liq eksport/qidiruv qilinmagan.
++
++---
++
++## 17. Keyingi chat/agent uchun ishni boshlash buyruqlari
++
++Ish boshlashdan oldin quyidagi xavfsiz tekshiruvlar bajarilsin (PowerShell):
++
++    Set-Location D:\Yondo
++    git status --short --branch
++    git branch --show-current
++    git log -5 --oneline
++    git fetch origin
++    git status --short --branch
++
++Keyin o‘qish tartibi:
++1. docs/YONDO_CORE_MASTER.md
++2. CLAUDE.md
++3. AGENTS.md
++4. docs/WORKLOG.md — “Next steps” va eng yangi S40+ yozuvlari
++5. Vazifaga tegishli modul hujjati va uning test dalili
++
++Hech qachon default branch yoki production deployni avtomatik tanlamang. Avval qaysi branch source-of-truth ekanini egasi/verifier bilan aniqlang. Bu hujjat yangi vazifani o‘zi boshlashga ruxsat bermaydi.
++
++---
++
++## 18. Yig‘ish sessiyasi hisoboti
++
++**Bajarildi:**
++- Desktop Commander online qurilmaga ulanib, PowerShell buyruqlari ishlashi tekshirildi.
++- Laptopdagi D:\Yondo va D:\Yondo-Phase6-validation topildi; butun D: hamda C:\Users\<USER> bo‘ylab Yondo nomli fayllar qidirildi, 2026-10-31 Yondo-main.zip snapshoti tekshirildi, logo va UZ/RU promo videolar joylashuvi qayd qilindi.
++- Asosiy loyiha qoidalari, TZ, ROADMAP, WORKLOG va asosiy product/technical docs o‘qildi.
++- Claude Code’ning to‘rtta lokal Yondo sessiyasi va project memory fayllari topildi va mazmuni o‘rganildi.
++- ChatGPT Library v1.2/v1.1 UX hujjatlari o‘qildi.
++- Qarama-qarshi qarorlar va tekshiruv cheklovlari alohida ko‘rsatildi.
++- Yangi master hujjat yaratildi.
++
++### S42 — Tab bar motion va TOTP taklifi (2026-11-07)
++- `apps/web/src/ui/Layout.tsx`: desktop va mobile pill uchun alohida `layoutId`, tezroq spring, faol ikonka lift; `apps/web/src/styles.css`: qisqa carrot comet trail va reduced-motion fallback.
++- `apps/web/e2e/run.mjs`: mobil tablar almashishi va reduced-motion comet o‘chirilishini tekshiradigan E2E qadamlar qo‘shildi.
++- Testlar: typecheck PASS, lint PASS, Vitest 22 file / 156 tests PASS, Vite build PASS, mobile navigation E2E 1/1 PASS, reduced-motion E2E 1/1 PASS, `git diff --check` PASS.
++- Google Authenticator/TOTP taklifi §7 va qarorlar reyestriga PROPOSED sifatida yozildi; auth/backend kodi o‘zgartirilmadi.
++- Commit, push, merge va deploy qilmadim; mustaqil verifier hamda real Android/iOS tekshiruvi hali kerak.
++
++**Bajarilmadi / cheklov:**
++- Claude Desktop ilovasi ishga tushirildi; Windows accessibility daraxtida faqat Electron oynasining umumiy pane elementlari ko‘rindi, Chat/Code ichki tablari va cloud tarixga navigatsiya qilib bo‘lmadi. Lokal Claude Code sessiyalari va xotirasi fayllardan o‘qildi.
++- ChatGPT’dagi barcha eski conversationlar to‘liq export qilinmadi; saqlangan Library hujjatlari va mavjud kontekst ishlatildi.
++- **S41 yig‘ish sessiyasida** Yondo testlari qayta ishga tushirilmagan; S42’da web tekshiruvlari alohida bajarildi.
++- Git commit, push, merge yoki deploy bajarilmadi. S42’da tab-bar UI, E2E va tegishli loyiha hujjatlari yangilandi; login/backend/auth oqimiga tegilmadi.
++- Original media va source fayllar o‘chirilmagan.
++
++**Yangi fayl:** D:\Yondo\docs\YONDO_CORE_MASTER.md

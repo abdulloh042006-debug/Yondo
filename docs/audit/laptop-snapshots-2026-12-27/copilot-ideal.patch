@@ -1,0 +1,117 @@
+--- a/apps/api/src/yondo_api/api/health.py
++++ b/apps/api/src/yondo_api/api/health.py
+@@ -2,0 +3 @@
++import structlog
+@@ -7,0 +9,2 @@
++
++logger = structlog.get_logger(__name__)
+@@ -60 +63,2 @@
+-        except Exception:
++        except Exception as exc:
++            logger.warning('readiness_check_failed', check=name, error_type=type(exc).__name__)
+--- a/apps/api/src/yondo_api/auth/providers.py
++++ b/apps/api/src/yondo_api/auth/providers.py
+@@ -3,0 +4,2 @@
++import structlog
++
+@@ -4,0 +7,2 @@
++
++logger = structlog.get_logger(__name__)
+@@ -49,3 +53,11 @@
+-        count = await self.redis_client.incr(key)  # type: ignore[attr-defined]
+-        if count == 1:
+-            await self.redis_client.expire(key, 120)  # type: ignore[attr-defined]
++        try:
++            count = await self.redis_client.incr(key)  # type: ignore[attr-defined]
++            if count == 1:
++                await self.redis_client.expire(key, 120)  # type: ignore[attr-defined]
++        except Exception as exc:
++            logger.warning('otp_rate_limit_check_failed', error_type=type(exc).__name__)
++            raise ApplicationError(
++                'otp_rate_limit_unavailable',
++                'OTP delivery is temporarily unavailable',
++                503,
++            ) from exc
+--- a/apps/api/src/yondo_api/auth/service.py
++++ b/apps/api/src/yondo_api/auth/service.py
+@@ -9,0 +10 @@
++import structlog
+@@ -23,0 +25 @@
++logger = structlog.get_logger(__name__)
+@@ -65 +67,11 @@
+-    delivery = await provider.deliver(phone_number, code)
++    try:
++        delivery = await provider.deliver(phone_number, code)
++    except ApplicationError:
++        raise
++    except Exception as exc:
++        logger.warning('otp_delivery_failed', error_type=type(exc).__name__)
++        raise ApplicationError(
++            'otp_delivery_unavailable',
++            'OTP delivery is temporarily unavailable',
++            503,
++        ) from exc
+--- a/apps/api/src/yondo_api/companions/photos.py
++++ b/apps/api/src/yondo_api/companions/photos.py
+@@ -6,0 +7 @@
++import structlog
+@@ -19,0 +21 @@
++logger = structlog.get_logger(__name__)
+@@ -127,0 +130 @@
++        logger.warning('photo_storage_upload_failed', error_type=type(exc).__name__)
+@@ -199,0 +203 @@
++        logger.warning('photo_storage_download_failed', error_type=type(exc).__name__)
+--- a/apps/api/src/yondo_api/companions/service.py
++++ b/apps/api/src/yondo_api/companions/service.py
+@@ -3,0 +4 @@
++import structlog
+@@ -19,0 +21,2 @@
++
++logger = structlog.get_logger(__name__)
+@@ -151,0 +155 @@
++        logger.warning('identity_eligibility_check_failed', error_type=type(exc).__name__)
+--- a/apps/api/tests/test_auth.py
++++ b/apps/api/tests/test_auth.py
+@@ -10 +10 @@
+-from yondo_api.auth.providers import DevelopmentOtpProvider
++from yondo_api.auth.providers import DevelopmentOtpProvider, RedisOtpRateLimitHook
+@@ -224,0 +225,29 @@
++async def test_otp_provider_failure_returns_structured_unavailable():
++    class BrokenProvider:
++        async def deliver(self, phone_number, code):
++            raise OSError('private provider details')
++
++    async with make_client(otp_provider=BrokenProvider()) as (client, _):
++        response = await request_code(client)
++
++    assert response.status_code == 503
++    assert response.json()['code'] == 'otp_delivery_unavailable'
++    assert 'private provider details' not in response.text
++
++
++@pytest.mark.asyncio
++async def test_otp_rate_limit_failure_returns_structured_unavailable():
++    class BrokenRedis:
++        async def incr(self, key):
++            raise OSError('private redis details')
++
++    async with make_client(otp_provider=DevelopmentOtpProvider()) as (client, app):
++        app.state.otp_rate_limit_hook = RedisOtpRateLimitHook(BrokenRedis(), 10)
++        response = await request_code(client)
++
++    assert response.status_code == 503
++    assert response.json()['code'] == 'otp_rate_limit_unavailable'
++    assert 'private redis details' not in response.text
++
++
++@pytest.mark.asyncio
+--- a/apps/api/tests/test_health.py
++++ b/apps/api/tests/test_health.py
+@@ -23 +23 @@
+-def test_readiness_is_unavailable_when_dependency_fails(client, app):
++def test_readiness_is_unavailable_and_logs_dependency_failure(client, app, caplog):
+@@ -38 +38,3 @@
+-
++    assert 'readiness_check_failed' in caplog.text
++    assert 'ConnectionError' in caplog.text
++    assert 'not exposed to clients' not in caplog.text
