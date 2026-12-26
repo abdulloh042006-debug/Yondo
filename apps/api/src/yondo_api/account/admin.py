@@ -41,6 +41,7 @@ class AdminDeletionRead(BaseModel):
     status: Literal['pending', 'cancelled', 'completed']
     requested_at: UtcDatetime
     due_at: UtcDatetime
+    cancelled_at: UtcDatetime | None
     completed_at: UtcDatetime | None
 
 
@@ -91,14 +92,22 @@ async def reply_support_request(
 
 
 @router.get('/account-deletions', response_model=list[AdminDeletionRead])
-async def list_deletions(admin: Admin, session: Session):
-    return list(
-        await session.scalars(
-            select(AccountDeletionRequest)
-            .order_by(AccountDeletionRequest.requested_at.desc())
-            .limit(200)
-        )
-    )
+async def list_deletions(
+    admin: Admin,
+    session: Session,
+    view: Literal['pending', 'history'] | None = Query(default=None),
+    limit: int = Query(default=200, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+):
+    item = AccountDeletionRequest
+    query = select(item)
+    if view == 'pending':
+        query = query.where(item.status == 'pending').order_by(item.due_at, item.id)
+    else:
+        if view == 'history':
+            query = query.where(item.status.in_(('completed', 'cancelled')))
+        query = query.order_by(item.requested_at.desc(), item.id)
+    return list(await session.scalars(query.offset(offset).limit(limit)))
 
 
 @router.post('/account-deletions/process-due', response_model=DeletionRun)

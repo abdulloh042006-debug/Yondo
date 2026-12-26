@@ -44,6 +44,11 @@ export function Dashboard() {
         {safety.data && !safety.data.emergency_dispatch_configured ? t('admin.dash.dispatchOff') : ''}.
       </div>
       <div className="glass pad stack">
+        <h2>{t('admin.dash.manualTitle')}</h2>
+        <p className="muted">{t('admin.dash.manualBody')}</p>
+        <Link to="/admin/payments">{t('admin.nav.payments')}</Link>
+      </div>
+      <div className="glass pad stack">
         <h2>{t('admin.dash.unconnected')}</h2>
         <p className="muted">{t('admin.dash.unconnectedBody')}</p>
       </div>

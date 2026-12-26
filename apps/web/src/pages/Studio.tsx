@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent, type Dispatch, type SetStateAction } from 'react';
 import { api, ApiError, type Schemas } from '../api/client';
 import { SafeImage } from '../ui/SafeImage';
 import { t, type Key } from '../i18n';
@@ -16,6 +16,10 @@ type Status = Schemas['CompanionStatus'];
 type Service = Schemas['ServiceResponse'];
 type Availability = Schemas['AvailabilityResponse'];
 type PhotoRow = Schemas['PhotoResponse'];
+type ServiceDraft = { initial: Service | null; code: string; price: string; unit: number; desc: string; busy: boolean; err?: string; priceErr?: string };
+type AvailabilityDraft = { from: string; to: string; busy: boolean; err?: string };
+type Setter<T> = Dispatch<SetStateAction<T>>;
+const emptyAvailability = (): AvailabilityDraft => ({ from: '', to: '', busy: false });
 
 const TABS = [
   ['status', 'studio.tab.status'],
@@ -32,6 +36,11 @@ const none = (e: ApiError | undefined) => e?.status === 404;
 
 export function Studio() {
   const [tab, setTab] = useState<Tab>('status');
+  // Drafts live for this Studio visit, not in browser storage. Only explicit saves write to the server.
+  const [serviceDraft, setServiceDraft] = useState<ServiceDraft | null>(null);
+  const [availabilityDraft, setAvailabilityDraft] = useState<AvailabilityDraft>(emptyAvailability);
+  const [servicesRevision, setServicesRevision] = useState(0);
+  const [availabilityRevision, setAvailabilityRevision] = useState(0);
   return (
     <div className="stack" style={{ gap: 18 }}>
       <h1>{t('account.studio')}</h1>
@@ -71,9 +80,9 @@ export function Studio() {
         {tab === 'status' && <StatusTab goto={setTab} />}
         {tab === 'application' && <ApplicationTab />}
         {tab === 'profile' && <ProfileTab />}
-        {tab === 'services' && <ServicesTab />}
+        {tab === 'services' && <ServicesTab draft={serviceDraft} setDraft={setServiceDraft} revision={servicesRevision} onSaved={() => { setServiceDraft(null); setServicesRevision((n) => n + 1); }} />}
         {tab === 'photos' && <PhotosTab />}
-        {tab === 'availability' && <AvailabilityTab />}
+        {tab === 'availability' && <AvailabilityTab draft={availabilityDraft} setDraft={setAvailabilityDraft} revision={availabilityRevision} onSaved={() => { setAvailabilityDraft(emptyAvailability()); setAvailabilityRevision((n) => n + 1); }} />}
       </div>
     </div>
   );
@@ -155,6 +164,8 @@ function ApplicationForm({ app, onSaved }: { app: Application | undefined; onSav
   const [busy, setBusy] = useState(false);
   const [confirmWithdraw, setConfirmWithdraw] = useState(false);
   const editable = !app || ['draft', 'rejected', 'withdrawn'].includes(app.status);
+  const saveFirst = app?.status === 'draft' && text !== app.statement;
+  const saveHintId = useId();
 
   const run = async (fn: () => Promise<Application>, ok: string) => {
     setBusy(true);
@@ -169,6 +180,7 @@ function ApplicationForm({ app, onSaved }: { app: Application | undefined; onSav
   };
   const save = (e: FormEvent) => {
     e.preventDefault();
+    if (!editable || busy) return;
     void run(() => (app ? api.put<Application>('/companions/me/application', { statement: text }) : api.post<Application>('/companions/me/application', { statement: text })), t('studio.app.saved'));
   };
 
@@ -185,11 +197,18 @@ function ApplicationForm({ app, onSaved }: { app: Application | undefined; onSav
         {app?.status === 'submitted' && <p className="banner">{t('studio.app.submittedBanner')}</p>}
         {app?.status === 'approved' && <p className="banner">{t('studio.app.approvedBanner')}</p>}
         <form className="stack" onSubmit={save}>
-          <TextArea label={t('studio.app.statement')} value={text} onChange={(e) => setText(e.target.value)} disabled={!editable} hint={t('studio.app.statementHint')} />
+          <TextArea label={t('studio.app.statement')} value={text} onChange={(e) => setText(e.target.value)} disabled={!editable} readOnly={busy} hint={t('studio.app.statementHint')} />
+          {saveFirst && <p id={saveHintId} className="hint" role="status">{t('studio.review.saveFirst')}</p>}
           <div className="row">
             {editable && <button className="btn ghost" disabled={busy}>{t('common.save')}</button>}
             {app?.status === 'draft' && (
-              <button type="button" className="btn" disabled={busy} onClick={() => void run(() => api.post<Application>('/companions/me/application/submit'), t('studio.app.submitted'))}>{t('studio.app.submit')}</button>
+              <button
+                type="button" className="btn" disabled={busy || saveFirst}
+                aria-describedby={saveFirst ? saveHintId : undefined}
+                onClick={() => {
+                  if (!busy && !saveFirst) void run(() => api.post<Application>('/companions/me/application/submit'), t('studio.app.submitted'));
+                }}
+              >{t('studio.app.submit')}</button>
             )}
             {app && app.status !== 'withdrawn' && (
               <button type="button" className="btn ghost" disabled={busy} onClick={() => setConfirmWithdraw(true)}>{t('studio.app.withdraw')}</button>
@@ -233,9 +252,15 @@ function ProfileForm({ p, onSaved }: { p: Profile | undefined; onSaved: (p: Prof
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<ApiError>();
   const editable = !p || ['draft', 'rejected', 'approved'].includes(p.content_status);
+  const canSubmit = !!p && ['draft', 'rejected'].includes(p.content_status);
+  const saveFirst = !!p && canSubmit && (
+    name !== p.display_name || bio !== p.bio || langs !== p.languages.join(', ') || interests !== p.interests.join(', ')
+  );
+  const saveHintId = useId();
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
+    if (!editable || busy) return;
     if (!name.trim()) {
       setErr(new ApiError(422, 'validation_error', undefined, { display_name: t('studio.profile.nameRequired') }));
       return;
@@ -253,6 +278,7 @@ function ProfileForm({ p, onSaved }: { p: Profile | undefined; onSaved: (p: Prof
     }
   };
   const submit = async () => {
+    if (!canSubmit || busy || saveFirst) return;
     setBusy(true);
     try {
       onSaved(await api.post<Profile>('/companions/me/profile/submit'));
@@ -274,16 +300,17 @@ function ProfileForm({ p, onSaved }: { p: Profile | undefined; onSaved: (p: Prof
         {p?.content_status === 'rejected' && p.review_note && <div className="banner bad"><b>{t('studio.app.rejectReason')}</b> {p.review_note}</div>}
         {p?.content_status === 'pending' && <p className="banner">{t('studio.profile.pendingBanner')}</p>}
         {!p && <p className="hint">{t('studio.profile.createFirst')}</p>}
-        <Field label={t('studio.profile.displayName')} value={name} maxLength={128} onChange={(e) => setName(e.target.value)} error={err?.fields.display_name} />
-        <TextArea label={t('common.description')} value={bio} maxLength={8000} onChange={(e) => setBio(e.target.value)} hint={t('studio.profile.bioHint')} />
-        <Field label={t('profile.languages')} value={langs} onChange={(e) => setLangs(e.target.value)} hint={t('studio.profile.languagesHint')} />
-        <Field label={t('profile.interests')} value={interests} onChange={(e) => setInterests(e.target.value)} hint={t('studio.profile.interestsHint')} />
+        <Field label={t('studio.profile.displayName')} readOnly={!editable || busy} value={name} maxLength={128} onChange={(e) => setName(e.target.value)} error={err?.fields.display_name} />
+        <TextArea label={t('common.description')} readOnly={!editable || busy} value={bio} maxLength={8000} onChange={(e) => setBio(e.target.value)} hint={t('studio.profile.bioHint')} />
+        <Field label={t('profile.languages')} readOnly={!editable || busy} value={langs} onChange={(e) => setLangs(e.target.value)} hint={t('studio.profile.languagesHint')} />
+        <Field label={t('profile.interests')} readOnly={!editable || busy} value={interests} onChange={(e) => setInterests(e.target.value)} hint={t('studio.profile.interestsHint')} />
         {err && !Object.keys(err.fields).length && <p className="err" role="alert">{err.message}</p>}
-        <p className="hint">{t('studio.profile.editWarning')}</p>
+        {editable && <p className="hint">{t('studio.profile.editWarning')}</p>}
+        {saveFirst && <p id={saveHintId} className="hint" role="status">{t('studio.review.saveFirst')}</p>}
         <div className="row">
           {editable && <button className="btn ghost" disabled={busy}>{t('common.save')}</button>}
-          {p && ['draft', 'rejected'].includes(p.content_status) && (
-            <button type="button" className="btn" disabled={busy} onClick={() => void submit()}>{t('studio.app.submit')}</button>
+          {canSubmit && (
+            <button type="button" className="btn" disabled={busy || saveFirst} aria-describedby={saveFirst ? saveHintId : undefined} onClick={() => void submit()}>{t('studio.app.submit')}</button>
           )}
         </div>
       </form>
@@ -292,22 +319,31 @@ function ProfileForm({ p, onSaved }: { p: Profile | undefined; onSaved: (p: Prof
 }
 
 /* ---------------------------------------------------------------- services */
-function ServicesTab() {
-  const res = useResource((signal) => api.get<Service[]>('/companions/me/services', { signal }), []);
+function ServicesTab({ draft, setDraft, revision, onSaved }: { draft: ServiceDraft | null; setDraft: Setter<ServiceDraft | null>; revision: number; onSaved: () => void }) {
+  const res = useResource((signal) => api.get<Service[]>('/companions/me/services', { signal }), [revision]);
   const toast = useToast();
-  const [editing, setEditing] = useState<Service | 'new' | null>(null);
   const [removing, setRemoving] = useState<Service | null>(null);
   if (res.loading && !res.data) return <Loading rows={2} />;
   if (res.error) return <ErrorState error={res.error} onRetry={res.reload} />;
   const list = res.data ?? [];
+  const taken = list.map((s) => s.service_code);
+  const locked = !!draft?.busy;
+  const open = (initial: Service | null) => {
+    if (locked) return;
+    setDraft({
+      initial, code: initial?.service_code ?? Object.keys(SERVICE_LABELS).find((c) => !taken.includes(c)) ?? 'coffee',
+      price: initial ? String(initial.price_minor / 100) : '', unit: initial?.unit_minutes ?? 60,
+      desc: initial?.description ?? '', busy: false,
+    });
+  };
   return (
     <Reveal>
       <div className="stack">
         <div className="spread">
           <h2>{t('profile.services')}</h2>
-          <button className="btn sm" onClick={() => setEditing('new')}>{t('studio.svc.add')}</button>
+          <button className="btn sm" disabled={locked} onClick={() => open(null)}>{t('studio.svc.add')}</button>
         </div>
-        {list.length === 0 && !editing && <Empty title={t('studio.svc.none')}>{t('studio.svc.noneBody')}</Empty>}
+        {list.length === 0 && !draft && <Empty title={t('studio.svc.none')}>{t('studio.svc.noneBody')}</Empty>}
         {list.map((s) => (
           <div key={s.id} className="glass pad tight spread">
             <div>
@@ -316,18 +352,18 @@ function ServicesTab() {
               {s.description && <p className="hint">{s.description}</p>}
             </div>
             <div className="row">
-              <button className="btn sm ghost" onClick={() => setEditing(s)}>{t('common.edit')}</button>
-              <button className="btn sm ghost" onClick={() => setRemoving(s)}>{t('common.delete')}</button>
+              <button className="btn sm ghost" disabled={locked} onClick={() => open(s)}>{t('common.edit')}</button>
+              <button className="btn sm ghost" disabled={locked} onClick={() => setRemoving(s)}>{t('common.delete')}</button>
             </div>
           </div>
         ))}
-        {editing && (
+        {draft && (
           <ServiceForm
-            key={editing === 'new' ? 'new' : editing.id}
-            initial={editing === 'new' ? null : editing}
-            taken={list.map((s) => s.service_code)}
-            onDone={() => { setEditing(null); res.reload(); }}
-            onCancel={() => setEditing(null)}
+            draft={draft}
+            setDraft={setDraft}
+            taken={taken}
+            onDone={onSaved}
+            onCancel={() => setDraft(null)}
           />
         )}
         <ConfirmDialog
@@ -349,22 +385,19 @@ function ServicesTab() {
   );
 }
 
-function ServiceForm({ initial, taken, onDone, onCancel }: { initial: Service | null; taken: string[]; onDone: () => void; onCancel: () => void }) {
+function ServiceForm({ draft, setDraft, taken, onDone, onCancel }: { draft: ServiceDraft; setDraft: Setter<ServiceDraft | null>; taken: string[]; onDone: () => void; onCancel: () => void }) {
   const toast = useToast();
-  const [code, setCode] = useState(initial?.service_code ?? Object.keys(SERVICE_LABELS).find((c) => !taken.includes(c)) ?? 'coffee');
-  const [price, setPrice] = useState(initial ? String(initial.price_minor / 100) : '');
-  const [unit, setUnit] = useState(initial?.unit_minutes ?? 60);
-  const [desc, setDesc] = useState(initial?.description ?? '');
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string>();
-  const [priceErr, setPriceErr] = useState<string>();
+  const { initial, code, price, unit, desc, busy, err, priceErr } = draft;
+  const update = (change: Partial<ServiceDraft>) => setDraft((current) => current ? { ...current, ...change } : current);
+  const edit = (change: Partial<ServiceDraft>) => {
+    if (!busy) update(change);
+  };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     const minor = toMinor(price);
-    if (minor === null || minor <= 0) return setPriceErr(t('studio.svc.priceErr'));
-    setPriceErr(undefined);
-    setBusy(true);
-    setErr(undefined);
+    if (minor === null || minor <= 0) return update({ priceErr: t('studio.svc.priceErr') });
+    update({ priceErr: undefined, busy: true, err: undefined });
     const body = { service_code: code, price_minor: minor, currency: 'UZS', unit_minutes: unit, description: desc.trim() };
     try {
       if (initial) await api.put(`/companions/me/services/${initial.id}`, body);
@@ -372,26 +405,24 @@ function ServiceForm({ initial, taken, onDone, onCancel }: { initial: Service | 
       toast.push('ok', t('studio.svc.saved'));
       onDone();
     } catch (error) {
-      setErr(msg(error));
-    } finally {
-      setBusy(false);
+      update({ err: msg(error), busy: false });
     }
   };
   return (
-    <form className="glass pad stack" onSubmit={submit} noValidate>
+    <form className="glass pad stack" onSubmit={submit} aria-busy={busy} noValidate>
       <h3>{initial ? t('studio.svc.editTitle') : t('studio.svc.newTitle')}</h3>
-      <Select label={t('discovery.serviceType')} value={code} disabled={!!initial} onChange={(e) => setCode(e.target.value)}>
+      <Select label={t('discovery.serviceType')} value={code} disabled={!!initial || busy} onChange={(e) => edit({ code: e.target.value })}>
         {Object.entries(SERVICE_LABELS).map(([c, l]) => <option key={c} value={c} disabled={!initial && taken.includes(c)}>{l}</option>)}
       </Select>
       <div className="bento">
-        <Field label={t('studio.svc.price')} inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value)} error={priceErr} />
-        <Select label={t('studio.svc.unit')} value={unit} onChange={(e) => setUnit(Number(e.target.value))}>
+        <Field label={t('studio.svc.price')} inputMode="numeric" value={price} disabled={busy} onChange={(e) => edit({ price: e.target.value })} error={priceErr} />
+        <Select label={t('studio.svc.unit')} value={unit} disabled={busy} onChange={(e) => edit({ unit: Number(e.target.value) })}>
           {[30, 60, 90, 120].map((n) => <option key={n} value={n}>{t('book.minutesLong', { n })}</option>)}
         </Select>
       </div>
-      <TextArea label={t('common.description')} value={desc} maxLength={2000} onChange={(e) => setDesc(e.target.value)} />
+      <TextArea label={t('common.description')} value={desc} maxLength={2000} disabled={busy} onChange={(e) => edit({ desc: e.target.value })} />
       {err && <p className="err" role="alert">{err}</p>}
-      <div className="row"><button className="btn" disabled={busy}>{t('common.save')}</button><button type="button" className="btn ghost" onClick={onCancel}>{t('common.cancel')}</button></div>
+      <div className="row"><button className="btn" disabled={busy}>{busy ? t('common.loading') : t('common.save')}</button><button type="button" className="btn ghost" disabled={busy} onClick={onCancel}>{t('common.cancel')}</button></div>
     </form>
   );
 }
@@ -468,33 +499,27 @@ function OwnPhoto({ id }: { id: string }) {
 }
 
 /* ------------------------------------------------------------ availability */
-function AvailabilityTab() {
-  const res = useResource((signal) => api.get<Availability[]>('/companions/me/availability', { signal }), []);
+function AvailabilityTab({ draft, setDraft, revision, onSaved }: { draft: AvailabilityDraft; setDraft: Setter<AvailabilityDraft>; revision: number; onSaved: () => void }) {
+  const res = useResource((signal) => api.get<Availability[]>('/companions/me/availability', { signal }), [revision]);
   const toast = useToast();
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string>();
+  const { from, to, busy, err } = draft;
+  const update = (change: Partial<AvailabilityDraft>) => setDraft((current) => ({ ...current, ...change }));
   if (res.loading && !res.data) return <Loading rows={2} />;
   if (res.error) return <ErrorState error={res.error} onRetry={res.reload} />;
   const add = async (e: FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     const a = from ? new Date(`${from}:00+05:00`) : null;
     const b = to ? new Date(`${to}:00+05:00`) : null;
-    if (!a || !b || Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return setErr(t('studio.av.pickErr'));
-    if (b <= a) return setErr(t('studio.av.orderErr'));
-    setBusy(true);
-    setErr(undefined);
+    if (!a || !b || Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return update({ err: t('studio.av.pickErr') });
+    if (b <= a) return update({ err: t('studio.av.orderErr') });
+    update({ busy: true, err: undefined });
     try {
       await api.post('/companions/me/availability', { starts_at: a.toISOString(), ends_at: b.toISOString(), timezone: 'Asia/Tashkent' });
       toast.push('ok', t('studio.av.added'));
-      setFrom('');
-      setTo('');
-      res.reload();
+      onSaved();
     } catch (error) {
-      setErr(msg(error));
-    } finally {
-      setBusy(false);
+      update({ err: msg(error), busy: false });
     }
   };
   const remove = async (id: string) => {
@@ -510,18 +535,18 @@ function AvailabilityTab() {
     <Reveal>
       <div className="stack">
         <h2>{t('studio.av.title')}</h2>
-        <form className="glass pad stack" onSubmit={add} noValidate>
+        <form className="glass pad stack" onSubmit={add} aria-busy={busy} noValidate>
           <div className="bento">
-            <Field label={t('studio.av.from')} type="datetime-local" value={from} onChange={(e) => setFrom(e.target.value)} />
-            <Field label={t('studio.av.to')} type="datetime-local" value={to} onChange={(e) => setTo(e.target.value)} />
+            <Field label={t('studio.av.from')} type="datetime-local" value={from} disabled={busy} onChange={(e) => { if (!busy) update({ from: e.target.value }); }} />
+            <Field label={t('studio.av.to')} type="datetime-local" value={to} disabled={busy} onChange={(e) => { if (!busy) update({ to: e.target.value }); }} />
           </div>
           {err && <p className="err" role="alert">{err}</p>}
-          <div><button className="btn" disabled={busy}>{t('studio.av.add')}</button></div>
+          <div><button className="btn" disabled={busy}>{busy ? t('common.loading') : t('studio.av.add')}</button></div>
         </form>
         {(res.data ?? []).length === 0 ? <Empty title={t('studio.av.none')}>{t('studio.av.noneBody')}</Empty> : res.data!.map((a) => (
           <div key={a.id} className="glass pad tight spread">
             <span>{formatInstant(a.starts_at)} — {formatInstant(a.ends_at)}</span>
-            <button className="btn sm ghost" onClick={() => void remove(a.id)}>{t('common.delete')}</button>
+            <button className="btn sm ghost" disabled={busy} onClick={() => void remove(a.id)}>{t('common.delete')}</button>
           </div>
         ))}
       </div>
