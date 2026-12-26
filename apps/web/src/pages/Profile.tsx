@@ -18,7 +18,7 @@ export function Profile() {
   const { id = '' } = useParams();
   const { user } = useAuth();
   // Signed in: the token is sent so the answer carries `liked_by_me`; the page stays public otherwise.
-  const res = useResource((signal) => api.get<Card>(`/discovery/companions/${id}`, { anonymous: !user, signal }), [id, user?.id]);
+  const res = useResource((signal) => api.get<Card>(`/discovery/companions/${id}`, { query: { viewer_required: user ? true : undefined }, anonymous: !user, signal }), [id, user?.id]);
   const fav = useFavorites();
   const [booking, setBooking] = useState(false);
   const navigate = useNavigate();

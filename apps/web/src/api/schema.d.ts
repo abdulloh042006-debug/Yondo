@@ -8644,6 +8644,8 @@ export interface operations {
                 sort?: "default" | "rating" | "meetings" | "likes";
                 limit?: number;
                 offset?: number;
+                /** @description Require a valid session for personalised results and block filtering. */
+                viewer_required?: boolean;
             };
             header?: never;
             path?: never;
@@ -8673,7 +8675,10 @@ export interface operations {
     };
     get_companion_api_v1_discovery_companions__profile_id__get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Require a valid session for personalised results and block filtering. */
+                viewer_required?: boolean;
+            };
             header?: never;
             path: {
                 profile_id: string;
@@ -8766,7 +8771,10 @@ export interface operations {
     };
     download_public_photo_api_v1_discovery_companions__profile_id__photos__photo_id__download_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Require a valid session for personalised results and block filtering. */
+                viewer_required?: boolean;
+            };
             header?: never;
             path: {
                 profile_id: string;

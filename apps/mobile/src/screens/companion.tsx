@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useCompanionPhoto } from '../../../web/src/lib/useCompanionPhoto';
+import { useAuth } from '../auth';
 import { Pressable, Text, View, type DimensionValue } from 'react-native';
 
 import { api, type Schemas } from '../api';
@@ -11,40 +12,11 @@ import { FONT, useTheme } from '../theme';
 import { Tag } from '../ui';
 
 export type Card = Schemas['CompanionCard'];
-/** Signed URLs live 5 minutes on the server; a cached one is reused for 4. */
-const URL_TTL_MS = 4 * 60_000;
-const urlCache = new Map<string, { url: string; at: number }>();
-const cached = (id: string): string | null => {
-  const hit = urlCache.get(id);
-  return hit && Date.now() - hit.at < URL_TTL_MS ? hit.url : null;
-};
-
-/**
- * Short-lived signed photo URL from the API (the same download endpoint as the web); the initial is only a
- * fallback when there is no photo or storage is unavailable. `size` = square thumbnail; without it the image fills
- * the card width in the web card's 4:5 frame.
- */
 export function CompanionImage({ card, size }: { card: Card; size?: number }) {
   const { palette } = useTheme();
+  const { user } = useAuth();
   const photo = card.photos[0];
-  // undefined = the signed URL is being fetched, null = it could not be obtained (SafeImage shows the logo).
-  const [url, setUrl] = useState<string | null | undefined>(photo ? (cached(photo.id) ?? undefined) : undefined);
-  useEffect(() => {
-    if (!photo || cached(photo.id)) return;
-    let live = true;
-    api
-      .get<Schemas['PhotoDownload']>(`/discovery/companions/${card.id}/photos/${photo.id}/download`, { anonymous: true })
-      .then((r) => {
-        urlCache.set(photo.id, { url: r.url, at: Date.now() });
-        if (live) setUrl(r.url);
-      })
-      .catch(() => {
-        if (live) setUrl(null);
-      });
-    return () => {
-      live = false;
-    };
-  }, [photo, card.id]);
+  const url = useCompanionPhoto(api.get, card.id, photo?.id, user?.id);
   const w: DimensionValue = size ?? '100%';
   const box = size
     ? { width: w, height: size, borderRadius: 16, backgroundColor: palette.chip, borderColor: palette.glassLine, borderWidth: 1 }

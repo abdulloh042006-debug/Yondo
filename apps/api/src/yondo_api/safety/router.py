@@ -261,16 +261,3 @@ async def create_sos_alert(
     await session.commit()
     # The alert is stored for review; no emergency service has been contacted.
     return {'id': str(alert.id), 'emergency_service_contacted': False}
-
-
-async def blocked_between(session: Session, user_a: UUID, user_b: UUID) -> bool:
-    return bool(
-        await session.scalar(
-            select(UserBlock.id).where(
-                or_(
-                    (UserBlock.blocker_id == user_a) & (UserBlock.blocked_id == user_b),
-                    (UserBlock.blocker_id == user_b) & (UserBlock.blocked_id == user_a),
-                )
-            )
-        )
-    )

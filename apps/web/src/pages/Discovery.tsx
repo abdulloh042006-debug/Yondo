@@ -227,6 +227,7 @@ function Results({ params, view, resumeId, signedIn, hasFilters, onClear }: { pa
   const max = priceMax ? toMinor(priceMax) : null;
   const sort = params.get('sort');
   const base = {
+    viewer_required: signedIn || undefined,
     q: params.get('q'),
     city: params.get('city'),
     service_code: params.get('service_code'),

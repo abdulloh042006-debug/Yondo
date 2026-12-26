@@ -17,7 +17,7 @@ export function ProfileScreen({ id }: { id: string }) {
   const { palette } = useTheme();
   const { user, reload } = useAuth();
   // Signed in: the token is sent so the answer carries `liked_by_me`; the profile stays public otherwise.
-  const res = useResource(() => api.get<Card>(`/discovery/companions/${id}`, { anonymous: !user }), [id, user?.id]);
+  const res = useResource(() => api.get<Card>(`/discovery/companions/${id}`, { query: { viewer_required: user ? true : undefined }, anonymous: !user }), [id, user?.id]);
   const [likeErr, setLikeErr] = useState<string>();
   const [booking, setBooking] = useState(false);
   const [roleErr, setRoleErr] = useState<string>();

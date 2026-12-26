@@ -38,12 +38,13 @@ from yondo_api.discovery.schemas import (
 from yondo_api.discovery.textfold import fold_uz, fold_uz_sql
 from yondo_api.models.user import AccountStatus, User, UserRole, UserRoleType
 from yondo_api.reviews.models import BookingReview
+from yondo_api.safety.service import block_exists
 
 router = APIRouter(prefix='/discovery', tags=['discovery'])
 
 
-def _public_candidates():
-    return (
+def _public_candidates(viewer_id: UUID | None = None):
+    statement = (
         select(CompanionProfile, User)
         .join(CompanionApplication, CompanionApplication.id == CompanionProfile.application_id)
         .join(User, User.id == CompanionApplication.user_id)
@@ -53,18 +54,30 @@ def _public_candidates():
             CompanionProfile.content_status == ContentStatus.APPROVED,
             CompanionProfile.activation_requested.is_(True),
             User.account_status == AccountStatus.ACTIVE,
+            User.age_restricted_at.is_(None),
             UserRole.role == UserRoleType.COMPANION,
             ~pending_deletion_exists(User.id),  # hidden as soon as deletion is requested
         )
     )
+    if viewer_id is not None:
+        statement = statement.where(~block_exists(viewer_id, User.id))
+    return statement
 
 
 async def _optional_viewer(
     request: Request,
     session: Session,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    viewer_required: bool = Query(
+        default=False,
+        description='Require a valid session for personalised results and block filtering.',
+    ),
 ) -> User | None:
     """Signed-in caller if a valid token is sent; discovery stays public otherwise."""
+    if viewer_required:
+        # Signed-in clients need a 401 to rotate an expired token. Falling back to
+        # anonymous recommendations would silently lose block and like state.
+        return (await get_authenticated_user(request, credentials, session)).user
     if credentials is None:
         return None
     try:
@@ -218,24 +231,20 @@ async def search_companions(
             )
         available_from = available_from.astimezone(UTC)
         available_until = available_until.astimezone(UTC)
-    statement = _public_candidates()
+    statement = _public_candidates(viewer.id if viewer else None)
     if q:
         # Both Uzbek Latin alphabets (1995 and 2026) match each other; see discovery/textfold.py.
-        needle = f'%{fold_uz(q.strip())}%'
+        needle = fold_uz(q.strip())
         statement = statement.where(
             or_(
-                fold_uz_sql(CompanionProfile.display_name).like(needle),
-                fold_uz_sql(CompanionProfile.bio).like(needle),
+                fold_uz_sql(CompanionProfile.display_name).contains(needle, autoescape=True),
+                fold_uz_sql(CompanionProfile.bio).contains(needle, autoescape=True),
             )
         )
     if city:
         statement = statement.where(fold_uz_sql(User.city) == fold_uz(city.strip()))
     if gender:
-        statement = statement.where(User.gender.ilike(gender.strip()))
-    if age_min is not None:
-        statement = statement.where(User.age >= age_min)
-    if age_max is not None:
-        statement = statement.where(User.age <= age_max)
+        statement = statement.where(func.lower(User.gender) == gender.strip().lower())
     if service_code or price_min_minor is not None or price_max_minor is not None:
         service_query = select(CompanionService.id).where(
             CompanionService.profile_id == CompanionProfile.id
@@ -274,6 +283,14 @@ async def search_companions(
         statement = statement.where(exists(availability), ~exists(reservations))
     statement = statement.order_by(CompanionProfile.id)
     rows = await _visible_rows(request, session, statement)
+    if age_min is not None or age_max is not None:
+        # Use the same birthday-aware age as the card, never the age at sign-up.
+        rows = [
+            (p, u) for p, u in rows
+            if (age := current_age(u.date_of_birth, u.age)) is not None
+            and (age_min is None or age >= age_min)
+            and (age_max is None or age <= age_max)
+        ]
     if language:
         expected = language.strip().casefold()
         rows = [(p, u) for p, u in rows if any(x.casefold() == expected for x in p.languages)]
@@ -309,7 +326,11 @@ async def search_companions(
 @router.get('/companions/{profile_id}', response_model=CompanionCard)
 async def get_companion(profile_id: UUID, request: Request, session: Session, viewer: Viewer):
     row = (
-        await session.execute(_public_candidates().where(CompanionProfile.id == profile_id))
+        await session.execute(
+            _public_candidates(viewer.id if viewer else None).where(
+                CompanionProfile.id == profile_id
+            )
+        )
     ).first()
     if row is None:
         raise ApplicationError('companion_not_found', 'Companion not found', 404)
@@ -325,10 +346,14 @@ async def get_companion(profile_id: UUID, request: Request, session: Session, vi
 
 @router.get('/companions/{profile_id}/photos/{photo_id}/download', response_model=PhotoDownload)
 async def download_public_photo(
-    profile_id: UUID, photo_id: UUID, request: Request, session: Session
+    profile_id: UUID, photo_id: UUID, request: Request, session: Session, viewer: Viewer
 ):
     row = (
-        await session.execute(_public_candidates().where(CompanionProfile.id == profile_id))
+        await session.execute(
+            _public_candidates(viewer.id if viewer else None).where(
+                CompanionProfile.id == profile_id
+            )
+        )
     ).first()
     if row is None:
         raise ApplicationError('companion_not_found', 'Companion not found', 404)
@@ -373,7 +398,8 @@ async def list_favorites(request: Request, principal: Principal, session: Sessio
     if not profile_ids:
         return []
     rows = await _visible_rows(
-        request, session, _public_candidates().where(CompanionProfile.id.in_(profile_ids))
+        request, session,
+        _public_candidates(customer.id).where(CompanionProfile.id.in_(profile_ids)),
     )
     by_id = {profile.id: (profile, user) for profile, user in rows}
     stats = await _stats(session, rows, customer.id)
@@ -388,7 +414,9 @@ async def list_favorites(request: Request, principal: Principal, session: Sessio
 async def add_favorite(profile_id: UUID, request: Request, principal: Principal, session: Session):
     customer = await _customer(principal, session)
     row = (
-        await session.execute(_public_candidates().where(CompanionProfile.id == profile_id))
+        await session.execute(
+            _public_candidates(customer.id).where(CompanionProfile.id == profile_id)
+        )
     ).first()
     if row is None:
         raise ApplicationError('companion_not_found', 'Companion not found', 404)
@@ -455,7 +483,9 @@ async def like_companion(
     """Like a visible companion profile. Idempotent; separate from private favourites."""
     user = await _liker(principal, session)
     row = (
-        await session.execute(_public_candidates().where(CompanionProfile.id == profile_id))
+        await session.execute(
+            _public_candidates(user.id).where(CompanionProfile.id == profile_id)
+        )
     ).first()
     if row is None:
         raise ApplicationError('companion_not_found', 'Companion not found', 404)

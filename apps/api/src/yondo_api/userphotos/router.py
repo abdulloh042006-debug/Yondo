@@ -13,14 +13,14 @@ from uuid import UUID, uuid4
 from anyio import to_thread
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 
 from yondo_api.admin.models import AdminAuditEvent
 from yondo_api.api.errors import ApplicationError
 from yondo_api.bookings.models import Booking
+from yondo_api.bookings.router import _participant
 from yondo_api.companions import service
 from yondo_api.companions.dependencies import Admin, Principal, Session, object_storage
-from yondo_api.companions.models import CompanionApplication, CompanionProfile
 from yondo_api.companions.photos import (
     IMAGE_TYPES,
     PROFILE_PHOTO_LIMIT,
@@ -31,7 +31,7 @@ from yondo_api.companions.photos import (
 )
 from yondo_api.companions.schemas import PhotoDownload
 from yondo_api.models.user import AccountStatus, User
-from yondo_api.safety.models import UserBlock
+from yondo_api.safety.service import blocked_between
 from yondo_api.userphotos.models import UserPhoto
 
 router = APIRouter(prefix='/user-photos', tags=['user photos'])
@@ -228,31 +228,10 @@ async def _booking_customer(session, booking_id: UUID, caller: User) -> UUID:
     booking = await session.get(Booking, booking_id)
     if booking is None:
         raise ApplicationError('booking_not_found', 'Booking not found', 404)
-    companion_user_id = await session.scalar(
-        select(CompanionApplication.user_id)
-        .join(CompanionProfile, CompanionProfile.application_id == CompanionApplication.id)
-        .where(CompanionProfile.id == booking.profile_id)
-    )
-    if caller.id not in {booking.customer_id, companion_user_id}:
-        # Same answer as for a missing booking: outsiders learn nothing.
-        raise ApplicationError('booking_not_found', 'Booking not found', 404)
-    if caller.account_status != AccountStatus.ACTIVE:
-        raise ApplicationError('account_unavailable', 'The account is unavailable', 403)
-    if caller.id == companion_user_id and companion_user_id != booking.customer_id:
-        blocked = await session.scalar(
-            select(func.count())
-            .select_from(UserBlock)
-            .where(
-                or_(
-                    (UserBlock.blocker_id == booking.customer_id)
-                    & (UserBlock.blocked_id == companion_user_id),
-                    (UserBlock.blocker_id == companion_user_id)
-                    & (UserBlock.blocked_id == booking.customer_id),
-                )
-            )
-        )
-        if blocked:
-            raise ApplicationError('customer_photos_unavailable', 'Photos are unavailable', 403)
+    # Keep the same membership, current-role and active-account checks as the booking itself.
+    _, companion = await _participant(session, booking, caller.id)
+    if companion and await blocked_between(session, booking.customer_id, caller.id):
+        raise ApplicationError('customer_photos_unavailable', 'Photos are unavailable', 403)
     return booking.customer_id
 
 

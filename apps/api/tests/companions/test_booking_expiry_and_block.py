@@ -125,3 +125,35 @@ async def test_block_the_other_participant_via_booking(prepared):
     )
     assert unblocked.status_code == 204
     assert (await client.get('/api/v1/safety/blocked-bookings', headers=e['customer'])).json() == []
+
+
+@pytest.mark.parametrize('who', ['customer', 'owner'])
+async def test_block_hides_suggestions_for_both_parties_only(prepared, who):
+    e, client = prepared, prepared['client']
+    service = await setup_bookable_companion(e)
+    customer = e['customer']
+    booking = await client.post(
+        '/api/v1/bookings', headers=customer, json=booking_payload(service['id'])
+    )
+    block_url = f'/api/v1/safety/bookings/{booking.json()["id"]}/block'
+    listing = '/api/v1/discovery/companions'
+    pid = e['profile']['id']
+    favorites = '/api/v1/discovery/favorites'
+    assert (await client.put(f'{favorites}/{pid}', headers=customer)).status_code == 201
+    assert (await client.put(block_url, headers=e[who])).status_code == 204
+    # Filter before counting/pagination. No ID or reason reveals the other user's block.
+    hidden = await client.get(listing, headers=customer, params={'limit': 1})
+    assert hidden.json()['items'] == []
+    assert hidden.json()['has_more'] is False
+    assert (await client.get(favorites, headers=customer)).json() == []
+    assert (await client.get(f'{listing}/{pid}', headers=customer)).status_code == 404
+    assert (await client.put(f'{favorites}/{pid}', headers=customer)).status_code == 404
+    assert (await client.put(f'{listing}/{pid}/like', headers=customer)).status_code == 404
+    assert (await client.get(f'{listing}/{pid}', headers=e['other'])).status_code == 200
+    assert (await client.get(f'{listing}/{pid}')).status_code == 200
+    # The record remains accessible, and unblocking restores the private favourite.
+    assert (await client.get('/api/v1/bookings', headers=customer)).json()[0]['id'] == (
+        booking.json()['id']
+    )
+    assert (await client.delete(block_url, headers=e[who])).status_code == 204
+    assert (await client.get(favorites, headers=customer)).json()[0]['id'] == pid

@@ -38,6 +38,7 @@ export function DiscoverScreen() {
   const [extra, setExtra] = useState<CompanionCard[]>([]);
   const [more, setMore] = useState<{ busy: boolean; done: boolean; err?: string }>({ busy: false, done: false });
   const base = {
+    viewer_required: user ? true : undefined,
     q: query,
     service_code: filters.service,
     rating_min: filters.stars,

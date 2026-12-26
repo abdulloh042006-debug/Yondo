@@ -157,6 +157,13 @@ async def test_customer_photo_visibility_matrix(prepared):
     unblock = f'/api/v1/safety/bookings/{bid}/block'
     assert (await c.delete(unblock, headers=e['customer'])).status_code in (200, 204)
     assert (await c.get(listing, headers=e['owner'])).status_code == 200
+    # A participant who relinquishes the companion role loses access to private photos.
+    changed = await c.put('/api/v1/auth/roles', headers=e['owner'], json={'roles': ['customer']})
+    assert changed.status_code == 200
+    assert (await c.get(listing, headers=e['owner'])).status_code == 403
+    assert (await c.get(download, headers=e['owner'])).status_code == 403
+    restored = await c.put('/api/v1/auth/roles', headers=e['owner'], json={'roles': ['companion']})
+    assert restored.status_code == 200
     # Moderation removal is audited and hides the photo.
     removed = await c.delete(f'{UP}/admin/users/{customer_id}/{photo["id"]}', headers=e['admin'])
     assert removed.status_code == 204
@@ -187,6 +194,13 @@ async def test_likes_are_public_counts_and_separate_from_favorites(prepared):
     # A stale token does not break public discovery.
     stale = {'Authorization': 'Bearer not-a-token'}
     assert (await c.get(DISC, headers=stale)).json()['items'][0]['liked_by_me'] is None
+    # Opting into personalised discovery never silently drops the block filter.
+    for route in (DISC, f'{DISC}/{pid}'):
+        assert (await c.get(route, params={'viewer_required': True})).status_code == 401
+        expired = await c.get(route, headers=stale, params={'viewer_required': True})
+        assert expired.status_code == 401
+        mine = await c.get(route, headers=e['customer'], params={'viewer_required': True})
+        assert mine.status_code == 200
     # Liking does not favourite (favourites stay private and separate).
     assert (await c.get('/api/v1/discovery/favorites', headers=e['customer'])).json() == []
     unliked = await c.delete(url, headers=e['customer'])

@@ -177,3 +177,26 @@ async def test_discovery_fails_closed_when_identity_provider_is_unavailable(prep
     assert response.status_code == 503
     assert response.json()['code'] == 'identity_status_unavailable'
     assert 'private provider details' not in response.text
+
+
+async def test_discovery_age_filter_matches_current_display_age_and_query_is_literal(prepared):
+    from datetime import date
+
+    from yondo_api.auth.age import today_utc
+
+    e, client = prepared, prepared['client']
+    await approve(e)
+    e['identity'].status = IdentityStatus.VERIFIED
+    assert (await client.post('/api/v1/companions/me/activate', headers=e['owner'])).is_success
+    async with e['app'].state.db_session_factory() as session:
+        user = await session.get(User, UUID(e['owner_id']))
+        user.age = 24  # from registration, before the last birthday
+        user.date_of_birth = date(today_utc().year - 25, 1, 1)
+        await session.commit()
+
+    listing = '/api/v1/discovery/companions'
+    match = await client.get(listing, params={'age_min': 25, 'age_max': 25})
+    assert [card['age'] for card in match.json()['items']] == [25]
+    assert (await client.get(listing, params={'age_max': 24})).json()['items'] == []
+    for text in ('%', '_'):
+        assert (await client.get(listing, params={'q': text})).json()['items'] == []

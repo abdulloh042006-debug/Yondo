@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, ApiError, type Schemas } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
+import { useCompanionPhoto } from '../lib/useCompanionPhoto';
 import { SafeImage } from '../ui/SafeImage';
 import { t } from '../i18n';
 import { formatMoney, initial } from '../lib/format';
@@ -13,29 +14,12 @@ import { useToast } from '../ui/feedback';
 export type Card = Schemas['CompanionCard'];
 export type Photo = Schemas['DiscoveryPhoto'];
 
-const urlCache = new Map<string, string>();
 const NO_IDS: Set<string> = new Set();
 
 /** Fetches the short-lived signed URL for a public photo; falls back to a gradient + initial. */
 export function CompanionImage({ profileId, photo, name, rounded }: { profileId: string; photo?: Photo; name: string; rounded?: boolean }) {
-  // undefined = the signed URL is being fetched, null = it could not be obtained (SafeImage then shows the logo).
-  const [url, setUrl] = useState<string | null | undefined>(photo ? urlCache.get(photo.id) : undefined);
-  useEffect(() => {
-    if (!photo || urlCache.has(photo.id)) return;
-    let live = true;
-    api
-      .get<Schemas['PhotoDownload']>(`/discovery/companions/${profileId}/photos/${photo.id}/download`, { anonymous: true })
-      .then((r) => {
-        urlCache.set(photo.id, r.url);
-        if (live) setUrl(r.url);
-      })
-      .catch(() => {
-        if (live) setUrl(null); // storage unavailable: the logo tile stays
-      });
-    return () => {
-      live = false;
-    };
-  }, [photo, profileId]);
+  const { user } = useAuth();
+  const url = useCompanionPhoto(api.get, profileId, photo?.id, user?.id);
   return (
     <div className="media" style={rounded ? { borderRadius: 'var(--r-md)' } : undefined}>
       {photo ? (

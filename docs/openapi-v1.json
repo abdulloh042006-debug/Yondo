@@ -10914,6 +10914,18 @@
               "title": "Offset",
               "type": "integer"
             }
+          },
+          {
+            "description": "Require a valid session for personalised results and block filtering.",
+            "in": "query",
+            "name": "viewer_required",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Require a valid session for personalised results and block filtering.",
+              "title": "Viewer Required",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -10961,6 +10973,18 @@
               "format": "uuid",
               "title": "Profile Id",
               "type": "string"
+            }
+          },
+          {
+            "description": "Require a valid session for personalised results and block filtering.",
+            "in": "query",
+            "name": "viewer_required",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Require a valid session for personalised results and block filtering.",
+              "title": "Viewer Required",
+              "type": "boolean"
             }
           }
         ],
@@ -11115,6 +11139,18 @@
               "title": "Photo Id",
               "type": "string"
             }
+          },
+          {
+            "description": "Require a valid session for personalised results and block filtering.",
+            "in": "query",
+            "name": "viewer_required",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Require a valid session for personalised results and block filtering.",
+              "title": "Viewer Required",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -11139,6 +11175,11 @@
             "description": "Validation Error"
           }
         },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "summary": "Download Public Photo",
         "tags": [
           "discovery"
