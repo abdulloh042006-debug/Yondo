@@ -88,9 +88,7 @@ export async function enablePush(): Promise<PushState> {
 }
 
 /** Turn push off on this browser: unsubscribe and remove the device on the server (also used at sign-out). */
-export async function disablePush(): Promise<PushState> {
-  const id = storedDevice();
-  storeDevice(null);
+async function unsubscribe() {
   if (supported()) {
     try {
       const sub = await (await registration())?.pushManager.getSubscription();
@@ -99,6 +97,11 @@ export async function disablePush(): Promise<PushState> {
       /* the browser copy may already be gone */
     }
   }
+}
+
+export async function disablePush(): Promise<PushState> {
+  const id = storedDevice();
+  // Keep the server ID on a transient failure so the next tap can retry the same deletion.
   if (id) {
     try {
       await api.del(`/push/devices/${id}`);
@@ -106,16 +109,25 @@ export async function disablePush(): Promise<PushState> {
       if (!(e instanceof ApiError) || e.status !== 404) throw e;
     }
   }
+  if (storedDevice() === id) {
+    storeDevice(null);
+    await unsubscribe();
+  }
   if (!supported()) return isIosBrowserTab() ? 'ios-install' : 'unsupported';
   return Notification.permission === 'denied' ? 'denied' : 'off';
 }
 
 /** Sign-out: best effort, never blocks the sign-out itself. */
 export async function forgetPushDevice(): Promise<void> {
-  if (!storedDevice()) return;
+  const id = storedDevice();
+  if (!id) return;
   try {
     await disablePush();
   } catch {
-    /* the server prunes the subscription once the push service reports it gone */
+    // Sign-out must also stop local delivery if the server is unreachable.
+    if (storedDevice() === id) {
+      storeDevice(null);
+      await unsubscribe();
+    }
   }
 }

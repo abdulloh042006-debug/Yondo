@@ -95,13 +95,14 @@ export async function refreshToken(token: string): Promise<void> {
 
 export async function disablePush(): Promise<PushState> {
   const id = await getItem(DEVICE_KEY, 'pref');
-  await setItem(DEVICE_KEY, null, 'pref');
   if (id) {
     try {
       await api.del(`/push/devices/${id}`);
     } catch (e) {
       if (!(e instanceof ApiError) || e.status !== 404) throw e;
     }
+    // Keep the registration id until the server confirms removal so an offline tap can be retried.
+    if ((await getItem(DEVICE_KEY, 'pref')) === id) await setItem(DEVICE_KEY, null, 'pref');
   }
   return native() ? 'off' : 'unsupported';
 }
@@ -111,7 +112,7 @@ export async function forgetPushDevice(): Promise<void> {
   try {
     if (await getItem(DEVICE_KEY, 'pref')) await disablePush();
   } catch {
-    /* the server prunes the token once FCM reports it gone */
+    await setItem(DEVICE_KEY, null, 'pref');
   }
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { ApiError } from '../api/client';
 import { t } from '../i18n';
 import { disablePush, enablePush, pushState, type PushState } from '../lib/push';
@@ -18,12 +18,27 @@ export function PushToggle() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const hintId = useId();
+  const titleId = useId();
+  const changing = useRef(false);
+  const revision = useRef(0);
 
   useEffect(() => {
     let live = true;
-    pushState().then((s) => live && setState(s), () => live && setState('off'));
+    const check = async () => {
+      // Returning from browser settings may change permission. A late read must never
+      // override a tap, including focus returning from the native permission prompt.
+      if (changing.current || document.hidden) return;
+      const request = ++revision.current;
+      const next = await pushState().catch(() => 'off' as const);
+      if (live && request === revision.current) setState(next);
+    };
+    void check();
+    window.addEventListener('focus', check);
+    document.addEventListener('visibilitychange', check);
     return () => {
       live = false;
+      window.removeEventListener('focus', check);
+      document.removeEventListener('visibilitychange', check);
     };
   }, []);
 
@@ -31,6 +46,9 @@ export function PushToggle() {
   const disabled = busy || state === null || state === 'unsupported' || state === 'ios-install' || state === 'denied';
 
   const toggle = async () => {
+    if (disabled || changing.current) return;
+    changing.current = true;
+    revision.current++;
     setBusy(true);
     setError(null);
     try {
@@ -38,15 +56,16 @@ export function PushToggle() {
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('push.error'));
     } finally {
+      changing.current = false;
       setBusy(false);
     }
   };
 
   return (
     <div className="stack push-toggle" style={{ gap: 6 }}>
-      <label className="row" style={{ justifyContent: 'space-between', gap: 12, cursor: disabled ? 'default' : 'pointer' }}>
+      <label className="push-control">
         <span className="stack" style={{ gap: 2 }}>
-          <b>{t('push.title')}</b>
+          <b id={titleId}>{t('push.title')}</b>
           <span className="hint" id={hintId} aria-live="polite">
             {state ? t(HINT[state]) : t('common.loading')}
           </span>
@@ -57,6 +76,8 @@ export function PushToggle() {
           className="switch"
           checked={on}
           aria-checked={on}
+          aria-labelledby={titleId}
+          aria-busy={busy}
           aria-describedby={hintId}
           disabled={disabled}
           onChange={() => void toggle()}

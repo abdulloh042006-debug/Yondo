@@ -738,11 +738,27 @@ try {
     await cp.getByText('E2E: hamroh kelmadi').waitFor();
     await cp.getByText('Yuborildi, navbatda').first().waitFor();
   });
-  await step('push (owner, 2026-11-18): Settings switch asks only on a tap, registers this browser on the server, off unregisters', async () => {
-    // Headless Chromium has no push service, so only PushManager.subscribe is replaced: it returns a subscription with
-    // a real P-256 key made by WebCrypto. The permission prompt, the service worker and the API calls are real.
+  await step('push: a denied browser permission explains the disabled switch', async () => {
+    await cust.grantPermissions([], { origin: WEB });
+    await cp.goto(`${WEB}/settings`);
+    await cp.getByText(/Brauzerda bildirişnomalar taqiqlangan/).waitFor();
+    assert(await cp.getByRole('switch', { name: 'Push bildirişnomalar' }).isDisabled(), 'denied switch must be disabled');
+  });
+  await step('push: Settings asks only on a tap, registers this browser on the server, off unregisters', async () => {
+    // Some standalone headless shells always report denied, even after the Playwright grant.
+    // Exercise that real state above. Only on such builds, use an explicit test permission for
+    // the positive path. PushManager is a fixture in both modes, the service worker and API are real.
     await cust.grantPermissions(['notifications'], { origin: WEB });
-    await cust.addInitScript(() => {
+    const fixturePermission = await cp.evaluate(() => Notification.permission !== 'granted');
+    console.log('Push permission:', fixturePermission ? 'headless permission fixture' : 'browser grant');
+    await cp.addInitScript((fixture) => {
+      if (location.pathname !== '/settings') return;
+      if (fixture) Object.defineProperty(Notification, 'permission', { configurable: true, get: () => 'granted' });
+      const prompt = Notification.requestPermission.bind(Notification);
+      Notification.requestPermission = async () => {
+        window.__permissionRequests = (window.__permissionRequests || 0) + 1;
+        return fixture ? 'granted' : prompt();
+      };
       const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
       const KEY = 'e2e.push.sub';
       const make = (s) => s && { endpoint: s.endpoint, toJSON: () => s, unsubscribe: async () => (sessionStorage.removeItem(KEY), true) };
@@ -758,17 +774,18 @@ try {
         sessionStorage.setItem(KEY, JSON.stringify(s));
         return make(s);
       };
-    });
+    }, fixturePermission);
     await cp.goto(`${WEB}/settings`);
     const sw = cp.getByRole('switch', { name: /Push bildirişnomalar/ });
     await sw.waitFor();
     await cp.getByText(/Öçirilgan\. Yoqsangiz/).waitFor();
     assert(!(await sw.isChecked()), 'off before the tap');
-    assert((await cp.evaluate(() => window.__pushAsked || 0)) === 0, 'nothing is subscribed on page load');
+    assert(await cp.evaluate(() => !window.__permissionRequests && !window.__pushAsked), 'no prompt or subscription on page load');
     const registered = cp.waitForResponse((r) => r.url().endsWith('/api/v1/push/devices') && r.request().method() === 'PUT');
     await sw.click();
     const reg = await registered;
     assert(reg.status() === 200, `PUT /push/devices should be 200, got ${reg.status()}`);
+    assert(await cp.evaluate(() => window.__permissionRequests === 1 && window.__pushAsked === 1), 'one request and subscription per tap');
     await cp.getByText(/Yoqilgan: ilova yopiq/).waitFor();
     assert(await sw.isChecked(), 'on after the tap');
     assert(await cp.evaluate(async () => !!(await navigator.serviceWorker.getRegistration('/sw.js'))), 'the service worker is registered');

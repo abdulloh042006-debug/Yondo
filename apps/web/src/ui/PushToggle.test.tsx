@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -129,7 +129,43 @@ describe('Settings → Push bildirişnomalar (Web Push)', () => {
     permission = 'denied';
     render(<PushToggle />);
     await screen.findByText(t('push.state.denied'));
+    expect(toggle()).toHaveAccessibleName(t('push.title'));
+    expect(toggle()).toHaveAccessibleDescription(t('push.state.denied'));
+    permission = 'default';
+    fireEvent.focus(window);
+    await screen.findByText(t('push.state.off'));
+    expect(toggle()).toBeEnabled();
     expect(requestPermission).not.toHaveBeenCalled();
+  });
+
+  it('keeps the device and lets the user retry when unregistering fails', async () => {
+    install();
+    render(<PushToggle />);
+    await screen.findByText(t('push.state.off'));
+    await userEvent.click(toggle());
+    await screen.findByText(t('push.state.on'));
+    del.mockRejectedValueOnce(new TypeError('offline'));
+    await userEvent.click(toggle());
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(toggle()).toBeChecked();
+    expect(localStorage.getItem('yondo.push.device')).toBe('dev-1');
+    expect(subscription!.unsubscribe).not.toHaveBeenCalled();
+    await userEvent.click(toggle());
+    await screen.findByText(t('push.state.off'));
+    expect(del).toHaveBeenCalledTimes(2);
+    expect(subscription!.unsubscribe).toHaveBeenCalledOnce();
+    expect(localStorage.getItem('yondo.push.device')).toBeNull();
+  });
+
+  it('removes the local subscription even if the API fails during sign-out', async () => {
+    install();
+    permission = 'granted';
+    localStorage.setItem('yondo.push.device', 'dev-9');
+    await subscribe();
+    del.mockRejectedValueOnce(new TypeError('offline'));
+    await forgetPushDevice();
+    expect(subscription!.unsubscribe).toHaveBeenCalledOnce();
+    expect(localStorage.getItem('yondo.push.device')).toBeNull();
   });
 
   it('a browser without Push API is told so; the switch is disabled', async () => {

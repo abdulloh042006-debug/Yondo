@@ -1593,6 +1593,15 @@ legend.label {
 }
 
 /* Settings → Push bildirishnomalar switch (a real checkbox with role="switch"; colours follow the theme tokens). */
+.push-control {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.push-control:has(:disabled) { cursor: default; }
 input.switch {
   appearance: none;
   flex: none;
