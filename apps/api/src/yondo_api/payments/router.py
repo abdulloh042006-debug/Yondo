@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from urllib.parse import urlsplit
 from uuid import UUID
 
@@ -6,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from yondo_api.api.errors import ApplicationError
-from yondo_api.bookings.expiry import refuse_if_expired
+from yondo_api.bookings.expiry import is_stale, refuse_if_expired
 from yondo_api.bookings.models import Booking, BookingStatus
 from yondo_api.bookings.router import _participant
 from yondo_api.chat.service import append_system_message, publish
@@ -22,14 +23,14 @@ router = APIRouter(prefix='/payments', tags=['payments'])
 MANUAL_REFERENCE_PREFIX = 'YND-'
 
 
-@router.post('/bookings/{booking_id}', response_model=PaymentResponse, status_code=201)
-async def create_checkout(
-    booking_id: UUID,
-    request: Request,
-    principal: Principal,
-    session: Session,
-    idempotency_key: str = Header(alias='Idempotency-Key', min_length=8, max_length=128),
-):
+def _read_payment(payment: Payment, can_pay: bool) -> PaymentResponse:
+    result = PaymentResponse.model_validate(payment)
+    if not can_pay or result.status != PaymentStatus.PENDING:
+        result.checkout_url = None
+    return result
+
+
+async def _locked_booking(session: Session, booking_id: UUID) -> Booking:
     booking = await session.scalar(
         select(Booking)
         .where(Booking.id == booking_id)
@@ -38,99 +39,128 @@ async def create_checkout(
     )
     if booking is None:
         raise ApplicationError('booking_not_found', 'Booking not found', 404)
-    is_customer, _ = await _participant(session, booking, principal.user.id)
-    customer_id = principal.user.id
-    if not is_customer:
-        raise ApplicationError('customer_role_required', 'Only the customer can pay', 403)
+    return booking
+
+
+async def _check_payable(session: Session, booking: Booking) -> None:
     if booking.status != BookingStatus.ACCEPTED:
         raise ApplicationError('booking_not_payable', 'Only an accepted booking can be paid', 409)
-    existing = await session.scalar(
-        select(Payment).where(
-            Payment.customer_id == customer_id,
-            Payment.idempotency_key == idempotency_key,
-        )
+    await refuse_if_expired(session, booking)
+
+
+def _key_conflict() -> ApplicationError:
+    return ApplicationError('idempotency_key_conflict', 'Payment attempt already exists', 409)
+
+
+@router.post('/bookings/{booking_id}', response_model=PaymentResponse, status_code=201)
+async def create_checkout(
+    booking_id: UUID,
+    request: Request,
+    principal: Principal,
+    session: Session,
+    idempotency_key: str = Header(alias='Idempotency-Key', min_length=8, max_length=128),
+):
+    booking = await _locked_booking(session, booking_id)
+    customer_id = principal.user.id
+    is_customer, _ = await _participant(session, booking, customer_id)
+    if not is_customer:
+        raise ApplicationError('customer_role_required', 'Only the customer can pay', 403)
+    await _check_payable(session, booking)
+    by_key = select(Payment).where(
+        Payment.customer_id == customer_id, Payment.idempotency_key == idempotency_key
     )
-    if existing is not None:
-        if existing.booking_id != booking.id:
-            raise ApplicationError(
-                'idempotency_key_conflict', 'Idempotency key was used for another booking', 409
-            )
-        if existing.status != PaymentStatus.CREATING:
-            return existing
-        payment = existing
+    payment = await session.scalar(by_key)
+    if payment is not None:
+        if payment.booking_id != booking_id:
+            raise _key_conflict()
     else:
-        if booking.status != BookingStatus.ACCEPTED:
-            raise ApplicationError(
-                'booking_not_payable', 'Only an accepted booking can be paid', 409
+        # Never create another provider bill while the original outcome is unknown.
+        # A phone or browser that lost its local key can resume the same creating row.
+        payment = await session.scalar(
+            select(Payment).where(
+                Payment.booking_id == booking_id, Payment.status != PaymentStatus.FAILED
             )
-        await refuse_if_expired(session, booking)
-        settings = request.app.state.settings
-        fee_bps = settings.platform_fee_bps
+        )
+        if payment is not None and payment.status != PaymentStatus.CREATING:
+            raise _key_conflict()
+    if payment is None:
+        fee_bps = request.app.state.settings.platform_fee_bps
         if fee_bps is None:
             raise ApplicationError(
                 'payment_configuration_unavailable', 'Platform fee is not configured', 503
             )
-        # The commission is deducted from the companion's payout, not added to the customer's
-        # total (docs/product-decisions.md): the customer pays the service amount only.
-        fee = platform_fee(booking.price_minor, fee_bps)
         payment = Payment(
-            booking_id=booking.id,
+            booking_id=booking_id,
             customer_id=customer_id,
             idempotency_key=idempotency_key,
             status=PaymentStatus.CREATING,
             subtotal_minor=booking.price_minor,
-            platform_fee_minor=fee,
+            platform_fee_minor=platform_fee(booking.price_minor, fee_bps),
             amount_minor=booking.price_minor,
             currency=booking.currency,
+            created_at=datetime.now(UTC),  # SQLite server timestamps have one-second precision.
         )
         session.add(payment)
         try:
-            await session.commit()
+            await session.flush()
         except IntegrityError:
             await session.rollback()
-            payment = await session.scalar(
-                select(Payment).where(
-                    Payment.customer_id == customer_id,
-                    Payment.idempotency_key == idempotency_key,
-                )
-            )
-            if payment is None or payment.booking_id != booking.id:
-                raise ApplicationError(
-                    'idempotency_key_conflict', 'Idempotency key was already used', 409
-                ) from None
-            if payment.status != PaymentStatus.CREATING:
-                return payment
+            booking = await _locked_booking(session, booking_id)
+            await _check_payable(session, booking)
+            payment = await session.scalar(by_key)
+            if payment is None or payment.booking_id != booking_id:
+                raise _key_conflict() from None
 
-    if booking.status != BookingStatus.ACCEPTED:
-        raise ApplicationError('booking_not_payable', 'Booking is not payable', 409)
-    provider = request.app.state.payment_provider
+    if payment.status != PaymentStatus.CREATING:
+        return _read_payment(payment, can_pay=True)
+    payment_id, amount, currency = payment.id, payment.amount_minor, payment.currency
+    # Persist the attempt and release *all* locks across provider I/O, including on retries.
+    await session.commit()
     try:
-        checkout = await provider.create_checkout(
-            idempotency_key=str(payment.id),
-            amount_minor=payment.amount_minor,
-            currency=payment.currency,
-            description=f'Yondo booking {booking.id}',
+        checkout = await request.app.state.payment_provider.create_checkout(
+            idempotency_key=str(payment_id),
+            amount_minor=amount,
+            currency=currency,
+            description=f'Yondo booking {booking_id}',
         )
+        parsed = urlsplit(checkout.checkout_url)
+        if (
+            parsed.scheme != 'https' or not parsed.hostname or parsed.username is not None
+            or len(checkout.checkout_url) > 2048 or not 0 < len(checkout.provider_reference) <= 256
+        ):
+            raise ValueError('Invalid checkout response')
     except Exception as exc:
         raise ApplicationError(
             'payment_provider_unavailable', 'Checkout could not be created', 503
         ) from exc
-    parsed_checkout_url = urlsplit(checkout.checkout_url)
-    if parsed_checkout_url.scheme != 'https' or not parsed_checkout_url.netloc:
-        raise ApplicationError('payment_provider_unavailable', 'Checkout could not be created', 503)
-    booking = await session.scalar(
-        select(Booking).where(Booking.id == booking_id).with_for_update()
+    booking = await _locked_booking(session, booking_id)
+    payment = await session.scalar(
+        select(Payment).where(Payment.id == payment_id).with_for_update()
         .execution_options(populate_existing=True)
     )
-    payment.provider_reference = checkout.provider_reference
-    payment.checkout_url = checkout.checkout_url
-    payment.status = PaymentStatus.PENDING
+    if payment is None:
+        raise ApplicationError('payment_not_found', 'Payment not found', 404)
+    # A faster provider response or a webhook may already have settled this exact attempt.
+    if payment.status == PaymentStatus.CREATING:
+        payment.provider_reference = checkout.provider_reference
+        payment.status = PaymentStatus.PENDING
+        if booking.status == BookingStatus.ACCEPTED and not is_stale(booking):
+            payment.checkout_url = checkout.checkout_url
+        try:
+            await session.flush()
+        except IntegrityError as exc:
+            await session.rollback()
+            raise ApplicationError(
+                'payment_provider_unavailable', 'Checkout could not be created', 503
+            ) from exc
+    if booking.status != BookingStatus.ACCEPTED:
+        # Keep the reference for late events even if the booking was cancelled during I/O.
+        await session.commit()
+        raise ApplicationError('booking_not_payable', 'Booking is not payable', 409)
+    await refuse_if_expired(session, booking)
+    result = _read_payment(payment, can_pay=True)
     await session.commit()
-    if booking is None or booking.status != BookingStatus.ACCEPTED:
-        # Keep provider reference for late webhooks, but never return a checkout URL.
-        raise ApplicationError('booking_not_payable', 'Booking was cancelled', 409)
-    await session.refresh(payment)
-    return payment
+    return result
 
 
 @router.get('/bookings/{booking_id}', response_model=list[PaymentResponse])
@@ -138,14 +168,14 @@ async def list_booking_payments(booking_id: UUID, principal: Principal, session:
     booking = await session.get(Booking, booking_id)
     if booking is None:
         raise ApplicationError('booking_not_found', 'Booking not found', 404)
-    await _participant(session, booking, principal.user.id)
-    return list(
-        await session.scalars(
-            select(Payment)
-            .where(Payment.booking_id == booking.id)
-            .order_by(Payment.created_at.desc())
-        )
+    customer, _ = await _participant(session, booking, principal.user.id)
+    can_pay = customer and booking.status == BookingStatus.ACCEPTED and not is_stale(booking)
+    rows = await session.scalars(
+        select(Payment)
+        .where(Payment.booking_id == booking_id)
+        .order_by(Payment.created_at.desc(), Payment.id.desc())
     )
+    return [_read_payment(row, can_pay) for row in rows]
 
 
 @router.post('/webhook', status_code=204)
@@ -172,19 +202,15 @@ async def apply_verified_event(request: Request, session: Session, event: Paymen
     )
     if booking_id is None:
         raise ApplicationError('payment_not_found', 'Payment not found', 404)
-    booking = await session.scalar(
-        select(Booking).where(Booking.id == booking_id).with_for_update()
-        .execution_options(populate_existing=True)
-    )
-    if booking is None:
-        raise ApplicationError('booking_not_found', 'Booking not found', 404)
+    booking = await _locked_booking(session, booking_id)
     payment = await session.scalar(
         select(Payment).where(Payment.provider_reference == event.provider_reference)
         .with_for_update().execution_options(populate_existing=True)
     )
     if payment is None or payment.booking_id != booking.id:
         raise ApplicationError('payment_not_found', 'Payment not found', 404)
-    system_message = None  # also defined when a duplicate delivery raises below
+    payment_id = payment.id
+    system_message = None
     try:
         was_confirmed = booking.status == BookingStatus.CONFIRMED
         already_paid = payment.status == PaymentStatus.SUCCEEDED
@@ -208,13 +234,16 @@ async def apply_verified_event(request: Request, session: Session, event: Paymen
         # Duplicate webhook delivery or a concurrent success event is safe to retry.
         receipt = await session.scalar(
             select(PaymentEventReceipt.id).where(
-                PaymentEventReceipt.provider_event_id == event.event_id
+                PaymentEventReceipt.provider_event_id == event.event_id,
+                PaymentEventReceipt.payment_id == payment_id,
+                PaymentEventReceipt.status == event.status,
             )
         )
         if receipt is None:
             raise ApplicationError(
                 'payment_event_conflict', 'Payment event was not applied', 409
             ) from exc
+        return
     if system_message is not None:
         await session.refresh(system_message)
         await publish(request, system_message)

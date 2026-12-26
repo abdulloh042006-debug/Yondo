@@ -7,22 +7,24 @@ notifications are the production code). Only the demo harness (`demo_app.py`) wi
 `UnconfiguredPaymentProvider` unless a provider is injected.
 
 Enabled by `YONDO_DEMO_PUBLIC_URL` (or Render's `RENDER_EXTERNAL_URL`): must be https because the API refuses any
-other checkout URL. The platform fee used with it is the labelled DEMO value 0 (the real policy is the owner's).
+other checkout URL. The simulator uses the beta 5% commission on the companion's side.
 """
 
 import hashlib
 import hmac
 import json
 import secrets
-from uuid import uuid4
+from uuid import UUID
 
 import httpx
 from fastapi import FastAPI
 from sqlalchemy import select
 
 from yondo_api.api.errors import ApplicationError
+from yondo_api.bookings.expiry import is_stale
+from yondo_api.bookings.models import Booking, BookingStatus
 from yondo_api.companions.dependencies import Principal
-from yondo_api.payments.models import Payment
+from yondo_api.payments.models import Payment, PaymentStatus
 from yondo_api.payments.provider import CheckoutSession, PaymentEvent
 
 OUTCOMES = {'succeed': 'succeeded', 'fail': 'failed'}
@@ -39,7 +41,7 @@ class DemoPaymentProvider:
         return hmac.new(self._key, body, hashlib.sha256).hexdigest()
 
     async def create_checkout(self, *, idempotency_key: str, amount_minor: int, currency: str, description: str) -> CheckoutSession:
-        reference = f'demo-{uuid4().hex}'
+        reference = f'demo-{UUID(idempotency_key).hex}'
         return CheckoutSession(provider_reference=reference, checkout_url=f'{self.public_url}/demo-pay/{reference}')
 
     async def verify_event(self, body: bytes, headers: dict[str, str]) -> PaymentEvent:
@@ -55,9 +57,14 @@ def install_demo_payment_routes(app: FastAPI, provider: DemoPaymentProvider) -> 
     async def own_payment(reference: str, principal: Principal) -> Payment:
         """The payment behind `reference`, only for the customer who has to pay it (anyone else sees a 404)."""
         async with app.state.db_session_factory() as session:
-            payment = await session.scalar(select(Payment).where(Payment.provider_reference == reference))
-        if payment is None or payment.customer_id != principal.user.id:
-            raise ApplicationError('payment_not_found', 'Payment not found', 404)
+            payment = await session.scalar(select(Payment).where(
+                Payment.provider_reference == reference, Payment.customer_id == principal.user.id))
+            if payment is None:
+                raise ApplicationError('payment_not_found', 'Payment not found', 404)
+            if payment.status == PaymentStatus.PENDING:
+                booking = await session.get(Booking, payment.booking_id)
+                if booking is None or booking.status != BookingStatus.ACCEPTED or is_stale(booking):
+                    raise ApplicationError('booking_not_payable', 'Booking is not payable', 409)
         return payment
 
     def view(payment: Payment, status: str | None = None) -> dict:
@@ -73,11 +80,18 @@ def install_demo_payment_routes(app: FastAPI, provider: DemoPaymentProvider) -> 
         payment = await own_payment(reference, principal)
         if outcome not in OUTCOMES:
             raise ApplicationError('invalid_payment_event', 'Payment event status is invalid', 422)
-        body = json.dumps({'event_id': f'demo-evt-{uuid4().hex}', 'provider_reference': reference,
+        if payment.status == OUTCOMES[outcome]:
+            return view(payment)
+        if payment.status != PaymentStatus.PENDING:
+            raise ApplicationError('payment_not_pending', 'This attempt has already ended', 409)
+        # One terminal decision per simulator bill, including concurrent clicks.
+        body = json.dumps({'event_id': f'demo-evt-{payment.id.hex}', 'provider_reference': reference,
                            'status': OUTCOMES[outcome]}).encode()
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://demo') as client:
             sent = await client.post(f'{prefix}/payments/webhook', content=body,
                                      headers={'x-demo-signature': provider.sign(body), 'content-type': 'application/json'})
+        if sent.status_code == 409:
+            raise ApplicationError('payment_not_pending', 'This attempt has already ended', 409)
         if sent.status_code != 204:
             raise ApplicationError('payment_provider_unavailable', 'The payment event was not accepted', 503)
         async with app.state.db_session_factory() as session:

@@ -25,7 +25,7 @@ Optional environment (see infra/deploy/README.md):
   YONDO_WEB_DIST          folder of the built web app; when set, it is served at "/" next to the API
   YONDO_DEMO_DATABASE_URL a PostgreSQL connection string (Neon etc.): persistent mode, see demo_persist.py. A secret.
   YONDO_DEMO_PUBLIC_URL   https URL of this server (Render's RENDER_EXTERNAL_URL is used if unset); turns on the
-                          DEMO payment provider (demo_payment.py): no money moves, fee = DEMO 0. Unset = payment 503
+                          DEMO payment provider (demo_payment.py): no money moves, beta fee = 5%. Unset = payment 503
 """
 
 import asyncio
@@ -322,7 +322,7 @@ def build_app(db_url: str, port: int, demo_pay: DemoPaymentProvider | None, *, i
     gate = ({'auth_require_password_setup': False, 'auth_otp_ip_rate_limit_per_minute': 0,
              'auth_otp_limits_enabled': False} if internal else {})
     settings = Settings(environment='test', database_url=db_url,
-                        **({'platform_fee_bps': 0} if demo_pay else {}),  # labelled DEMO fee, the real policy is the owner's
+                        **({'platform_fee_bps': 500} if demo_pay else {}),  # Beta commission, test money only.
                         **gate)
     # The demo seeds users through the on-screen code, so pin the OTP provider: without this a stray
     # YONDO_TELEGRAM_GATEWAY_TOKEN would make the app send real (paid) Telegram codes to the fake seeded numbers and

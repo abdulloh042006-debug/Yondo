@@ -288,3 +288,175 @@ async def test_postgres_concurrent_duplicate_payment_webhooks_are_idempotent(pre
         assert payment.status == PaymentStatus.SUCCEEDED
         assert booking.status == BookingStatus.CONFIRMED
         assert receipt_count == 1
+
+
+class AttemptProvider(FakePaymentProvider):
+    async def create_checkout(self, **kwargs):
+        self.checkouts.append(kwargs)
+        key = kwargs['idempotency_key']
+        return CheckoutSession(f'provider-{key}', f'https://pay.example/checkout/{key}')
+
+
+async def payable(e, provider=None):
+    booking_id = await accepted_booking(e, await setup_bookable_companion(e))
+    provider = provider or AttemptProvider()
+    e['app'].state.payment_provider = provider
+    e['app'].state.settings = e['app'].state.settings.model_copy(update={'platform_fee_bps': 500})
+    return provider, f'/api/v1/payments/bookings/{booking_id}'
+
+
+async def attempt(e, url, key='first-attempt'):
+    return await e['client'].post(url, headers={**e['customer'], 'Idempotency-Key': key})
+
+
+async def deliver(e, provider, payment_id, event_id, status):
+    provider.event = PaymentEvent(event_id, f'provider-{payment_id}', status)
+    return await e['client'].post('/api/v1/payments/webhook', content=b'verified')
+
+
+@pytest.mark.asyncio
+async def test_payment_history_retry_duplicate_receipts_and_cancel(prepared):
+    e, client = prepared, prepared['client']
+    provider, url = await payable(e)
+    first = (await attempt(e, url)).json()
+    assert (await deliver(e, provider, first['id'], 'evt-failed', 'failed')).status_code == 204
+    replay = (await attempt(e, url)).json()
+    assert replay['status'] == 'failed' and replay['id'] == first['id']
+    assert replay['checkout_url'] is None
+    retried = await attempt(e, url, 'second-attempt')
+    assert retried.status_code == 201, retried.text
+    second = retried.json()
+    assert second['id'] != first['id']
+    assert second['amount_minor'] == 50000 and second['platform_fee_minor'] == 2500
+    assert (await attempt(e, url, 'second-attempt')).json() == second
+    assert (await attempt(e, url, 'third-attempt')).status_code == 409
+    assert len(provider.checkouts) == 2
+    history = (await client.get(url, headers=e['customer'])).json()
+    assert [row['id'] for row in history] == [second['id'], first['id']]
+    # A receipt identifier is bound to the original payment AND outcome.
+    for pid, status in [(first['id'], 'succeeded'), (second['id'], 'failed')]:
+        collision = await deliver(e, provider, pid, 'evt-failed', status)
+        assert collision.status_code == 409
+    assert (await deliver(e, provider, second['id'], 'evt-paid', 'succeeded')).status_code == 204
+    # Late success of a superseded attempt is recorded for reconciliation only.
+    assert (await deliver(e, provider, first['id'], 'evt-late', 'succeeded')).status_code == 204
+    history = (await client.get(url, headers=e['customer'])).json()
+    assert all(row['checkout_url'] is None for row in history)
+    assert [row['status'] for row in history] == ['succeeded', 'failed']
+    assert [row['refund_required'] for row in history] == [False, True]
+    cancelled = await client.post(
+        f"/api/v1/bookings/{first['booking_id']}/cancel", headers=e['customer'], json={}
+    )
+    assert cancelled.status_code == 200
+    assert all(row['refund_required'] for row in (await client.get(url, headers=e['owner'])).json())
+
+
+@pytest.mark.asyncio
+async def test_checkout_links_visible_only_while_customer_can_pay(prepared):
+    e, client = prepared, prepared['client']
+    _, url = await payable(e)
+    first = (await attempt(e, url)).json()
+    assert (await client.get(url, headers=e['customer'])).json() == [first]
+    assert (await client.get(url, headers=e['owner'])).json()[0]['checkout_url'] is None
+    await client.post(
+        f"/api/v1/bookings/{first['booking_id']}/cancel", headers=e['customer'], json={}
+    )
+    assert (await client.get(url, headers=e['customer'])).json()[0]['checkout_url'] is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('replay', [True, False])
+async def test_expired_pending_payment_cannot_be_reopened_or_confirmed(prepared, replay):
+    from datetime import UTC, datetime, timedelta
+
+    e, client = prepared, prepared['client']
+    provider, url = await payable(e)
+    payment = (await attempt(e, url)).json()
+    async with e['app'].state.db_session_factory() as session:
+        booking = await session.get(Booking, UUID(payment['booking_id']))
+        booking.starts_at = datetime.now(UTC) - timedelta(seconds=1)
+        await session.commit()
+    if replay:
+        expired = await attempt(e, url)
+        assert expired.status_code == 409 and expired.json()['code'] == 'booking_expired'
+    assert (await deliver(e, provider, payment['id'], 'evt-late', 'succeeded')).status_code == 204
+    check = await client.get(f"/api/v1/bookings/{payment['booking_id']}", headers=e['customer'])
+    assert check.json()['status'] == 'expired'
+    history = (await client.get(url, headers=e['customer'])).json()
+    assert history[0]['refund_required'] and history[0]['checkout_url'] is None
+
+
+@pytest.mark.asyncio
+async def test_postgres_overlapping_checkout_returns_cannot_reopen_a_paid_booking(prepared):
+    e = prepared
+    if e['app'].state.db_engine.dialect.name != 'postgresql':
+        pytest.skip('Requires native PostgreSQL row locks and transactions')
+    started, finish = asyncio.Event(), asyncio.Event()
+
+    class SlowProvider(AttemptProvider):
+        async def create_checkout(self, **kwargs):
+            result = await super().create_checkout(**kwargs)
+            if len(self.checkouts) == 1:
+                started.set()
+                await asyncio.wait_for(finish.wait(), timeout=10)
+            return result
+
+    provider, url = await payable(e, SlowProvider())
+    slow = asyncio.create_task(attempt(e, url))
+    try:
+        await asyncio.wait_for(started.wait(), timeout=10)
+        repeated = (await attempt(e, url)).json()
+        paid = await deliver(e, provider, repeated['id'], 'evt-paid', 'succeeded')
+        assert paid.status_code == 204
+    finally:
+        finish.set()
+        late = await slow
+    assert late.status_code == 409 and 'checkout_url' not in late.text
+    history = (await e['client'].get(url, headers=e['customer'])).json()
+    assert len(history) == 1 and history[0]['status'] == 'succeeded'
+    assert len({c['idempotency_key'] for c in provider.checkouts}) == 1
+
+
+@pytest.mark.asyncio
+async def test_only_failed_history_is_exempt_from_the_booking_unique_index(prepared):
+    from sqlalchemy.exc import IntegrityError
+
+    e = prepared
+    provider, url = await payable(e)
+    payment = (await attempt(e, url)).json()
+    async with e['app'].state.db_session_factory() as session:
+        row = await session.get(Payment, UUID(payment['id']))
+
+        def duplicate(status):
+            return Payment(
+                booking_id=row.booking_id,
+                customer_id=row.customer_id,
+                idempotency_key=f'test-key-{status}',
+                status=status,
+                subtotal_minor=50000,
+                platform_fee_minor=2500,
+                amount_minor=50000,
+                currency='UZS',
+            )
+
+        session.add(duplicate(PaymentStatus.FAILED))
+        await session.commit()
+        for status in (PaymentStatus.CREATING, PaymentStatus.PENDING, PaymentStatus.SUCCEEDED):
+            with pytest.raises(IntegrityError):
+                async with session.begin_nested():
+                    session.add(duplicate(status))
+                    await session.flush()
+    assert len(provider.checkouts) == 1
+
+
+@pytest.mark.asyncio
+async def test_another_checkout_must_not_claim_the_first_provider_reference(prepared):
+    e = prepared
+    provider, url = await payable(e, FakePaymentProvider())
+    first = (await attempt(e, url)).json()
+    provider.event = PaymentEvent('fail-1', 'provider-1', 'failed')
+    assert (await e['client'].post('/api/v1/payments/webhook')).status_code == 204
+    collision = await attempt(e, url, 'another-attempt')
+    assert collision.status_code == 503
+    assert first['checkout_url'] not in collision.text
+    assert e['app'].state.payment_provider is provider

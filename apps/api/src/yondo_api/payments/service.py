@@ -3,6 +3,8 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from yondo_api.api.errors import ApplicationError
+from yondo_api.bookings.expiry import is_stale
 from yondo_api.bookings.models import Booking, BookingStatus
 from yondo_api.models.user import User
 from yondo_api.payments.models import (
@@ -77,19 +79,34 @@ async def apply_payment_event(
     event_status: str,
 ) -> bool:
     """Apply one verified, idempotent provider event. Return False for duplicates."""
-    if await session.scalar(
-        select(PaymentEventReceipt.id).where(PaymentEventReceipt.provider_event_id == event_id)
-    ):
+    receipt = await session.scalar(
+        select(PaymentEventReceipt).where(PaymentEventReceipt.provider_event_id == event_id)
+    )
+    if receipt is not None:
+        if receipt.payment_id != payment.id or receipt.status != event_status:
+            raise ApplicationError('payment_event_conflict', 'Payment event conflicts', 409)
         return False
     session.add(
         PaymentEventReceipt(payment_id=payment.id, provider_event_id=event_id, status=event_status)
     )
+    payment.checkout_url = None
     if event_status == 'succeeded' and payment.status != PaymentStatus.SUCCEEDED:
-        payment.status = PaymentStatus.SUCCEEDED
-        if booking.status == BookingStatus.ACCEPTED:
+        if is_stale(booking):
+            booking.status = BookingStatus.EXPIRED
+        superseded = payment.status == PaymentStatus.FAILED and await session.scalar(
+            select(Payment.id).where(
+                Payment.booking_id == booking.id,
+                Payment.id != payment.id,
+                Payment.created_at >= payment.created_at,
+            ).limit(1)
+        )
+        # Preserve a late receipt after a retry for manual reconciliation without
+        # replacing the newer attempt. No refund is automatically issued.
+        if not superseded:
+            payment.status = PaymentStatus.SUCCEEDED
+        if not superseded and booking.status == BookingStatus.ACCEPTED:
             booking.status = BookingStatus.CONFIRMED
         else:
-            # A late success after cancellation must remain visible for refund handling.
             payment.refund_required = True
     elif event_status == 'failed' and payment.status != PaymentStatus.SUCCEEDED:
         payment.status = PaymentStatus.FAILED

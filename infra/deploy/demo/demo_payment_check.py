@@ -72,6 +72,9 @@ async def run_checks(client, companion_phone='+998901110011', customer_phone='+9
     link = pay.json().get('checkout_url', '')
     ref = link.rsplit('/', 1)[-1]
     check('checkout created (201) with an https link to the web app DEMO page', pay.status_code == 201 and link.startswith('https://') and '/demo-pay/demo-' in link, pay.text[:160])
+    check('the 5% commission does not increase the customer total',
+          pay.json()['amount_minor'] == pay.json()['subtotal_minor'] == service['price_minor']
+          and pay.json()['platform_fee_minor'] == (service['price_minor'] * 500 + 5000) // 10000)
     if spa:
         page = await client.get(f'/demo-pay/{ref}')
         check('the DEMO page route is served by the web app', page.status_code == 200 and 'text/html' in page.headers['content-type'])
@@ -98,6 +101,14 @@ async def run_checks(client, companion_phone='+998901110011', customer_phone='+9
     failed = await client.post(f'{PREFIX}/demo-pay/{ref2}/fail', headers=customer)
     check('reject: payment failed, booking stays accepted',
           failed.status_code == 200 and await booking_status(booking2) == 'accepted' and await payments(booking2) == ['failed'])
+    stale = await client.post(f'{PREFIX}/demo-pay/{ref2}/succeed', headers=customer)
+    check('a failed attempt cannot be reused', stale.status_code == 409)
+    retry = await client.post(f'{PREFIX}/payments/bookings/{booking2}', headers={**customer, 'Idempotency-Key': f'demo-{uuid4().hex}'})
+    ref3 = retry.json()['checkout_url'].rsplit('/', 1)[-1]
+    check('retry creates a new bill with history', ref3 != ref2 and await payments(booking2) == ['pending', 'failed'])
+    await client.post(f'{PREFIX}/demo-pay/{ref3}/succeed', headers=customer)
+    check('only the new attempt succeeds', await booking_status(booking2) == 'confirmed'
+          and await payments(booking2) == ['succeeded', 'failed'])
     check('unknown reference is 404', (await client.get(f'{PREFIX}/demo-pay/demo-nope', headers=customer)).status_code == 404)
     return failures, passed
 

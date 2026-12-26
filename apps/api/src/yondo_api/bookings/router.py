@@ -328,9 +328,11 @@ async def cancel_booking(
             'invalid_booking_transition', 'This booking can no longer be cancelled', 409
         )
     payment = await session.scalar(
-        select(Payment).where(Payment.booking_id == booking.id).with_for_update()
+        select(Payment)
+        .where(Payment.booking_id == booking.id, Payment.status == PaymentStatus.SUCCEEDED)
+        .with_for_update()
     )
-    if payment is not None and payment.status == PaymentStatus.SUCCEEDED:
+    if payment is not None:
         payment.refund_required = True  # Manual reconciliation, not an automatic refund.
     booking.status = BookingStatus.CANCELLED
     system_message = append_system_message(
