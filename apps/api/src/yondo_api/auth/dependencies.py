@@ -78,7 +78,7 @@ async def get_authenticated_user(
     # Both clients record the explicitly checked terms and privacy versions immediately
     # after OTP, before username and date-of-birth setup. Keep all other account paths gated.
     before_registration = user.password_hash is None or user.username is None
-    if before_registration and path == '/account/consents' and request.method in {'GET', 'POST'}:
+    if before_registration and path == '/account/consents' and request.method == 'POST':
         return AuthenticatedUser(user=user, session=auth_session)
     if settings.auth_require_password_setup and before_registration:
         if not path.startswith(_SETUP_ALLOWED):

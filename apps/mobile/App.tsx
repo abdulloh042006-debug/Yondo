@@ -8,7 +8,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { api, errorText, tokens, type Schemas } from './src/api';
+import { api, ApiError, errorText, tokens, type Schemas } from './src/api';
 import { AuthProvider, acceptLegal, useAuth } from './src/auth';
 import { Aurora, BrandMark, ICONS } from './src/brand';
 import { FavoritesProvider, useFavorites } from './src/favorites';
@@ -203,15 +203,17 @@ function ConsentGate({ children }: { children: ReactNode }) {
     && nav.route.name !== 'help';
   const res = useResource(
     () => (check ? api.get<Schemas['ConsentState']>('/account/consents') : Promise.resolve(null)),
-    [user?.id, check],
+    [user?.id, check, user?.password_setup_required],
   );
   const [agree, setAgree] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string>();
   const required = res.data?.required ?? [];
-  if (!check) return <>{children}</>;
+  const setupFirst = user?.password_setup_required && res.error instanceof ApiError && res.error.status === 403
+    && ['password_setup_required', 'date_of_birth_required'].includes(res.error.code);
+  if (!check || setupFirst) return <>{children}</>;
   if (res.loading) return <Screen><Loading /></Screen>;
-  if (res.error || !res.data) return (
+  if (res.error || !Array.isArray(res.data?.required)) return (
     <Screen>
       <ErrorText text={errorText(res.error)} />
       <Button label={t('common.retry')} onPress={res.reload} />

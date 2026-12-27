@@ -350,19 +350,24 @@ async def test_setup_records_only_the_consents_the_visitor_explicitly_checked():
     ) as (client, _app):
         headers = await otp_login(client)
         path = '/api/v1/account/consents'
-        current = await client.get(path, headers=headers)
-        assert current.status_code == 200
-        documents = current.json()['required']
-        assert {row['document'] for row in documents} == {'terms', 'privacy'}
-        for doc in documents:
-            accepted = await client.post(path, headers=headers, json=doc)
+        versions = (await client.get('/api/v1/legal/versions')).json()
+        for document in ('terms', 'privacy'):
+            accepted = await client.post(
+                path, headers=headers, json={'document': document, 'version': versions[document]}
+            )
             assert accepted.status_code == 201
-        state = (await client.get(path, headers=headers)).json()
-        assert state['required'] == [] and len(state['accepted']) == 2
         assert (await client.get(path)).status_code == 401
-        for endpoint in ('/bookings', '/account/deletion', '/notifications/unread-count'):
+        for endpoint in ('/bookings', '/account/consents', '/account/deletion',
+                         '/notifications/unread-count'):
             gated = await client.get('/api/v1' + endpoint, headers=headers)
             assert gated.status_code == 403 and gated.json()['code'] == 'password_setup_required'
+        done = await client.post(
+            f'{A}/registration', headers=headers,
+            json={'username': 'demo.test', 'password': PASSWORD, 'date_of_birth': '1998-10-05'},
+        )
+        assert done.status_code == 200, done.text
+        state = (await client.get(path, headers=headers)).json()
+        assert state['required'] == [] and len(state['accepted']) == 2
 
 
 async def test_account_erasure_frees_the_username():
