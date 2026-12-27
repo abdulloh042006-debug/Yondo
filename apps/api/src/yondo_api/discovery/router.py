@@ -184,7 +184,8 @@ async def _visible_rows(request: Request, session, statement):
     # and roles. Avoid reloading private phone/password columns or one role per row.
     statement = statement.add_columns(CompanionApplication.status, UserRole.role).options(
         load_only(
-            User.id, User.account_status, User.age, User.date_of_birth, User.gender, User.city,
+            User.id, User.account_status, User.age_restricted_at, User.age,
+            User.date_of_birth, User.gender, User.city,
         ),
         raiseload(User.roles),
     )

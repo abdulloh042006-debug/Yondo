@@ -22,6 +22,7 @@ from yondo_api.companions.models import (
 from yondo_api.models.user import AccountStatus, User, UserRole, UserRoleType
 from yondo_api.notifications.service import enqueue_booking_notice
 from yondo_api.payments.models import Payment, PaymentStatus
+from yondo_api.safety.service import blocked_between
 
 router = APIRouter(prefix='/bookings', tags=['bookings'])
 RESERVING_STATUSES = (
@@ -108,7 +109,7 @@ async def _public_profile(session: Session, profile_id: UUID, request):
     )
     if not status.publicly_active:
         raise ApplicationError('companion_not_found', 'Companion not found', 404)
-    return profile
+    return profile, user.id
 
 
 @router.post('', response_model=BookingResponse, status_code=201)
@@ -116,27 +117,24 @@ async def create_booking(
     payload: BookingCreate, request: Request, principal: Principal, session: Session
 ):
     customer = await _active_customer(principal, session)
-    service_item = await session.get(CompanionService, payload.service_id)
-    if service_item is None:
-        raise ApplicationError('companion_service_not_found', 'Service not found', 404)
-    profile = await _public_profile(session, service_item.profile_id, request)
-
-    # Serialize requests for the same companion; PostgreSQL also has a GiST exclusion
-    # constraint as the final concurrency guard.
-    profile = await companion_service.profile_for(
-        session,
-        await session.scalar(
-            select(CompanionApplication.user_id).where(
-                CompanionApplication.id == profile.application_id
-            )
-        ),
+    # Serialize with owner edits and competing requests. Read the current service
+    # *after* acquiring the profile lock, including when it was removed meanwhile.
+    profile_id = await session.scalar(
+        select(CompanionProfile.id)
+        .join(CompanionService, CompanionService.profile_id == CompanionProfile.id)
+        .where(CompanionService.id == payload.service_id)
+        .with_for_update(of=CompanionProfile)
     )
-    # Profile owner edits use the same profile lock; refresh after acquiring it.
-    await session.refresh(service_item)
-    await session.refresh(profile)
-    await _public_profile(session, profile.id, request)
-    if service_item.profile_id != profile.id:
+    service_item = await session.get(CompanionService, payload.service_id)
+    if profile_id is None or service_item is None or service_item.profile_id != profile_id:
         raise ApplicationError('companion_service_not_found', 'Service not found', 404)
+    profile, companion_id = await _public_profile(session, profile_id, request)
+    # A saved service ID can outlive public eligibility. Reject a blocked pair
+    # before consulting price, availability or any other participant's reservation.
+    if companion_id == customer.id:
+        raise ApplicationError('self_booking_forbidden', 'Cannot book own service', 403)
+    if await blocked_between(session, customer.id, companion_id):
+        raise ApplicationError('booking_blocked', 'Booking is unavailable', 403)
     if service_item.unit_minutes <= 0:
         raise ApplicationError('invalid_booking_duration', 'Invalid pricing unit', 422)
     if payload.duration_minutes % service_item.unit_minutes:
@@ -171,17 +169,6 @@ async def create_booking(
     units = payload.duration_minutes // service_item.unit_minutes
     if service_item.price_minor * units > 9_223_372_036_854_775_807:
         raise ApplicationError('booking_price_overflow', 'Booking price is too large', 422)
-    from yondo_api.safety.service import blocked_between
-
-    companion_id = await session.scalar(
-        select(CompanionApplication.user_id).where(
-            CompanionApplication.id == profile.application_id
-        )
-    )
-    if companion_id == customer.id:
-        raise ApplicationError('self_booking_forbidden', 'Cannot book own service', 403)
-    if await blocked_between(session, customer.id, companion_id):
-        raise ApplicationError('booking_blocked', 'Booking is unavailable', 403)
     booking = Booking(
         customer_id=customer.id,
         profile_id=profile.id,
@@ -199,20 +186,23 @@ async def create_booking(
         customer_contract_accepted_at=datetime.now(UTC),
     )
     session.add(booking)
-    await session.flush()
+    try:
+        # The immediate PostgreSQL exclusion constraint fires at INSERT, before commit.
+        await session.flush()
+    except IntegrityError as exc:
+        await session.rollback()
+        if getattr(exc.orig, 'sqlstate', None) != '23P01':
+            raise
+        raise ApplicationError(
+            'booking_time_unavailable', 'That time is already reserved', 409
+        ) from exc
     system_message = append_system_message(
         session, booking.id, 'booking_requested', {'status': booking.status}
     )
     await session.flush()
     await enqueue_booking_notice(session, booking, 'booking_requested', system_message.id,
                                  actor_id=principal.user.id)
-    try:
-        await session.commit()
-    except IntegrityError as exc:
-        await session.rollback()
-        raise ApplicationError(
-            'booking_time_unavailable', 'That time is already reserved', 409
-        ) from exc
+    await session.commit()
     await session.refresh(booking)
     await session.refresh(system_message)
     await publish(request, system_message)

@@ -157,3 +157,40 @@ async def test_block_hides_suggestions_for_both_parties_only(prepared, who):
     )
     assert (await client.delete(block_url, headers=e[who])).status_code == 204
     assert (await client.get(favorites, headers=customer)).json()[0]['id'] == pid
+
+
+async def test_hidden_companion_cannot_receive_new_booking_after_age_lock(prepared):
+    from yondo_api.models.user import User
+
+    e, client = prepared, prepared['client']
+    service = await setup_bookable_companion(e)
+    async with e['app'].state.db_session_factory() as session:
+        owner = await session.get(User, UUID(e['owner_id']))
+        owner.age_restricted_at = datetime.now(UTC)
+        await session.commit()
+
+    # The service was on screen before the lock. The form may still hold its ID.
+    url = '/api/v1/bookings'
+    result = await client.post(url, headers=e['customer'], json=booking_payload(service['id']))
+    assert result.status_code == 404
+    assert result.json()['code'] == 'companion_not_found'
+    assert (await client.get(url, headers=e['customer'])).json() == []
+
+
+@pytest.mark.parametrize('who', ['customer', 'owner'])
+async def test_blocked_booking_rejected_before_checking_reservations(prepared, who):
+    e, client = prepared, prepared['client']
+    service = await setup_bookable_companion(e)
+    url = '/api/v1/bookings'
+    request = booking_payload(service['id'])
+    created = await client.post(url, headers=e['customer'], json=request)
+    assert created.status_code == 201
+    block = f'/api/v1/safety/bookings/{created.json()["id"]}/block'
+    assert (await client.put(block, headers=e[who])).status_code == 204
+
+    for start in ['2027-01-10T06:00:00Z', '2027-01-10T07:00:00Z', '2027-01-10T08:00:00Z']:
+        request = booking_payload(service['id'], start=start)
+        result = await client.post(url, headers=e['customer'], json=request)
+        assert result.status_code == 403
+        assert result.json()['code'] == 'booking_blocked'
+    assert len((await client.get(url, headers=e['customer'])).json()) == 1

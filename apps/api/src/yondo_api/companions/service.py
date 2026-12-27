@@ -172,7 +172,7 @@ def eligibility(
         blockers.append('application_not_approved')
     if profile.content_status != ContentStatus.APPROVED:
         blockers.append('content_not_approved')
-    if user.account_status != AccountStatus.ACTIVE:
+    if user.account_status != AccountStatus.ACTIVE or user.age_restricted_at is not None:
         blockers.append('account_not_active')
     if not has_role:
         blockers.append('companion_role_required')
