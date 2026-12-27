@@ -1,4 +1,4 @@
-import { useEffect, useState, type ImgHTMLAttributes } from 'react';
+import { useEffect, useRef, useState, type ImgHTMLAttributes } from 'react';
 
 /** Official Yondo symbol (design-prototype/brand/logo): two converging lines, ink + the single carrot node. */
 export function LogoMark({ className, size = 30 }: { className?: string; size?: number }) {
@@ -34,11 +34,27 @@ export function SafeImage(props: Props) {
 
 function SafeImageAttempt({ src, alt, className, ...rest }: Props) {
   const [status, setStatus] = useState<Status>(src === null ? 'error' : 'loading');
+  const image = useRef<HTMLImageElement>(null);
   useEffect(() => {
-    if (!src) return;
-    const timer = window.setTimeout(() => setStatus((s) => (s === 'loading' ? 'error' : s)), IMAGE_TIMEOUT_MS);
-    return () => window.clearTimeout(timer);
-  }, [src]);
+    if (!src || status !== 'loading' || !image.current) return;
+    let timer: number | undefined;
+    let observer: IntersectionObserver | undefined;
+    const startTimeout = () => {
+      observer?.disconnect();
+      timer ??= window.setTimeout(() => setStatus('error'), IMAGE_TIMEOUT_MS);
+    };
+    // A lazy image below the fold may not have been requested at all yet.
+    if (rest.loading === 'lazy' && typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver((entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) startTimeout();
+      }, { rootMargin: '200px' });
+      observer.observe(image.current);
+    } else startTimeout();
+    return () => {
+      observer?.disconnect();
+      window.clearTimeout(timer);
+    };
+  }, [src, status, rest.loading]);
   return (
     <span className="safe-img" data-status={status}>
       {status !== 'loaded' && (
@@ -49,6 +65,7 @@ function SafeImageAttempt({ src, alt, className, ...rest }: Props) {
       {src && status !== 'error' && (
         <img
           {...rest}
+          ref={image}
           className={`safe-img-photo${className ? ` ${className}` : ''}`}
           src={src}
           alt={alt}

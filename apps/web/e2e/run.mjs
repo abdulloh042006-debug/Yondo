@@ -535,23 +535,31 @@ try {
   });
   await step('a photo that does not load shows the Yondo logo, never a broken image (owner, 2026-11-19)', async () => {
     await cp.unroute('**/__test_storage/**');
-    const blockImages = (r) => (r.request().resourceType() === 'image' ? r.abort() : r.continue());
-    await cp.route('**/*', blockImages);
+    let blocked = 0;
+    const blockImages = (route) => {
+      blocked++;
+      return route.abort();
+    };
+    await cp.route('**/__test_storage/**', blockImages);
     try {
       await cp.goto(`${WEB}/account`);
       await cp.getByRole('heading', { name: /Rasmlarim/ }).waitFor();
-      await cp.locator('[data-testid=image-fallback]').first().waitFor();
-      await cp.waitForTimeout(500);
+      const photo = cp.locator('.photo-tile .safe-img').first();
+      await photo.scrollIntoViewIfNeeded();
+      await photo.locator('[data-testid=image-fallback]').waitFor();
+      await cp.locator('.photo-tile .safe-img[data-status=error] .safe-img-logo svg').first().waitFor();
+      assert(blocked > 0, 'the simulated storage failure actually reached the photo');
       assert((await cp.getByAltText('Mening rasmim, 1').count()) === 0, 'the failed <img> (and its alt text) must be gone');
       assert((await cp.locator('.safe-img[data-status=error]').count()) >= 1, 'the tile is marked as failed');
     } finally {
-      await cp.unroute('**/*', blockImages);
+      await cp.unroute('**/__test_storage/**', blockImages);
     }
     // and with the picture reachable again, the photo itself shows (status "loaded")
     await cp.route('**/__test_storage/**', (r) => r.fulfill({ contentType: 'image/png', body: PNG }));
     await cp.reload();
     await cp.getByAltText('Mening rasmim, 1').waitFor();
-    await cp.locator('.safe-img[data-status=loaded]').first().waitFor();
+    await cp.locator('.photo-tile').first().scrollIntoViewIfNeeded();
+    await cp.locator('.photo-tile .safe-img[data-status=loaded]').first().waitFor();
     await cp.unroute('**/__test_storage/**');
   });
   let madinaId = '';
@@ -1181,7 +1189,7 @@ try {
         assert(over <= 1, `${path}: horizontal overflow ${over}px`);
         // Root cause of the reported shake: the scrolled state shrank the sticky header, scroll anchoring moved the
         // page back under the threshold, the class flipped back... Rest a "finger" at 20 px for 120 frames.
-        // Cloud headless can need nine seconds for 141 frames even while foregrounded.
+        // Keep all 141 frames. This is a geometry check, never a race with headless frame rate.
         const flips = await withDeadline(() => pp.evaluate(async () => {
           const h = document.querySelector('header.topbar');
           const raf = () => new Promise((r) => requestAnimationFrame(r));
@@ -1189,7 +1197,7 @@ try {
           let n = 0; let last = h.className; const ys = new Set();
           for (let i = 0; i < 120; i++) { await raf(); ys.add(Math.round(window.scrollY)); if (h.className !== last) { n++; last = h.className; } }
           return { n, ys: [...ys] };
-        }), 15000, `${path}: narrow header animation-frame sample`);
+        }), 30000, `${path}: narrow header animation-frame sample`);
         assert(flips.n === 0 && flips.ys.length === 1, `${path}: header oscillates (${flips.n} flips, scrollY ${flips.ys.join(',')})`);
       }
       await pp.goto(`${WEB}/login`);
@@ -1379,7 +1387,7 @@ try {
   const markTrack = () => {
     const centre = (sel) => {
       const r = document.querySelector(sel).getBoundingClientRect();
-      return [r.left + r.width / 2, r.top + r.height / 2, r.width];
+      return [r.left + r.width / 2, r.top + r.height / 2, r.width, r.height];
     };
     let before = null;
     const iv = setInterval(() => {
@@ -1392,7 +1400,10 @@ try {
       clearInterval(iv);
       const at = centre('.yi-sym'); // the flight is at its first instant
       for (const a of document.getAnimations()) if (a.effect?.target?.closest?.('#yi')) a.finish(); // ... and now at its end
-      window.__exit = { before, at, end: centre('.yi-sym'), logo: centre('.brand .brand-mark') };
+      const a = document.querySelector('.yi-sym').getBoundingClientRect();
+      const b = document.querySelector('.brand .brand-mark').getBoundingClientRect();
+      const off = [a.left - b.left, a.top - b.top, a.width - b.width, a.height - b.height].map((v) => Math.round(Math.abs(v) * 10) / 10);
+      window.__exit = { before, at, end: centre('.yi-sym'), logo: centre('.brand .brand-mark'), off };
     }).observe(document, { attributes: true, attributeFilter: ['class'], subtree: true });
   };
   const yi = (p, mode) => p.locator(`html[data-intro=${mode}] #yi`);
@@ -1400,6 +1411,7 @@ try {
     await step(`opening animation [${theme}, ${viewport.width}px]: on screen while the first list loads, axe clean, lands on the header logo when it arrives`, async () => {
       const c = await ctx({ intro: true, viewport });
       await c.addInitScript(useTheme, theme);
+      await c.addInitScript(markTrack);
       const ip = await c.newPage();
       watch(ip, `intro ${theme}`);
       try {
@@ -1421,6 +1433,9 @@ try {
         assert(at.theme === theme, `theme ${at.theme}`);
         assert(at.ground === (theme === 'yondo-tun' ? 'rgb(17, 17, 17)' : 'rgb(245, 242, 236)'), `ground colour ${at.ground}`);
         assert(at.buttons === 0 && at.message, 'no skip button and no fallback message');
+        // Start axe while the intro is visible. Waiting until after the slogan to begin
+        // the scan consumed the 6 s cap on software-rendered Chromium.
+        const scan = axeScan(ip, `opening animation [${theme}]`).catch((error) => error);
         await ip.waitForTimeout(3300); // the 2.5 s piece is over and the list has still not arrived
         await ip.waitForFunction(() => getComputedStyle(document.querySelector('.yi-slogan')).opacity === '1', null, { timeout: 3000 }).catch(() => {});
         const mid = await ip.evaluate(() => ({
@@ -1434,15 +1449,12 @@ try {
         assert(mid.slogan === 'doim yoningda' && mid.said === '1', `slogan "${mid.slogan}" opacity ${mid.said}`);
         assert(mid.pulse, 'the slow pulse must run while it waits');
         assert(mid.logo === '0', 'the header logo waits while the flying mark is on its way');
-        await axeScan(ip, `opening animation [${theme}]`);
         await release();
-        await ip.locator('#yi.yi-land').waitFor({ state: 'attached' });
-        const off = await ip.evaluate(() => {
-          for (const a of document.getAnimations()) if (a.effect?.target?.closest?.('#yi')) a.finish(); // jump to the end of the flight
-          const a = document.querySelector('.yi-sym').getBoundingClientRect();
-          const b = document.querySelector('.brand .brand-mark').getBoundingClientRect();
-          return [a.left - b.left, a.top - b.top, a.width - b.width, a.height - b.height].map((v) => Math.round(Math.abs(v) * 10) / 10);
-        });
+        // MutationObserver sees the transient class synchronously, even on a low-FPS tab.
+        await ip.waitForFunction(() => !!window.__exit, null, { timeout: 5000 });
+        const off = await ip.evaluate(() => window.__exit.off);
+        const violation = await scan;
+        if (violation) throw violation;
         assert(Math.max(...off) <= 1, `the mark must land exactly on the header logo, off by ${off.join('/')} px`);
         await ip.locator('#yi').waitFor({ state: 'detached', timeout: 3000 });
         await ip.waitForFunction(() => getComputedStyle(document.querySelector('.brand .brand-mark')).opacity === '1');

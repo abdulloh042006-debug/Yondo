@@ -5,7 +5,7 @@ import { IMAGE_TIMEOUT_MS, SafeImage } from './SafeImage';
 const logo = () => screen.queryByTestId('image-fallback');
 
 describe('SafeImage (owner, 2026-11-19: the Yondo logo when a photo does not load)', () => {
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
   it('shows the logo while loading, then the photo (alt kept)', () => {
     render(<SafeImage src="https://img.test/a.jpg" alt="DEMO Madina rasmi" />);
@@ -32,5 +32,23 @@ describe('SafeImage (owner, 2026-11-19: the Yondo logo when a photo does not loa
     rerender(<SafeImage src={null} alt="yo'q" />);
     expect(logo()).toBeInTheDocument();
     expect(screen.queryByAltText("yo'q")).toBeNull();
+  });
+
+  it('does not time out an offscreen photo before the browser has a reason to load it', () => {
+    vi.useFakeTimers();
+    let intersect!: (entries: { isIntersecting: boolean }[]) => void;
+    const disconnect = vi.fn();
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(cb: typeof intersect) { intersect = cb; }
+      observe() {}
+      disconnect = disconnect;
+    });
+    render(<SafeImage src="https://img.test/offscreen" alt="offscreen" loading="lazy" />);
+    act(() => vi.advanceTimersByTime(IMAGE_TIMEOUT_MS + 1));
+    expect(screen.getByAltText('offscreen')).toBeInTheDocument();
+    act(() => intersect([{ isIntersecting: true }]));
+    expect(disconnect).toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(IMAGE_TIMEOUT_MS + 1));
+    expect(screen.queryByAltText('offscreen')).toBeNull();
   });
 });

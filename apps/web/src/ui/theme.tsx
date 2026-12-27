@@ -18,7 +18,7 @@ function saved(): ThemeId {
   } catch {
     /* storage may be unavailable */
   }
-  return 'gul';
+  return 'yondo';
 }
 
 /* A theme change must be atomic. Without this, colours with a CSS transition (language switch, buttons) fade from
@@ -32,6 +32,8 @@ let pending = 0;
 function holdTransitions() {
   const root = document.documentElement;
   root.dataset[SWITCHING] = '';
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', root.dataset.theme === 'yondo-tun' ? '#111111' : getComputedStyle(root).getPropertyValue('--c-bg').trim() || '#F5F2EC');
   const id = ++pending;
   // Two frames: the first draws the new theme without transitions, the second re-enables them. A page that draws no
   // frames keeps transitions off, which is harmless (colours just change instantly).
@@ -52,6 +54,7 @@ function watchThemeChanges() {
 /** Applied once at start-up (main.tsx), so the chosen look is active on every page, not only in Settings. */
 export function applySavedTheme() {
   document.documentElement.dataset.theme = saved();
+  holdTransitions();
   watchThemeChanges();
 }
 

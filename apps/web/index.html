@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#f3ebdf" />
+    <meta name="theme-color" content="#f5f2ec" />
     <meta name="description" content="Yondo doim yoningda — hamroh topiş va xizmatlarni oçiq, xavfsiz tanlaş platformasi." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -31,6 +31,8 @@
           if (location.pathname === '/' && !off && !(seen && reduced)) mode = reduced ? 'reduced' : seen ? 'short' : 'full';
           night = /-tun$/.test(theme);
         } catch (e) { mode = 'off'; }
+        var initialTheme = ['yondo', 'yondo-tun', 'gul', 'rausch', 'stone'].includes(theme) ? theme : 'yondo';
+        document.documentElement.setAttribute('data-theme', initialTheme);
         document.documentElement.setAttribute('data-intro', mode);
         if (night) document.documentElement.setAttribute('data-intro-night', '');
         window.__yondoIntro = { mode: mode, t0: performance.now() };

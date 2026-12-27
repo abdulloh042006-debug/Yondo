@@ -1278,8 +1278,18 @@ table.data td {
   --c-on-media: #f5f2ec;
   color-scheme: dark;
 }
-[data-theme^='yondo'] .aurora i:nth-child(3) {
-  background: color-mix(in oklab, var(--c-glow) 30%, var(--c-bg));
+/* Stationary, softly tinted light avoids re-blurring the entire viewport every frame. */
+[data-theme^='yondo'] .aurora {
+  background:
+    radial-gradient(ellipse at 6% 0%, color-mix(in oklab, var(--c-glow) 9%, transparent), transparent 52%),
+    radial-gradient(ellipse at 100% 90%, color-mix(in oklab, var(--c-glow) 5%, transparent), transparent 52%),
+    var(--c-bg);
+}
+[data-theme^='yondo'] .aurora i { display: none; }
+[data-theme^='yondo'] { --glass-blur: 10px; }
+@media (max-width: 700px) {
+  .aurora i { animation: none; will-change: auto; }
+  :root { --glass-blur: 10px; }
 }
 [data-theme^='yondo'] .btn.danger {
   background: #e8501a;
@@ -1308,30 +1318,6 @@ table.data td {
 }
 [data-theme='yondo-tun'] .glass-bar {
   border-color: color-mix(in oklab, #f5f2ec 12%, transparent);
-}
-/* Night: the glow stays carrot (not brown) by lowering opacity instead of mixing with ink. */
-[data-theme='yondo-tun'] .aurora i {
-  opacity: 0.22;
-}
-[data-theme='yondo-tun'] .aurora i:nth-child(1),
-[data-theme='yondo-tun'] .aurora i:nth-child(3) {
-  background: #e8501a;
-}
-[data-theme='yondo-tun'] .aurora i:nth-child(2) {
-  background: #f5f2ec;
-  opacity: 0.06;
-}
-/* Day: a soft carrot glow on paper/white, kept faint so the page reads white-black-carrot, not peach. */
-[data-theme='yondo'] .aurora i {
-  opacity: 0.2;
-}
-[data-theme='yondo'] .aurora i:nth-child(1),
-[data-theme='yondo'] .aurora i:nth-child(3) {
-  background: #e8501a;
-}
-[data-theme='yondo'] .aurora i:nth-child(2) {
-  background: #ffffff;
-  opacity: 0.8;
 }
 [data-theme^='yondo'] .media {
   background: linear-gradient(160deg, color-mix(in oklab, var(--c-fg) 10%, var(--c-bg)), color-mix(in oklab, var(--c-fg) 22%, var(--c-bg)));
