@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Linking } from 'react-native';
 
-import { ApiError, api, errorText, idempotencyKey, type Schemas } from '../api';
+import { ApiError, api, errorText, type Schemas } from '../api';
+import { paymentAction, withPayment } from '../../../web/src/lib/payment';
 import { useAuth } from '../auth';
 import { useNav } from '../nav';
 import { BOOKING_STATUS, REPORT_CATEGORY, formatInstant, formatMoney, roleLabel, serviceLabel, t, type Key } from '../shared';
@@ -75,7 +76,7 @@ export function BookingDetailScreen({ id }: { id: string }) {
         <P muted>{`${t('bookings.yourRole')}: ${roleLabel(mine ? 'customer' : 'companion')}`}</P>
       </Card>
       {notice && <Banner text={notice} />}
-      <PaymentSection booking={b} isCustomer={mine} onChanged={res.reload} />
+      <PaymentSection key={b.id} booking={b} isCustomer={mine} onChanged={res.reload} />
       <Row>
         {isCompanion && !mine && b.status === 'pending' && (
           <>
@@ -97,45 +98,90 @@ export function BookingDetailScreen({ id }: { id: string }) {
   );
 }
 
-/** Pay only when the booking is `accepted`; one Idempotency-Key per booking. 503 = unavailable, not declined. */
+/** Pay only when the booking is `accepted`; one Idempotency-Key per attempt. 503 = unavailable, not declined. */
 function PaymentSection({ booking, isCustomer, onChanged }: { booking: Booking; isCustomer: boolean; onChanged: () => void }) {
   const payments = useResource(() => api.get<Payment[]>(`/payments/bookings/${booking.id}`), [booking.id, booking.status]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<ApiError>();
-  const latest = payments.data?.[payments.data.length - 1];
+  const { latest, key, url, demo } = paymentAction(booking, isCustomer, payments.data);
+  const [simulating, setSimulating] = useState(false);
+  const refresh = () => { setErr(undefined); payments.reload(); onChanged(); };
+  const decide = async (outcome: 'succeed' | 'fail') => {
+    if (!demo || busy) return;
+    setBusy(true);
+    try {
+      await api.post(`/demo-pay/${demo}/${outcome}`);
+      refresh();
+    } catch (e) {
+      setErr(e instanceof ApiError ? e : new ApiError(0, 'network_error'));
+      payments.reload();
+      onChanged();
+    } finally {
+      setSimulating(false);
+      setBusy(false);
+    }
+  };
   const pay = async () => {
+    if (!key || busy) return;
     setBusy(true);
     setErr(undefined);
     try {
-      const key = await idempotencyKey(booking.id);
       const p = await api.post<Payment>(`/payments/bookings/${booking.id}`, undefined, { headers: { 'Idempotency-Key': key } });
-      payments.setData([...(payments.data ?? []), p]);
+      payments.setData(withPayment(payments.data, p));
     } catch (e) {
       const error = e instanceof ApiError ? e : new ApiError(0, 'network_error');
       setErr(error);
-      if (error.code === 'booking_expired') onChanged();
+      if (error.status === 409) { payments.reload(); onChanged(); }
     } finally {
       setBusy(false);
     }
   };
+  if (!payments.loading && !payments.error && !latest && ['cancelled', 'expired'].includes(booking.status)) return null;
   return (
     <Card>
       <H2>{t('bd.pay.title')}</H2>
-      <P muted>{t('bd.pay.note')}</P>
-      {latest && PAYMENT_STATUS.includes(latest.status) && (
-        <P>{t('bd.pay.status', { status: t(`payment.status.${latest.status}` as Key) })}</P>
-      )}
-      {latest?.checkout_url && booking.status === 'accepted' && (
+      {payments.loading ? <Loading /> : payments.error ? (
         <>
-          <Banner text={t('bd.pay.waiting')} />
-          <Button label={t('bd.pay.open')} onPress={() => void Linking.openURL(latest.checkout_url!)} />
+          <ErrorText text={errorText(payments.error)} />
+          <Button label={t('common.retry')} onPress={payments.reload} />
+        </>
+      ) : (
+        <>
+          {latest && PAYMENT_STATUS.includes(latest.status) && (
+            <P>{t('bd.pay.status', { status: t(`payment.status.${latest.status}` as Key) })}</P>
+          )}
+          {payments.data?.some((row) => row.refund_required) && <Banner text={t('bd.pay.review')} />}
+          {booking.status === 'accepted' && (
+            <>
+              {!isCustomer && <P muted>{t('bd.pay.customerOnly')}</P>}
+              {key && (
+                <>
+                  <P muted>{t('bd.pay.note')}</P>
+                  <Button label={t(latest?.status === 'failed' ? 'bd.pay.retry' : 'bd.pay.button')} busy={busy} onPress={() => void pay()} />
+                </>
+              )}
+              {url && (
+                <>
+                  <Banner text={t(demo ? 'demoPay.note' : 'bd.pay.waiting')} />
+                  <Button label={t('bd.pay.open')} onPress={() => demo ? setSimulating(true)
+                    : void Linking.openURL(url).catch(() => setErr(new ApiError(0, 'network_error')))} />
+                </>
+              )}
+              {(latest || !key) && <Button kind="ghost" label={t('bd.pay.refresh')} onPress={refresh} disabled={busy} />}
+            </>
+          )}
+          {booking.status === 'pending' && <P muted>{t('bd.pay.notNow')}</P>}
+          {!latest && ['confirmed', 'active', 'completed'].includes(booking.status) && <P muted>{t('bd.pay.noRecords')}</P>}
+          {demo && latest && (
+            <Sheet open={simulating} title={t('demoPay.title')} onClose={() => !busy && setSimulating(false)}>
+              <Banner text={t('demoPay.note')} />
+              <P>{t('demoPay.amount', { amount: formatMoney(latest.amount_minor, latest.currency) })}</P>
+              <Button label={t('demoPay.confirm')} busy={busy} onPress={() => void decide('succeed')} />
+              <Button label={t('demoPay.reject')} kind="ghost" disabled={busy} onPress={() => void decide('fail')} />
+            </Sheet>
+          )}
         </>
       )}
-      {booking.status === 'accepted'
-        ? isCustomer
-          ? !latest?.checkout_url && <Button label={t('bd.pay.button')} busy={busy} onPress={() => void pay()} />
-          : <P muted>{t('bd.pay.customerOnly')}</P>
-        : !['confirmed', 'active', 'completed'].includes(booking.status) && <P muted>{t('bd.pay.notNow')}</P>}
       {err && (err.unavailable ? <Banner text={err.message} /> : <ErrorText text={err.message} />)}
     </Card>
   );

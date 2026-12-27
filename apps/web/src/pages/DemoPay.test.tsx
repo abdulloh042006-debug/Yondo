@@ -47,6 +47,13 @@ describe('DEMO payment page', () => {
     expect(post).toHaveBeenCalledWith('/demo-pay/demo-abc/fail');
   });
 
+  it.each(['failed', 'succeeded'])('shows only a way back for a %s attempt', async (status) => {
+    get.mockResolvedValue({ booking_id: 'b1', amount_minor: 100, currency: 'UZS', status });
+    mount();
+    expect(await screen.findByRole('link', { name: 'Bronga qaytiş' })).toHaveAttribute('href', '/bookings/b1');
+    expect(screen.queryByRole('button', { name: /DEMO/ })).toBeNull();
+  });
+
   it('a server without the demo provider (or someone else’s payment) answers 404: explained, no buttons', async () => {
     get.mockRejectedValue(new ApiError(404, 'http_404'));
     mount();

@@ -142,14 +142,3 @@ export const api = {
 };
 
 export const errorText = (error: unknown): string => (error instanceof ApiError ? error.message : t('common.actionFailed'));
-
-/** One key per booking, kept on the device, so a retried "pay" never creates a second charge. */
-export async function idempotencyKey(bookingId: string): Promise<string> {
-  const k = `yondo.pay.${bookingId}`;
-  const existing = await getItem(k, 'pref');
-  if (existing) return existing;
-  const hex = Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
-  const fresh = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20)}`;
-  await setItem(k, fresh, 'pref');
-  return fresh;
-}

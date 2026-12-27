@@ -17,16 +17,18 @@ import { BookingDetail } from './BookingDetail';
 
 const booking = {
   id: 'b1', customer_id: 'cust', profile_id: 'p1', service_id: 's1', service_code: 'walking', service_description: '',
-  status: 'accepted', starts_at: '2027-01-10T06:00:00Z', ends_at: '2027-01-10T07:00:00Z', timezone: 'Asia/Tashkent',
+  status: 'accepted', starts_at: '2099-01-10T06:00:00Z', ends_at: '2099-01-10T07:00:00Z', timezone: 'Asia/Tashkent',
   duration_minutes: 60, meeting_place: 'Park', price_minor: 1500000, currency: 'UZS', created_at: '2026-10-23T00:00:00Z',
   customer_contract_accepted_at: null, companion_contract_accepted_at: null,
 };
 
 describe('BookingDetail', () => {
+  beforeEach(() => { get.mockReset(); post.mockReset(); });
+
   it.each([
     { status: 'pending', label: 'Tasdiq kutilmoqda', waiting: true },
     { status: 'failed', label: 'Amalga oşmadi', waiting: false },
-  ])('payment: a $status bill shows the correct status and no new checkout', async ({ status, label, waiting }) => {
+  ])('payment: a $status bill allows exactly the appropriate action', async ({ status, label, waiting }) => {
     const checkout = 'https://payment.example.test/issued';
     get.mockImplementation((path: string) => Promise.resolve(
       path === '/bookings/b1' ? booking : path === '/payments/bookings/b1'
@@ -42,12 +44,54 @@ describe('BookingDetail', () => {
       </MemoryRouter>,
     );
     expect(await screen.findByText(`Tölov holati: ${label}`)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Tölov sahifasini oçiş' })).toHaveAttribute('href', checkout);
+    const link = screen.queryByRole('link', { name: t('bd.pay.open') });
     const banner = screen.queryByText(/Tölov sahifasi yaratildi/);
-    if (waiting) expect(banner).toBeInTheDocument();
-    else expect(banner).not.toBeInTheDocument();
+    if (waiting) {
+      expect(link).toHaveAttribute('href', checkout);
+      expect(banner).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: t('bd.pay.retry') })).toBeNull();
+    } else {
+      expect(link).toBeNull();
+      expect(banner).toBeNull();
+      post.mockResolvedValueOnce({ id: 'payment-2', status: 'pending', checkout_url: checkout });
+      await userEvent.click(screen.getByRole('button', { name: t('bd.pay.retry') }));
+      expect(post.mock.calls[0][2].headers['Idempotency-Key']).toBe('booking:b1:payment-1');
+      expect(await screen.findByRole('link', { name: t('bd.pay.open') })).toHaveAttribute('href', checkout);
+      expect(screen.queryByRole('button', { name: t('bd.pay.retry') })).toBeNull();
+    }
     expect(screen.queryByRole('button', { name: 'Tölovga ötiş' })).not.toBeInTheDocument();
   });
+  it('hides checkout from the companion even if an old API sends a URL', async () => {
+    get.mockImplementation(async (path: string) => path === '/bookings/b1' ? { ...booking, customer_id: 'other' } :
+      path === '/payments/bookings/b1' ? [{ id: 'p1', status: 'pending', checkout_url: 'https://payment.example.test' }] : []);
+    render(<MemoryRouter initialEntries={['/bookings/b1']}><ToastProvider><Routes>
+      <Route path="/bookings/:id" element={<BookingDetail />} />
+    </Routes></ToastProvider></MemoryRouter>);
+    expect(await screen.findByText(t('bd.pay.customerOnly'))).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: t('bd.pay.open') })).toBeNull();
+    expect(screen.queryByRole('button', { name: t('bd.pay.button') })).toBeNull();
+  });
+
+  it('cannot start a bill until history is known, and recovers through Retry', async () => {
+    let first = true;
+    get.mockImplementation(async (path: string) => {
+      if (path === '/bookings/b1') return booking;
+      if (path === '/payments/bookings/b1' && first) {
+        first = false;
+        throw new ApiError(503, 'unavailable');
+      }
+      return [];
+    });
+    render(<MemoryRouter initialEntries={['/bookings/b1']}><ToastProvider><Routes>
+      <Route path="/bookings/:id" element={<BookingDetail />} />
+    </Routes></ToastProvider></MemoryRouter>);
+    const retry = await screen.findByRole('button', { name: t('common.retry') });
+    expect(screen.queryByRole('button', { name: t('bd.pay.button') })).toBeNull();
+    await userEvent.click(retry);
+    expect(await screen.findByRole('button', { name: t('bd.pay.button') })).toBeInTheDocument();
+    expect(post).not.toHaveBeenCalled();
+  });
+
   it('payment: 503 is shown as "unavailable" (never declined), retries reuse one Idempotency-Key', async () => {
     get.mockImplementation((path: string) => Promise.resolve(path === '/bookings/b1' ? booking : []));
     post.mockRejectedValue(new ApiError(503, 'payment_provider_unavailable'));

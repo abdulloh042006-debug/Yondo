@@ -27,7 +27,7 @@ export function DemoPay() {
 
   if (res.loading && !res.data) return <Loading />;
   if (res.error) {
-    return res.error.status === 404 ? (
+    return [404, 409].includes(res.error.status) ? (
       <Empty title={t('demoPay.unavailable')} action={<Link className="btn" to="/bookings">{t('demoPay.back')}</Link>} />
     ) : (
       <ErrorState error={res.error} onRetry={res.reload} />
@@ -40,9 +40,10 @@ export function DemoPay() {
     try {
       const done = await api.post<DemoPayment>(`/demo-pay/${reference}/${outcome}`);
       toast.push('ok', t('bd.pay.status', { status: t(`payment.status.${done.status}` as Key) }));
-      navigate(`/bookings/${done.booking_id}`);
+      navigate(`/bookings/${done.booking_id}`, { replace: true });
     } catch (error) {
       toast.push('bad', error instanceof ApiError ? error.message : t('common.actionFailed'));
+      if (error instanceof ApiError && error.status === 409) res.reload();
       setBusy(false);
     }
   };
@@ -55,12 +56,14 @@ export function DemoPay() {
         <p>{t('demoPay.amount', { amount: formatMoney(p.amount_minor, p.currency) })}</p>
         <p>{t('bd.pay.status', { status: t(`payment.status.${p.status}` as Key) })}</p>
         <div className="row" style={{ gap: 12, flexWrap: 'wrap' }}>
-          <button className="btn" disabled={busy || p.status === 'succeeded'} onClick={() => void decide('succeed')}>
+          {p.status === 'pending' && <>
+          <button className="btn" disabled={busy} onClick={() => void decide('succeed')}>
             {busy && <span className="spinner" aria-hidden="true" />}{t('demoPay.confirm')}
           </button>
-          <button className="btn ghost" disabled={busy || p.status === 'succeeded'} onClick={() => void decide('fail')}>
+          <button className="btn ghost" disabled={busy} onClick={() => void decide('fail')}>
             {t('demoPay.reject')}
           </button>
+          </>}
           <Link className="btn ghost" to={`/bookings/${p.booking_id}`}>{t('demoPay.back')}</Link>
         </div>
       </div>
