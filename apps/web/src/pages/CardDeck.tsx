@@ -125,7 +125,7 @@ export function CardDeck({
               <CardStats card={card} likes={false} />
               <LikeButton key={card.id} card={card} />
             </div>
-            {price ? <p className="price" style={{ margin: 0 }}>{t('card.priceFrom', { price })}</p> : <p className="hint" style={{ margin: 0 }}>{t('card.noPrices')}</p>}
+            {price ? <p className="price" style={{ margin: 0 }}>{price}</p> : <p className="hint" style={{ margin: 0 }}>{t('card.noPrices')}</p>}
           </div>
         </motion.article>
       </AnimatePresence>

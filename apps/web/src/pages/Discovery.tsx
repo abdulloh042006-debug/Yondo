@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { useLayoutEffect, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { api, ApiError, type Schemas } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
@@ -9,9 +9,8 @@ import { SERVICE_LABELS } from '../lib/labels';
 import { Dialog, Empty, ErrorState } from '../ui/feedback';
 import { introReady } from '../ui/Intro';
 import { useResource } from '../lib/useResource';
-import { Select } from '../ui/form';
+import { ServiceIcon } from '../ui/ServiceIcon';
 import { Item } from '../ui/motion';
-import { Orbs, useParallax } from '../ui/Orbs';
 import { CardDeck } from './CardDeck';
 import { CompanionCardView, useFavorites } from './companionParts';
 
@@ -28,10 +27,15 @@ const STARS = ['4.5', '4', '3'];
 export function Discovery() {
   const location = useLocation();
   const [params, setParams] = useSearchParams();
-  const [draftQ, setDraftQ] = useState(params.get('q') ?? '');
+  const query = params.get('q') ?? '';
+  const [draft, setDraft] = useState({ query, value: query });
+  // Returning to the unfiltered home URL should also clear the displayed search.
+  if (draft.query !== query) setDraft({ query, value: query });
+  const draftQ = draft.value;
+  const setDraftQ = (value: string) => setDraft({ query, value });
+  const category = params.get('service_code') ?? '';
   const [sheet, setSheet] = useState(false);
   const { user } = useAuth();
-  const par = useParallax();
 
   // Built from the live URL, not this render's `params`: React Router commits navigations in a transition, so a
   // fast second change (clear all, then a new sort) would otherwise start from a stale copy and bring filters back.
@@ -45,6 +49,7 @@ export function Discovery() {
     setParams(next, { replace: true });
   };
   const active = FILTER_KEYS.filter((k) => params.get(k));
+  const chips = active.filter((key) => key !== 'service_code' || !Object.hasOwn(SERVICE_LABELS, category));
   const sort = (SORTS as readonly string[]).includes(params.get('sort') ?? '') ? params.get('sort')! : 'default';
   const view = params.get('view') === 'cards' ? 'cards' : 'list';
   const candidate = location.state?.resumeCardId;
@@ -59,7 +64,7 @@ export function Discovery() {
   };
   const chipLabel = (k: FilterKey): string => {
     const v = params.get(k)!;
-    if (k === 'service_code') return SERVICE_LABELS[v] ?? v;
+    if (k === 'service_code' && Object.hasOwn(SERVICE_LABELS, v)) return SERVICE_LABELS[v];
     if (k === 'rating_min') return `${v}+ ★`;
     return v;
   };
@@ -68,53 +73,48 @@ export function Discovery() {
   fetchKey.delete('view');
 
   return (
-    <div className="stack" style={{ gap: 24 }}>
-      <motion.section className="glass hero" onPointerMove={par.onPointerMove} initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.7 }}>
-        <Orbs sx={par.sx} sy={par.sy} />
-        <span className="tag" style={{ width: 'fit-content' }}>{t('discovery.tag')}</span>
-        <h1>{t('discovery.h1')}</h1>
-        <p>{t('discovery.lead')}</p>
-        <form
-          className="row"
-          role="search"
-          onSubmit={(e) => {
-            e.preventDefault();
-            update({ q: draftQ.trim() });
-          }}
-        >
-          <label className="sr-only" htmlFor="q">{t('discovery.searchLabel')}</label>
-          <input id="q" className="input" style={{ flex: '1 1 240px', maxWidth: 420 }} placeholder={t('discovery.searchLabel')} value={draftQ} onChange={(e) => setDraftQ(e.target.value)} maxLength={128} />
-          <button className="btn">{t('discovery.search')}</button>
-        </form>
-      </motion.section>
-
-      <section aria-label={t('discovery.filters')} className="glass pad stack">
-        <div className="toolbar">
-          <button type="button" className="btn ghost" aria-haspopup="dialog" onClick={() => setSheet(true)}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-              <path d="M4 6h16M7 12h10M10 18h4" />
-            </svg>
-            {active.length ? t('discovery.filtersCount', { n: active.length }) : t('discovery.filters')}
-          </button>
-          <div style={{ flex: '1 1 180px', maxWidth: 260 }}>
-            <Select label={t('discovery.sort')} value={sort} onChange={(e) => update({ sort: e.target.value === 'default' ? '' : e.target.value })}>
-              {SORTS.map((s) => (
-                <option key={s} value={s}>{t(`discovery.sort.${s}` as Key)}</option>
-              ))}
-            </Select>
-          </div>
-          <div className="seg" role="group" aria-label={t('discovery.view')}>
-            {(['list', 'cards'] as const).map((v) => (
-              <button key={v} type="button" className="chip" aria-pressed={view === v} onClick={() => update({ view: v === 'list' ? '' : v })}>
-                {t(`discovery.view.${v}`)}
-              </button>
-            ))}
-          </div>
+    <div className="discover">
+      <section className="discover-head" aria-labelledby="discover-title">
+        <div className="discover-intro">
+          <h1 id="discover-title">{t('discovery.title')}</h1>
+          <p>{t('discovery.subtitle')}</p>
         </div>
+        <div className="discover-actions">
+          <form
+            className="discover-search"
+            role="search"
+            onSubmit={(e) => {
+              e.preventDefault();
+              update({ q: draftQ.trim() });
+            }}
+          >
+            <label className="sr-only" htmlFor="q">{t('discovery.searchLabel')}</label>
+            <input id="q" type="search" enterKeyHint="search" placeholder={t('discovery.placeholder')} value={draftQ} onChange={(e) => {
+              setDraftQ(e.target.value);
+              if (query && !e.target.value) update({ q: '' });
+            }} maxLength={128} />
+            <button type="submit" aria-label={t('discovery.search')}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" />
+              </svg>
+            </button>
+          </form>
+          <button type="button" className="btn discover-filter" aria-haspopup="dialog" aria-expanded={sheet} onClick={() => setSheet(true)}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+              <path d="M3 7h4m4 0h10M3 17h10m4 0h4" /><circle cx="9" cy="7" r="2" /><circle cx="15" cy="17" r="2" />
+            </svg>
+            <span>{active.length ? t('discovery.filtersCount', { n: active.length }) : t('discovery.filters')}</span>
+            {!!active.length && <i aria-hidden="true">{active.length}</i>}
+          </button>
+        </div>
+      </section>
+
+      <section className="discover-filters" aria-label={t('discovery.filters')}>
+        <Categories category={category} onSelect={(code) => update({ service_code: code })} />
         <AnimatePresence>
-          {active.length > 0 && (
+          {chips.length > 0 && (
             <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="row">
-              {active.map((k) => (
+              {chips.map((k) => (
                 <button key={k} type="button" className="chip" aria-label={t('discovery.chipRemove', { label: chipLabel(k) })} onClick={() => { update({ [k]: '' }); if (k === 'q') setDraftQ(''); }}>
                   {chipLabel(k)} <span aria-hidden="true">✕</span>
                 </button>
@@ -141,14 +141,92 @@ export function Discovery() {
         />
       </Dialog>
 
+      <div className="discover-toolbar">
+        <label className="discover-sort">
+          <span className="sr-only">{t('discovery.sort')}</span>
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M7 20V4L3 8m4-4 4 4M17 4v16l-4-4m4 4 4-4" />
+          </svg>
+          <select value={sort} aria-label={t('discovery.sort')} onChange={(e) => update({ sort: e.target.value === 'default' ? '' : e.target.value })}>
+            {SORTS.map((s) => <option key={s} value={s}>{t(`discovery.sort.${s}` as Key)}</option>)}
+          </select>
+        </label>
+        <div className="seg" role="group" aria-label={t('discovery.view')}>
+          {(['list', 'cards'] as const).map((v) => (
+            <button key={v} type="button" className="chip" aria-pressed={view === v} onClick={() => update({ view: v === 'list' ? '' : v })}>
+              <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d={v === 'list' ? 'M4 5h4v5H4zM12 6h8m-8 4h6M4 14h4v5H4zm8 1h8m-8 4h6' : 'M5 8h14v13H5zM7 5h10M9 2h6'} />
+              </svg>
+              <span>{t(`discovery.view.${v}`)}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
       <Results key={`${fetchKey.toString()}|${user?.id ?? ''}`} params={params} view={view} resumeId={resumeId} signedIn={!!user} onClear={clearAll} hasFilters={active.length > 0} />
+    </div>
+  );
+}
+
+function Categories({ category, onSelect }: { category: string; onSelect: (code: string) => void }) {
+  const [edges, setEdges] = useState({ start: true, end: false });
+  const rail = useRef<HTMLDivElement>(null);
+  const scroll = (distance: number) => {
+    rail.current?.scrollBy?.({
+      left: distance,
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    });
+  };
+  useLayoutEffect(() => {
+    const row = rail.current;
+    const selected = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!row || !selected || row.scrollWidth <= row.clientWidth) return;
+    // Scroll the category rail only. Vertical page position belongs to the user.
+    const left = selected.getBoundingClientRect().left - row.getBoundingClientRect().left;
+    scroll(left - (row.clientWidth - selected.offsetWidth) / 2);
+  }, [category]);
+  useLayoutEffect(() => {
+    const row = rail.current;
+    if (!row) return;
+    const measure = () => {
+      const start = row.scrollLeft <= 1;
+      const end = row.scrollLeft + row.clientWidth >= row.scrollWidth - 1;
+      setEdges((prev) => prev.start === start && prev.end === end ? prev : { start, end });
+    };
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+    observer?.observe(row);
+    for (const chip of row.children) observer?.observe(chip);
+    row.addEventListener('scroll', measure, { passive: true });
+    return () => { observer?.disconnect(); row.removeEventListener('scroll', measure); };
+  }, []);
+  const arrow = (prev: boolean) => (
+    <button type="button" className="category-arrow" disabled={prev ? edges.start : edges.end}
+      aria-label={t(prev ? 'discovery.prevServices' : 'discovery.nextServices')}
+      onClick={() => scroll((rail.current?.clientWidth ?? 0) * (prev ? -.8 : .8))}>
+      <svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" strokeLinecap="round" strokeWidth="2" strokeLinejoin="round" fill="none" aria-hidden="true">
+        <path d={prev ? 'm15 6-6 6 6 6' : 'm9 6 6 6-6 6'} />
+      </svg>
+    </button>
+  );
+  return (
+    <div className="category-rail">
+      {arrow(true)}
+      <div ref={rail} className="categories" role="group" aria-label={t('discovery.serviceType')}>
+        {[['', t('discovery.all')], ...Object.entries(SERVICE_LABELS)].map(([code, label]) => (
+          <motion.button type="button" key={code} className="chip" whileTap={{ scale: 0.95 }}
+            aria-pressed={category === code}
+            onClick={() => onSelect(code)}>
+            <ServiceIcon code={code || 'all'} />{label}
+          </motion.button>
+        ))}
+      </div>
+      {arrow(false)}
     </div>
   );
 }
 
 /** The filter sheet edits a draft; nothing is fetched until "Natijalarni körsatiş". */
 function FilterSheet({ params, onApply, onClear, onClose }: { params: URLSearchParams; onApply: (c: Record<string, string>) => void; onClear: () => void; onClose: () => void }) {
-  const [service, setService] = useState(params.get('service_code') ?? '');
   const [stars, setStars] = useState(params.get('rating_min') ?? '');
   const [city, setCity] = useState(params.get('city') ?? '');
   const [language, setLanguage] = useState(params.get('language') ?? '');
@@ -161,19 +239,9 @@ function FilterSheet({ params, onApply, onClear, onClose }: { params: URLSearchP
       onSubmit={(e) => {
         e.preventDefault();
         if (priceError) return;
-        onApply({ service_code: service, rating_min: stars, city: city.trim(), language: language.trim(), price_max: price.trim(), sort: sort === 'default' ? '' : sort });
+        onApply({ rating_min: stars, city: city.trim(), language: language.trim(), price_max: price.trim(), sort: sort === 'default' ? '' : sort });
       }}
     >
-      <fieldset className="stack tight" style={{ border: 0, padding: 0, margin: 0 }}>
-        <legend className="label">{t('discovery.serviceType')}</legend>
-        <div className="row" style={{ gap: 6 }}>
-          {[['', t('discovery.all')], ...Object.entries(SERVICE_LABELS)].map(([code, label]) => (
-            <button key={code} type="button" className="chip" aria-pressed={service === code} onClick={() => setService(code)}>
-              {label}
-            </button>
-          ))}
-        </div>
-      </fieldset>
       <fieldset className="stack tight" style={{ border: 0, padding: 0, margin: 0 }}>
         <legend className="label">{t('discovery.minStars')}</legend>
         <div className="row" style={{ gap: 6 }}>
@@ -266,7 +334,11 @@ function Results({ params, view, resumeId, signedIn, hasFilters, onClear }: { pa
   };
 
   return (
-    <section aria-live="polite" aria-label={t('discovery.results')}>
+    <section className="discover-results" aria-label={t('discovery.results')} aria-busy={first.loading || more}>
+      <h2 className="sr-only">{t('discovery.results')}</h2>
+      <div role="status" className="discover-count">
+        {first.loading ? t('common.loading') : !first.error && t(canMore ? 'discovery.countMore' : 'discovery.count', { n: items.length })}
+      </div>
       {first.loading && !first.data ? (
         <div className="grid-cards">
           {Array.from({ length: 6 }, (_, i) => <div key={i} className="skeleton" style={{ minHeight: 360 }} />)}

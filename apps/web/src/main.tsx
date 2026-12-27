@@ -14,6 +14,7 @@ import '@fontsource-variable/newsreader/opsz.css';
 import '@fontsource-variable/outfit';
 import '@fontsource-variable/space-grotesk';
 import './styles.css';
+import './discovery.css';
 
 applySavedTheme();
 await applySavedLang();

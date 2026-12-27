@@ -6,7 +6,8 @@ import { useAuth } from '../auth/AuthContext';
 import { useCompanionPhoto } from '../lib/useCompanionPhoto';
 import { SafeImage } from '../ui/SafeImage';
 import { t } from '../i18n';
-import { formatMoney, initial } from '../lib/format';
+import { formatMoney } from '../lib/format';
+import { Scenery } from '../ui/Scenery';
 import { toggledLike } from '../lib/photos';
 import { serviceLabel } from '../lib/labels';
 import { useToast } from '../ui/feedback';
@@ -16,7 +17,7 @@ export type Photo = Schemas['DiscoveryPhoto'];
 
 const NO_IDS: Set<string> = new Set();
 
-/** Fetches the short-lived signed URL for a public photo; falls back to a gradient + initial. */
+/** Fetches the short-lived signed URL for a public photo; uses a decorative scene when there is no image. */
 export function CompanionImage({ profileId, photo, name, rounded }: { profileId: string; photo?: Photo; name: string; rounded?: boolean }) {
   const { user } = useAuth();
   const url = useCompanionPhoto(api.get, profileId, photo?.id, user?.id);
@@ -25,7 +26,7 @@ export function CompanionImage({ profileId, photo, name, rounded }: { profileId:
       {photo ? (
         <SafeImage src={url} alt={photo.caption || t('card.photoAlt', { name })} loading="lazy" width={photo.width} height={photo.height} />
       ) : (
-        <span className="initial" aria-hidden="true">{initial(name)}</span>
+        <Scenery cafe={name.length % 2 === 1} />
       )}
     </div>
   );
@@ -34,7 +35,8 @@ export function CompanionImage({ profileId, photo, name, rounded }: { profileId:
 export function minPrice(card: Card): string | null {
   if (!card.services.length) return null;
   const s = card.services.reduce((a, b) => (b.price_minor < a.price_minor ? b : a));
-  return `${formatMoney(s.price_minor, s.currency)} / ${t('common.minutesShort', { n: s.unit_minutes })}`;
+  const price = t('card.priceFrom', { price: formatMoney(s.price_minor, s.currency) });
+  return `${price} / ${t('common.minutesShort', { n: s.unit_minutes })}`;
 }
 
 /* -------- favourites (customers only; every change waits for the server) -------- */
@@ -215,26 +217,24 @@ export function CompanionCardView({ card, fav }: { card: Card; fav: ReturnType<t
         <div style={{ position: 'relative' }}>
           <CompanionImage profileId={card.id} photo={card.photos[0]} name={card.display_name} />
           {card.verified === true && (
-            <span className="tag ok glass" style={{ position: 'absolute', left: 10, bottom: 10 }}>
+            <span className="tag ok verified-tag">
+              <svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true" fill="none">
+                <circle cx="9" cy="9" r="8" fill="currentColor" /><path d="m5 9 3 3 5-6" stroke="var(--c-surface)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
               {t('card.verified')}
             </span>
           )}
         </div>
         <div className="body">
-          <h3>
-            {card.display_name}
-            {card.age ? `, ${card.age}` : ''}
-          </h3>
-          {card.city && <p className="muted">{card.city}</p>}
-          <CardStats card={card} />
-          <div className="row" style={{ gap: 6 }}>
-            {card.services.slice(0, 3).map((s) => (
-              <span key={s.id} className="tag">
-                {serviceLabel(s.service_code)}
-              </span>
-            ))}
+          <div className="card-summary">
+            <h3>{card.display_name}{card.age ? `, ${card.age}` : ''}</h3>
+            {price ? <p className="price">{price}</p> : <p className="hint">{t('card.noPrices')}</p>}
           </div>
-          {price ? <p className="price">{t('card.priceFrom', { price })}</p> : <p className="hint">{t('card.noPrices')}</p>}
+          <div className="card-meta">
+            {card.city && <p>{card.city}</p>}
+            <CardStats card={card} />
+          </div>
+          {!!card.services.length && <p className="card-services">{card.services.slice(0, 3).map((s) => serviceLabel(s.service_code)).join(' · ')}</p>}
         </div>
       </Link>
       <HeartButton id={card.id} name={card.display_name} fav={fav} listCard />

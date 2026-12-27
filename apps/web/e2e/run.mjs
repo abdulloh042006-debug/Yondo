@@ -153,6 +153,7 @@ try {
     assert((await page.locator('main').innerText()).includes('DEMO Jasur'), 'Jasur expected');
     await page.getByRole('button', { name: /Hammasini tozalaş/ }).click();
     await page.getByText('DEMO Madina').first().waitFor();
+    assert(await page.getByRole('searchbox').inputValue() === '', 'clear all must clear the visible query');
     await page.getByRole('button', { name: /^Filtrlar/ }).click();
     await page.getByLabel('Eng yuqori narx (söm)').fill('50000');
     await page.getByRole('button', { name: 'Natijalarni körsatiş' }).click();
@@ -597,9 +598,12 @@ try {
     await page.waitForURL(/sort=likes/);
     await page.waitForFunction(() => document.querySelector('.grid-cards h3')?.textContent?.includes('DEMO Madina'));
     await page.waitForFunction(() => document.querySelector('main select')?.value === 'likes'); // the sort select follows the URL
+    const coffee = page.getByRole('group', { name: 'Xizmat turi' }).getByRole('button', { name: 'Kofe' });
+    await coffee.click();
+    await page.waitForURL((u) => u.searchParams.get('service_code') === 'coffee');
+    assert(await coffee.getAttribute('aria-pressed') === 'true', 'selected service is visible outside the sheet');
     await page.getByRole('button', { name: /^Filtrlar/ }).click();
     await sheet.getByRole('button', { name: '4+ ★' }).click();
-    await sheet.getByRole('button', { name: 'Kofe' }).click();
     await sheet.getByRole('button', { name: 'Natijalarni körsatiş' }).click();
     await page.waitForURL((u) => u.searchParams.get('rating_min') === '4' && u.searchParams.get('service_code') === 'coffee');
     await page.getByRole('button', { name: '«4+ ★» filtrini olib taşlaş' }).waitFor();
@@ -1206,6 +1210,36 @@ try {
       assert((await pp.locator('.login-lang .lang-switch button').count()) === 3, 'UZ | RU | EN on the sign-in page');
     } finally {
       await phone.close();
+    }
+  });
+  await step('360 px discovery: first card visible above dock, categories scroll, dialog keeps keyboard focus', async () => {
+    const context = await ctx({ viewport: { width: 360, height: 800 }, reducedMotion: 'reduce' });
+    const p = await context.newPage();
+    watch(p, 'narrow discovery');
+    try {
+      await p.goto(WEB);
+      const card = p.locator('.companion-card-frame').first();
+      await card.waitFor();
+      await p.evaluate(() => document.fonts.ready);
+      const box = await card.boundingBox();
+      const dock = await p.locator('.dock').boundingBox();
+      assert(box.y + box.height <= dock.y, 'first card should fit above the dock');
+      const custom = p.getByRole('button', { name: 'Maxsus tajriba' });
+      await custom.click();
+      await p.waitForURL(/service_code=custom_experience/);
+      assert(await custom.getAttribute('aria-pressed') === 'true', 'service stays selected');
+      assert(await p.evaluate(() => document.documentElement.scrollWidth === 360), 'horizontal scroll confined to the categories');
+      const filter = p.getByRole('button', { name: /^Filtrlar/ });
+      await filter.click();
+      await p.getByRole('dialog').waitFor();
+      await p.keyboard.press('Shift+Tab');
+      assert(await p.evaluate(() => document.activeElement.closest('[role=dialog]') && document.getElementById('root').inert),
+        'focus cannot escape the sheet');
+      await p.keyboard.press('Escape');
+      await p.getByRole('dialog').waitFor({ state: 'hidden' });
+      assert(await filter.evaluate((e) => document.activeElement === e), 'keyboard focus restored to filters');
+    } finally {
+      await context.close();
     }
   });
   const mobile = await ctx({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
