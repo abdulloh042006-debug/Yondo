@@ -1,5 +1,5 @@
 from datetime import UTC, datetime, timedelta
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -109,11 +109,23 @@ async def test_block_the_other_participant_via_booking(prepared):
     assert blocked.status_code == 204, blocked.text
     mine = await client.get('/api/v1/safety/blocked-bookings', headers=e['customer'])
     assert mine.json() == [booking_id]
+    for key, role, expected in (
+        (booking_id, 'customer', [booking_id]), (uuid4(), 'customer', []),
+        (booking_id, 'owner', []), (booking_id, 'other', []),
+    ):
+        single = await client.get(
+            f'/api/v1/safety/blocked-bookings?booking_id={key}', headers=e[role]
+        )
+        assert single.json() == expected
     theirs = await client.get('/api/v1/safety/blocked-bookings', headers=e['owner'])
     assert theirs.json() == []
-    assert (await client.get('/api/v1/safety/blocks', headers=e['customer'])).json() == [
-        e['owner_id']
-    ]
+    blocks = await client.get('/api/v1/safety/blocks', headers=e['customer'])
+    assert len(blocks.json()) == 1
+    assert e['owner_id'] not in blocks.text
+    # A handle is scoped to its owner, even if another participant presents it.
+    handle = blocks.json()[0]
+    other = await client.delete(f'/api/v1/safety/blocks/{handle}', headers=e['other'])
+    assert other.status_code == 204
     again = await client.post(
         '/api/v1/bookings',
         headers=e['customer'],
@@ -124,6 +136,10 @@ async def test_block_the_other_participant_via_booking(prepared):
         f'/api/v1/safety/bookings/{booking_id}/block', headers=e['customer']
     )
     assert unblocked.status_code == 204
+    await client.put(block_url, headers=e['customer'])
+    handle = (await client.get('/api/v1/safety/blocks', headers=e['customer'])).json()[0]
+    removed = await client.delete(f'/api/v1/safety/blocks/{handle}', headers=e['customer'])
+    assert removed.status_code == 204
     assert (await client.get('/api/v1/safety/blocked-bookings', headers=e['customer'])).json() == []
 
 

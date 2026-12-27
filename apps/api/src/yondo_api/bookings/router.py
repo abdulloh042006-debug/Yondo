@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from fastapi import APIRouter, Query, Request
-from sqlalchemy import or_, select
+from sqlalchemy import false, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from yondo_api.account.deletion import pending_request
@@ -206,7 +206,29 @@ async def create_booking(
     await session.refresh(booking)
     await session.refresh(system_message)
     await publish(request, system_message)
-    return booking
+    return BookingResponse.model_validate(booking, context=principal.user.id)
+
+
+async def visible_bookings(session: Session, user: User, *, require_role: bool = False):
+    """Apply current participant roles before pagination, unread counts and block lookups."""
+    if user.account_status != AccountStatus.ACTIVE or user.age_restricted_at is not None:
+        if require_role:
+            raise ApplicationError('account_unavailable', 'The account is unavailable', 403)
+        return false()
+    roles = set(await session.scalars(select(UserRole.role).where(UserRole.user_id == user.id)))
+    predicates = []
+    if UserRoleType.CUSTOMER in roles:
+        predicates.append(Booking.customer_id == user.id)
+    if UserRoleType.COMPANION in roles:
+        profiles = (
+            select(CompanionProfile.id)
+            .join(CompanionApplication, CompanionApplication.id == CompanionProfile.application_id)
+            .where(CompanionApplication.user_id == user.id)
+        )
+        predicates.append(Booking.profile_id.in_(profiles))
+    if require_role and not predicates:
+        raise ApplicationError('account_role_required', 'Booking role required', 403)
+    return or_(false(), *predicates)
 
 
 @router.get('', response_model=list[BookingResponse])
@@ -216,39 +238,24 @@ async def list_bookings(
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
 ):
-    companion_user_id = (
-        select(CompanionApplication.user_id)
-        .join(CompanionProfile, CompanionProfile.application_id == CompanionApplication.id)
-        .where(CompanionProfile.id == Booking.profile_id)
-        .scalar_subquery()
-    )
-    user = await session.get(User, principal.user.id)
-    if user is None or user.account_status != AccountStatus.ACTIVE:
-        raise ApplicationError('account_unavailable', 'The account is unavailable', 403)
-    customer_allowed = await session.get(UserRole, (user.id, UserRoleType.CUSTOMER))
-    companion_allowed = await session.get(UserRole, (user.id, UserRoleType.COMPANION))
-    if customer_allowed is None and companion_allowed is None:
-        raise ApplicationError('account_role_required', 'Booking role required', 403)
-    predicates = []
-    if customer_allowed is not None:
-        predicates.append(Booking.customer_id == user.id)
-    if companion_allowed is not None:
-        predicates.append(companion_user_id == user.id)
     query = (
         select(Booking)
-        .where(or_(*predicates))
+        .where(await visible_bookings(session, principal.user, require_role=True))
         .order_by(Booking.starts_at.desc(), Booking.id)
         .offset(offset)
         .limit(limit)
     )
-    return list(await session.scalars(query))
+    return [
+        BookingResponse.model_validate(row, context=principal.user.id)
+        for row in await session.scalars(query)
+    ]
 
 
 @router.get('/{booking_id}', response_model=BookingResponse)
 async def get_booking(booking_id: UUID, principal: Principal, session: Session):
     booking = await _booking(session, booking_id)
     await _participant(session, booking, principal.user.id)
-    return booking
+    return BookingResponse.model_validate(booking, context=principal.user.id)
 
 
 @router.post('/{booking_id}/accept', response_model=BookingResponse)
@@ -276,7 +283,7 @@ async def accept_booking(
     await session.refresh(booking)
     await session.refresh(system_message)
     await publish(request, system_message)
-    return booking
+    return BookingResponse.model_validate(booking, context=principal.user.id)
 
 
 @router.post('/{booking_id}/decline', response_model=BookingResponse)
@@ -306,7 +313,7 @@ async def decline_booking(
     await session.refresh(booking)
     await session.refresh(system_message)
     await publish(request, system_message)
-    return booking
+    return BookingResponse.model_validate(booking, context=principal.user.id)
 
 
 @router.post('/{booking_id}/cancel', response_model=BookingResponse)
@@ -345,4 +352,4 @@ async def cancel_booking(
     await session.refresh(booking)
     await session.refresh(system_message)
     await publish(request, system_message)
-    return booking
+    return BookingResponse.model_validate(booking, context=principal.user.id)

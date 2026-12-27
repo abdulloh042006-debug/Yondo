@@ -57,7 +57,10 @@ async def list_messages(
         query = query.where(ChatMessage.created_at < before_at)
     query = query.order_by(ChatMessage.created_at.desc(), ChatMessage.id.desc()).limit(limit)
     messages = list(await session.scalars(query))
-    return list(reversed(messages))
+    return [
+        ChatMessageResponse.model_validate(message, context=principal.user.id)
+        for message in reversed(messages)
+    ]
 
 
 @router.post('/bookings/{booking_id}/messages', response_model=ChatMessageResponse, status_code=201)
@@ -94,7 +97,7 @@ async def send_message(
     await session.commit()
     await session.refresh(message)
     await publish(request, message)
-    return message
+    return ChatMessageResponse.model_validate(message, context=principal.user.id)
 
 
 @router.get('/bookings/{booking_id}/unread', response_model=ChatReadResult)
@@ -224,6 +227,7 @@ async def chat_socket(websocket: WebSocket, booking_id: UUID, ticket: str = Quer
         except ApplicationError:
             await websocket.close(code=4403)
             return
+        viewer = row.user_id
         row.consumed_at = now_utc()
         await session.commit()
     await websocket.accept()
@@ -250,7 +254,9 @@ async def chat_socket(websocket: WebSocket, booking_id: UUID, ticket: str = Quer
             if redis_task in done:
                 item = redis_task.result()
                 if item and item.get('type') == 'message':
-                    await websocket.send_text(item['data'])
+                    message = ChatMessageResponse.model_validate_json(item['data'], context=viewer)
+                    if message.booking_id == booking_id:
+                        await websocket.send_text(message.model_dump_json())
                 redis_task = asyncio.create_task(
                     pubsub.get_message(ignore_subscribe_messages=True, timeout=10)
                 )

@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from yondo_api.api.errors import ApplicationError
+from yondo_api.api.privacy import OwnAccountId
 from yondo_api.bookings.models import Booking, BookingStatus
 from yondo_api.bookings.router import _participant
 from yondo_api.companions.dependencies import Principal, Session
@@ -26,8 +27,8 @@ class ReviewRead(ReviewWrite):
     model_config = ConfigDict(from_attributes=True)
     id: UUID
     booking_id: UUID
-    reviewer_id: UUID
-    reviewee_id: UUID
+    reviewer_id: OwnAccountId
+    reviewee_id: OwnAccountId
 
 
 @router.post('/bookings/{booking_id}', response_model=ReviewRead, status_code=201)
@@ -68,7 +69,7 @@ async def create_review(
         await session.rollback()
         raise ApplicationError('review_already_exists', 'Review already submitted', 409) from exc
     await session.refresh(review)
-    return review
+    return ReviewRead.model_validate(review, context=principal.user.id)
 
 
 @router.get('/bookings/{booking_id}', response_model=list[ReviewRead])
@@ -77,6 +78,7 @@ async def list_booking_reviews(booking_id: UUID, principal: Principal, session: 
     if booking is None:
         raise ApplicationError('booking_not_found', 'Booking not found', 404)
     await _participant(session, booking, principal.user.id)
-    return list(
-        await session.scalars(select(BookingReview).where(BookingReview.booking_id == booking_id))
+    reviews = await session.scalars(
+        select(BookingReview).where(BookingReview.booking_id == booking_id)
     )
+    return [ReviewRead.model_validate(r, context=principal.user.id) for r in reviews]

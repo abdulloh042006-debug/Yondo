@@ -4,6 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from yondo_api.api.privacy import OwnAccountId
+
 
 class ChatMessageWrite(BaseModel):
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
@@ -17,7 +19,7 @@ class ChatMessageResponse(BaseModel):
 
     id: UUID
     booking_id: UUID
-    sender_id: UUID | None
+    sender_id: OwnAccountId
     kind: str
     body: str | None
     payload: dict | None

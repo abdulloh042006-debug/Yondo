@@ -25,6 +25,22 @@ const booking = {
 describe('BookingDetail', () => {
   beforeEach(() => { get.mockReset(); post.mockReset(); });
 
+  it('distinguishes messages from the other participant from system events without account IDs', async () => {
+    get.mockImplementation(async (path: string) => path === '/bookings/b1' ? booking :
+      path.endsWith('/messages') ? [
+        { id: '1', sender_id: null, kind: 'system', system_code: 'booking_requested', created_at: booking.created_at },
+        { id: '2', sender_id: null, kind: 'text', body: 'DEMO meeting place', created_at: booking.created_at },
+      ] : []);
+    post.mockResolvedValue({});
+    render(<MemoryRouter initialEntries={['/bookings/b1']}><ToastProvider><Routes>
+      <Route path="/bookings/:id" element={<BookingDetail />} />
+    </Routes></ToastProvider></MemoryRouter>);
+    const received = (await screen.findByText('DEMO meeting place')).closest('li');
+    expect(received).toHaveClass('them');
+    expect(received).toHaveTextContent(t('bd.chat.them'));
+    expect(screen.getByText(t('sys.booking_requested')).closest('li')).toHaveClass('system');
+  });
+
   it.each([
     { status: 'pending', label: 'Tasdiq kutilmoqda', waiting: true },
     { status: 'failed', label: 'Amalga oşmadi', waiting: false },

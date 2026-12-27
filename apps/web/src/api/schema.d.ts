@@ -2580,7 +2580,7 @@ export interface paths {
         };
         /**
          * Blocked Bookings
-         * @description Ids of your bookings whose other participant you have blocked (for the bookings list UI).
+         * @description Most recent blocked bookings, or check one booking regardless of its age.
          */
         get: operations["blocked_bookings_api_v1_safety_blocked_bookings_get"];
         put?: never;
@@ -2598,7 +2598,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Blocks */
+        /**
+         * List Blocks
+         * @description Opaque handles for DELETE /blocks/{user_id}. Use booking IDs in participant UIs.
+         */
         get: operations["list_blocks_api_v1_safety_blocks_get"];
         put?: never;
         post?: never;
@@ -2619,7 +2622,10 @@ export interface paths {
         /** Block User */
         put: operations["block_user_api_v1_safety_blocks__user_id__put"];
         post?: never;
-        /** Unblock User */
+        /**
+         * Unblock User
+         * @description Accept a caller-owned block handle or a previously known account ID.
+         */
         delete: operations["unblock_user_api_v1_safety_blocks__user_id__delete"];
         options?: never;
         head?: never;
@@ -3650,9 +3656,9 @@ export interface components {
             customer_contract_accepted_at: string;
             /**
              * Customer Id
-             * Format: uuid
+             * @description The caller's own account ID when applicable, otherwise null.
              */
-            customer_id: string;
+            customer_id: string | null;
             /** Duration Minutes */
             duration_minutes: number;
             /**
@@ -3737,7 +3743,10 @@ export interface components {
             payload: {
                 [key: string]: unknown;
             } | null;
-            /** Sender Id */
+            /**
+             * Sender Id
+             * @description The caller's own account ID when applicable, otherwise null.
+             */
             sender_id: string | null;
             /** System Code */
             system_code: string | null;
@@ -4633,9 +4642,9 @@ export interface components {
             id: string;
             /**
              * Reported User Id
-             * Format: uuid
+             * @description The caller's own account ID when applicable, otherwise null.
              */
-            reported_user_id: string;
+            reported_user_id?: string | null;
             /** Status */
             status: string;
         };
@@ -4675,14 +4684,14 @@ export interface components {
             id: string;
             /**
              * Reviewee Id
-             * Format: uuid
+             * @description The caller's own account ID when applicable, otherwise null.
              */
-            reviewee_id: string;
+            reviewee_id: string | null;
             /**
              * Reviewer Id
-             * Format: uuid
+             * @description The caller's own account ID when applicable, otherwise null.
              */
-            reviewer_id: string;
+            reviewer_id: string | null;
             /** Stars */
             stars: number;
             /** Tags */
@@ -10175,7 +10184,9 @@ export interface operations {
     };
     blocked_bookings_api_v1_safety_blocked_bookings_get: {
         parameters: {
-            query?: never;
+            query?: {
+                booking_id?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -10189,6 +10200,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": string[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -258,7 +258,7 @@ function ChatSection({ booking, userId }: { booking: Booking; userId: string }) 
       ) : (
         <ul className="chat" aria-live="polite">
           {res.data.map((m) => {
-            const who = m.sender_id === null ? 'system' : m.sender_id === userId ? 'me' : 'them';
+            const who = m.kind === 'system' ? 'system' : m.sender_id === userId ? 'me' : 'them';
             return (
               <li key={m.id} className={`chat-msg ${who}`}>
                 <span className="hint">

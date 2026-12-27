@@ -1221,9 +1221,17 @@
             "type": "string"
           },
           "customer_id": {
-            "format": "uuid",
-            "title": "Customer Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The caller's own account ID when applicable, otherwise null.",
+            "title": "Customer Id"
           },
           "duration_minutes": {
             "title": "Duration Minutes",
@@ -1407,6 +1415,7 @@
                 "type": "null"
               }
             ],
+            "description": "The caller's own account ID when applicable, otherwise null.",
             "title": "Sender Id"
           },
           "system_code": {
@@ -3720,9 +3729,17 @@
             "type": "string"
           },
           "reported_user_id": {
-            "format": "uuid",
-            "title": "Reported User Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The caller's own account ID when applicable, otherwise null.",
+            "title": "Reported User Id"
           },
           "status": {
             "title": "Status",
@@ -3730,7 +3747,6 @@
           }
         },
         "required": [
-          "reported_user_id",
           "category",
           "description",
           "id",
@@ -3815,14 +3831,30 @@
             "type": "string"
           },
           "reviewee_id": {
-            "format": "uuid",
-            "title": "Reviewee Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The caller's own account ID when applicable, otherwise null.",
+            "title": "Reviewee Id"
           },
           "reviewer_id": {
-            "format": "uuid",
-            "title": "Reviewer Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The caller's own account ID when applicable, otherwise null.",
+            "title": "Reviewer Id"
           },
           "stars": {
             "maximum": 5.0,
@@ -13319,8 +13351,27 @@
     },
     "/api/v1/safety/blocked-bookings": {
       "get": {
-        "description": "Ids of your bookings whose other participant you have blocked (for the bookings list UI).",
+        "description": "Most recent blocked bookings, or check one booking regardless of its age.",
         "operationId": "blocked_bookings_api_v1_safety_blocked_bookings_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "booking_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Booking Id"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -13336,6 +13387,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "security": [
@@ -13351,6 +13412,7 @@
     },
     "/api/v1/safety/blocks": {
       "get": {
+        "description": "Opaque handles for DELETE /blocks/{user_id}. Use booking IDs in participant UIs.",
         "operationId": "list_blocks_api_v1_safety_blocks_get",
         "responses": {
           "200": {
@@ -13382,6 +13444,7 @@
     },
     "/api/v1/safety/blocks/{user_id}": {
       "delete": {
+        "description": "Accept a caller-owned block handle or a previously known account ID.",
         "operationId": "unblock_user_api_v1_safety_blocks__user_id__delete",
         "parameters": [
           {

@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
+from yondo_api.api.privacy import OwnAccountId
 from yondo_api.bookings.models import BookingStatus
 
 
@@ -39,7 +40,7 @@ class BookingResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
-    customer_id: UUID
+    customer_id: OwnAccountId
     profile_id: UUID
     service_id: UUID
     status: BookingStatus

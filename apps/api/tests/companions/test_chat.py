@@ -30,6 +30,10 @@ async def test_booking_chat_private_messages_read_cursors_and_one_time_ticket(pr
     assert history.status_code == 200
     assert [message['kind'] for message in history.json()] == ['system', 'meeting_point']
     assert history.json()[0]['system_code'] == 'booking_requested'
+    assert posted.json()['sender_id'] == booking.json()['customer_id']
+    assert history.json()[1]['sender_id'] is None
+    assert history.json()[1]['body'] == 'Main entrance'
+    assert booking.json()['customer_id'] not in history.text
 
     unread = await client.get('/api/v1/chat/unread', headers=e['owner'])
     assert unread.status_code == 200
@@ -79,3 +83,30 @@ async def test_chat_rejects_closed_booking_and_invalid_messages(prepared):
         json={'body': 'hello'},
     )
     assert closed.status_code == 409
+
+
+async def test_companion_messages_and_booking_detail_do_not_expose_account_ids(prepared):
+    e, client = prepared, prepared['client']
+    service = await setup_bookable_companion(e)
+    created = await client.post(
+        '/api/v1/bookings', headers=e['customer'], json=booking_payload(service['id'])
+    )
+    bid = created.json()['id']
+    customer_id = created.json()['customer_id']
+    assert customer_id and e['owner_id'] not in created.text
+    for route in ['/api/v1/bookings', f'/api/v1/bookings/{bid}']:
+        mine = await client.get(route, headers=e['customer'])
+        theirs = await client.get(route, headers=e['owner'])
+        assert customer_id in mine.text and e['owner_id'] not in mine.text
+        assert theirs.status_code == 200 and customer_id not in theirs.text
+    accepted = await client.post(f'/api/v1/bookings/{bid}/accept', headers=e['owner'])
+    assert accepted.status_code == 200 and accepted.json()['customer_id'] is None
+    url = f'/api/v1/chat/bookings/{bid}/messages'
+    text = 'DEMO meeting place'
+    message = await client.post(url, headers=e['owner'], json={'body': text})
+    assert message.json()['sender_id'] == e['owner_id']
+    incoming = await client.get(url, headers=e['customer'])
+    assert e['owner_id'] not in incoming.text
+    received = incoming.json()[-1]
+    assert received['sender_id'] is None and received['kind'] == 'text'
+    assert received['body'] == text

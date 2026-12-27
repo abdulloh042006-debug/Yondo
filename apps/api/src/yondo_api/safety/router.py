@@ -3,12 +3,13 @@ from uuid import UUID
 
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import or_, select
+from sqlalchemy import case, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from yondo_api.api.errors import ApplicationError
+from yondo_api.api.privacy import OwnAccountId
 from yondo_api.bookings.models import Booking, BookingStatus
-from yondo_api.bookings.router import _participant
+from yondo_api.bookings.router import _participant, visible_bookings
 from yondo_api.companions.dependencies import Principal, Session
 from yondo_api.models.user import User
 from yondo_api.safety.models import SafetyAlert, SafetyReport, TrustedContact, UserBlock
@@ -44,7 +45,7 @@ class ReportWrite(BaseModel):
 class ReportRead(ReportWrite):
     model_config = ConfigDict(from_attributes=True)
     id: UUID
-    reported_user_id: UUID
+    reported_user_id: OwnAccountId = None
     status: str
 
 
@@ -102,16 +103,16 @@ async def report_user(payload: ReportWrite, principal: Principal, session: Sessi
     session.add(report)
     await session.commit()
     await session.refresh(report)
-    return report
+    return ReportRead.model_validate(report)
 
 
 @router.get('/reports', response_model=list[ReportRead])
 async def own_reports(principal: Principal, session: Session):
-    return list(
-        await session.scalars(
-            select(SafetyReport).where(SafetyReport.reporter_id == principal.user.id)
-        )
+    records = await session.scalars(
+        select(SafetyReport).where(SafetyReport.reporter_id == principal.user.id)
+        .order_by(SafetyReport.created_at.desc(), SafetyReport.id.desc())
     )
+    return [ReportRead.model_validate(record) for record in records]
 
 
 @router.put('/blocks/{user_id}', status_code=204)
@@ -134,9 +135,11 @@ async def block_user(user_id: UUID, principal: Principal, session: Session):
 
 @router.delete('/blocks/{user_id}', status_code=204)
 async def unblock_user(user_id: UUID, principal: Principal, session: Session):
+    """Accept a caller-owned block handle or a previously known account ID."""
     item = await session.scalar(
         select(UserBlock).where(
-            UserBlock.blocker_id == principal.user.id, UserBlock.blocked_id == user_id
+            UserBlock.blocker_id == principal.user.id,
+            or_(UserBlock.id == user_id, UserBlock.blocked_id == user_id),
         )
     )
     if item is not None:
@@ -179,36 +182,35 @@ async def unblock_booking_counterparty(booking_id: UUID, principal: Principal, s
 
 
 @router.get('/blocked-bookings', response_model=list[UUID])
-async def blocked_bookings(principal: Principal, session: Session):
-    """Ids of your bookings whose other participant you have blocked (for the bookings list UI)."""
+async def blocked_bookings(principal: Principal, session: Session, booking_id: UUID | None = None):
+    """Most recent blocked bookings, or check one booking regardless of its age."""
     from yondo_api.companions.models import CompanionApplication, CompanionProfile
 
     me = principal.user.id
-    blocked = set(
-        await session.scalars(select(UserBlock.blocked_id).where(UserBlock.blocker_id == me))
+    other = case(
+        (Booking.customer_id == me, CompanionApplication.user_id), else_=Booking.customer_id
     )
-    if not blocked:
-        return []
-    rows = await session.execute(
-        select(Booking.id, Booking.customer_id, CompanionApplication.user_id)
+    query = (
+        select(Booking.id)
         .join(CompanionProfile, CompanionProfile.id == Booking.profile_id)
         .join(CompanionApplication, CompanionApplication.id == CompanionProfile.application_id)
-        .where(or_(Booking.customer_id == me, CompanionApplication.user_id == me))
-        .order_by(Booking.created_at.desc())
+        .join(UserBlock, (UserBlock.blocker_id == me) & (UserBlock.blocked_id == other))
+        .where(await visible_bookings(session, principal.user))
+        .order_by(Booking.created_at.desc(), Booking.id)
         .limit(500)
     )
-    return [
-        booking_id
-        for booking_id, customer_id, companion_id in rows
-        if (companion_id if customer_id == me else customer_id) in blocked
-    ]
+    if booking_id is not None:
+        query = query.where(Booking.id == booking_id)
+    return list(await session.scalars(query))
 
 
 @router.get('/blocks', response_model=list[UUID])
 async def list_blocks(principal: Principal, session: Session):
+    """Opaque handles for DELETE /blocks/{user_id}. Use booking IDs in participant UIs."""
     return list(
         await session.scalars(
-            select(UserBlock.blocked_id).where(UserBlock.blocker_id == principal.user.id)
+            select(UserBlock.id).where(UserBlock.blocker_id == principal.user.id)
+            .order_by(UserBlock.created_at.desc(), UserBlock.id)
         )
     )
 

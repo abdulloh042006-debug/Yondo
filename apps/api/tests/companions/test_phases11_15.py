@@ -9,6 +9,8 @@ from yondo_api.meetings import router as meeting_module
 from yondo_api.models.user import UserRole, UserRoleType
 from yondo_api.payments.models import Payment, PaymentStatus
 from yondo_api.payments.provider import PaymentEvent
+from yondo_api.reviews.models import BookingReview
+from yondo_api.safety.models import SafetyReport
 
 from .gift_helpers import approved_shop
 from .test_bookings import booking_payload, setup_bookable_companion
@@ -83,14 +85,22 @@ async def test_meeting_two_person_checkin_start_end_and_review(prepared, monkeyp
         json={'stars': 5, 'tags': ['punctuality'], 'comment': 'Good meeting'},
     )
     assert reviewed.status_code == 201, reviewed.text
-    assert reviewed.json()['reviewee_id'] == e['owner_id']
+    assert reviewed.json()['reviewee_id'] is None
+    assert e['owner_id'] not in reviewed.text
+    async with e['app'].state.db_session_factory() as session:
+        stored = await session.get(BookingReview, UUID(reviewed.json()['id']))
+        assert stored.reviewee_id == UUID(e['owner_id'])
     assert (await client.post(url, headers=e['customer'], json={'stars': 4})).status_code == 409
     other_review = await client.post(
         url, headers=e['owner'], json={'stars': 4, 'comment': 'Respectful'}
     )
     assert other_review.status_code == 201, other_review.text
     assert (await client.get(url, headers=e['other'])).status_code == 404
-    assert len((await client.get(url, headers=e['owner'])).json()) == 2
+    for who, private_id in [('owner', reviewed.json()['reviewer_id']), ('customer', e['owner_id'])]:
+        listed = await client.get(url, headers=e[who])
+        assert len(listed.json()) == 2
+        assert private_id not in listed.text
+        assert sum(r['reviewer_id'] is not None for r in listed.json()) == 1
     profile = await client.get(f'/api/v1/discovery/companions/{e["profile"]["id"]}')
     assert profile.status_code == 200
     assert profile.json()['rating'] == 5.0
@@ -179,7 +189,8 @@ async def test_booking_report_derives_the_counterparty_when_no_user_id_is_given(
         json={**body, 'booking_id': booking.json()['id']},
     )
     assert by_customer.status_code == 201, by_customer.text
-    assert by_customer.json()['reported_user_id'] == e['owner_id']
+    assert by_customer.json()['reported_user_id'] is None
+    assert e['owner_id'] not in by_customer.text
     # Companion side: derives the customer.
     by_companion = await client.post(
         '/api/v1/safety/reports',
@@ -187,7 +198,15 @@ async def test_booking_report_derives_the_counterparty_when_no_user_id_is_given(
         json={**body, 'booking_id': booking.json()['id']},
     )
     assert by_companion.status_code == 201, by_companion.text
-    assert by_companion.json()['reported_user_id'] == booking.json()['customer_id']
+    assert by_companion.json()['reported_user_id'] is None
+    async with e['app'].state.db_session_factory() as session:
+        for response, target in [(by_customer, e['owner_id']),
+                                 (by_companion, booking.json()['customer_id'])]:
+            record = await session.get(SafetyReport, UUID(response.json()['id']))
+            assert record.reported_user_id == UUID(target)
+    moderation = await client.get('/api/v1/admin/safety/reports', headers=e['admin'])
+    assert e['owner_id'] in moderation.text
+    assert booking.json()['customer_id'] in moderation.text
     # A non-participant cannot use someone else's booking.
     outsider = await client.post(
         '/api/v1/safety/reports',
@@ -197,6 +216,7 @@ async def test_booking_report_derives_the_counterparty_when_no_user_id_is_given(
     assert outsider.status_code in {403, 404}
     own = await client.get('/api/v1/safety/reports', headers=e['customer'])
     assert [r['category'] for r in own.json()] == ['no_show']
+    assert e['owner_id'] not in own.text
 
 
 @pytest.mark.asyncio
