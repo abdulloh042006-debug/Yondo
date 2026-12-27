@@ -4,7 +4,7 @@ import logging
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from yondo_api.companions.integrations import IdentityStatus
@@ -41,6 +41,30 @@ class DatabaseIdentityEligibility:
     async def get_status(self, session: AsyncSession, user_id: UUID) -> IdentityStatus:
         item = await latest(session, user_id, submitted_only=True)
         return _STATUS.get(item.status, IdentityStatus.UNKNOWN) if item else IdentityStatus.UNKNOWN
+
+    async def get_statuses(
+        self, session: AsyncSession, user_ids: list[UUID],
+    ) -> dict[UUID, IdentityStatus]:
+        """One read of the same latest submitted decision used by get_status, without images."""
+        if not user_ids:
+            return {}
+        item = IdentityVerification
+        ranked = (
+            select(
+                item.user_id,
+                item.status,
+                func.row_number().over(
+                    partition_by=item.user_id,
+                    order_by=(item.created_at.desc(), item.id.desc()),
+                ).label('rank'),
+            )
+            .where(item.user_id.in_(user_ids), item.status != VerificationStatus.DRAFT)
+            .subquery()
+        )
+        rows = await session.execute(
+            select(ranked.c.user_id, ranked.c.status).where(ranked.c.rank == 1)
+        )
+        return {uid: _STATUS.get(status, IdentityStatus.UNKNOWN) for uid, status in rows}
 
 
 async def erase_verification_images(

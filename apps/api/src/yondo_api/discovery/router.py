@@ -1,3 +1,4 @@
+from collections import defaultdict
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 from uuid import UUID
@@ -6,6 +7,7 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy import exists, func, or_, select
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import load_only, raiseload
 
 from yondo_api.account.deletion import pending_deletion_exists
 from yondo_api.api.errors import ApplicationError
@@ -14,7 +16,7 @@ from yondo_api.auth.dependencies import _bearer, get_authenticated_user
 from yondo_api.bookings.models import Booking, BookingStatus
 from yondo_api.companions import service as companion_service
 from yondo_api.companions.dependencies import Principal, Session
-from yondo_api.companions.integrations import IdentityEligibility
+from yondo_api.companions.integrations import IdentityEligibility, IdentityStatus
 from yondo_api.companions.models import (
     ApplicationStatus,
     CompanionApplication,
@@ -140,45 +142,75 @@ async def _stats(session, rows, viewer_id: UUID | None) -> dict[UUID, dict]:
     return stats
 
 
-async def _card(session, profile: CompanionProfile, user: User, stats: dict) -> CompanionCard:
-    services = list(
-        await session.scalars(
-            select(CompanionService)
-            .where(CompanionService.profile_id == profile.id)
-            .order_by(CompanionService.service_code)
+async def _cards(session, rows, stats: dict) -> list[CompanionCard]:
+    """Read services and undeleted media only for the selected page, preserving result order."""
+    if not rows:
+        return []
+    ids = [profile.id for profile, _ in rows]
+    services: dict[UUID, list[DiscoveryService]] = defaultdict(list)
+    photos: dict[UUID, list[DiscoveryPhoto]] = defaultdict(list)
+    for service in await session.scalars(
+        select(CompanionService)
+        .where(CompanionService.profile_id.in_(ids))
+        .order_by(CompanionService.profile_id, CompanionService.service_code)
+    ):
+        services[service.profile_id].append(DiscoveryService.model_validate(service))
+    for photo in await session.scalars(
+        select(CompanionPhoto)
+        .where(CompanionPhoto.profile_id.in_(ids), CompanionPhoto.deleted_at.is_(None))
+        .order_by(CompanionPhoto.profile_id, CompanionPhoto.position)
+    ):
+        photos[photo.profile_id].append(DiscoveryPhoto.model_validate(photo))
+    return [
+        CompanionCard(
+            **stats[profile.id],
+            id=profile.id,
+            display_name=profile.display_name,
+            bio=profile.bio,
+            age=current_age(user.date_of_birth, user.age),
+            gender=user.gender,
+            city=user.city,
+            languages=profile.languages,
+            interests=profile.interests,
+            services=services[profile.id],
+            photos=photos[profile.id],
         )
-    )
-    photos = list(
-        await session.scalars(
-            select(CompanionPhoto)
-            .where(CompanionPhoto.profile_id == profile.id, CompanionPhoto.deleted_at.is_(None))
-            .order_by(CompanionPhoto.position)
-        )
-    )
-    return CompanionCard(
-        **stats,
-        id=profile.id,
-        display_name=profile.display_name,
-        bio=profile.bio,
-        age=current_age(user.date_of_birth, user.age),
-        gender=user.gender,
-        city=user.city,
-        languages=profile.languages,
-        interests=profile.interests,
-        services=[DiscoveryService.model_validate(item) for item in services],
-        photos=[DiscoveryPhoto.model_validate(item) for item in photos],
-    )
+        for profile, user in rows
+    ]
 
 
 async def _visible_rows(request: Request, session, statement):
+    # Both callers start with _public_candidates, which already joins applications
+    # and roles. Avoid reloading private phone/password columns or one role per row.
+    statement = statement.add_columns(CompanionApplication.status, UserRole.role).options(
+        load_only(
+            User.id, User.account_status, User.age, User.date_of_birth, User.gender, User.city,
+        ),
+        raiseload(User.roles),
+    )
     rows = (await session.execute(statement)).all()
+    if not rows:
+        return []
     identity: IdentityEligibility = request.app.state.identity_eligibility
-    visible = []
-    for profile, user in rows:
-        status = await companion_service.companion_status(session, user, profile, identity)
-        if status.publicly_active:
-            visible.append((profile, user))
-    return visible
+    ids = [user.id for _, user, _, _ in rows]
+    try:
+        batch = getattr(identity, 'get_statuses', None)
+        statuses = await batch(session, ids) if batch is not None else {
+            uid: await identity.get_status(session, uid) for uid in ids
+        }
+        decisions = {
+            uid: IdentityStatus(statuses.get(uid, IdentityStatus.UNKNOWN)) for uid in ids
+        }
+    except Exception as exc:
+        raise ApplicationError(
+            'identity_status_unavailable', 'Identity eligibility is currently unavailable', 503,
+        ) from exc
+    return [
+        (profile, user) for profile, user, status, role in rows
+        if companion_service.eligibility(
+            user, profile, status, role == UserRoleType.COMPANION, decisions[user.id],
+        ).publicly_active
+    ]
 
 
 @router.get('/companions', response_model=DiscoveryPage)
@@ -297,7 +329,10 @@ async def search_companions(
     if interest:
         expected = interest.strip().casefold()
         rows = [(p, u) for p, u in rows if any(x.casefold() == expected for x in p.interests)]
-    stats = await _stats(session, rows, viewer.id if viewer else None)
+    # Only rating filters and non-default sort orders need all candidates' statistics.
+    needs_all = rating_min is not None or sort != 'default'
+    stats_rows = rows if needs_all else rows[offset:offset + limit]
+    stats = await _stats(session, stats_rows, viewer.id if viewer else None)
     if rating_min is not None:
         rows = [
             (p, u) for p, u in rows
@@ -316,10 +351,7 @@ async def search_companions(
 
         rows = sorted(rows, key=key)
     selected = rows[offset : offset + limit + 1]
-    cards = [
-        await _card(session, profile, user, stats[profile.id])
-        for profile, user in selected[:limit]
-    ]
+    cards = await _cards(session, selected[:limit], stats)
     return DiscoveryPage(items=cards, limit=limit, offset=offset, has_more=len(selected) > limit)
 
 
@@ -341,7 +373,7 @@ async def get_companion(profile_id: UUID, request: Request, session: Session, vi
     if not status.publicly_active:
         raise ApplicationError('companion_not_found', 'Companion not found', 404)
     stats = await _stats(session, [(profile, user)], viewer.id if viewer else None)
-    return await _card(session, profile, user, stats[profile.id])
+    return (await _cards(session, [(profile, user)], stats))[0]
 
 
 @router.get('/companions/{profile_id}/photos/{photo_id}/download', response_model=PhotoDownload)
@@ -403,11 +435,8 @@ async def list_favorites(request: Request, principal: Principal, session: Sessio
     )
     by_id = {profile.id: (profile, user) for profile, user in rows}
     stats = await _stats(session, rows, customer.id)
-    return [
-        await _card(session, *by_id[profile_id], stats[profile_id])
-        for profile_id in profile_ids
-        if profile_id in by_id
-    ]
+    ordered = [by_id[pid] for pid in profile_ids if pid in by_id]
+    return await _cards(session, ordered, stats)
 
 
 @router.put('/favorites/{profile_id}', response_model=FavoriteResponse, status_code=201)

@@ -155,19 +155,31 @@ async def companion_status(
             'Identity eligibility is currently unavailable',
             503,
         ) from exc
+    role = await session.get(UserRole, (user.id, UserRoleType.COMPANION))
+    return eligibility(user, profile, application.status, role is not None, identity_status)
+
+
+def eligibility(
+    user: User,
+    profile: CompanionProfile,
+    application_status: str,
+    has_role: bool,
+    identity_status: IdentityStatus,
+) -> CompanionStatus:
+    """Shared public visibility decision for single accounts and joined search results."""
     blockers = []
-    if application.status != ApplicationStatus.APPROVED:
+    if application_status != ApplicationStatus.APPROVED:
         blockers.append('application_not_approved')
     if profile.content_status != ContentStatus.APPROVED:
         blockers.append('content_not_approved')
     if user.account_status != AccountStatus.ACTIVE:
         blockers.append('account_not_active')
-    if await session.get(UserRole, (user.id, UserRoleType.COMPANION)) is None:
+    if not has_role:
         blockers.append('companion_role_required')
     if identity_status != IdentityStatus.VERIFIED:
         blockers.append('identity_not_verified')
     return CompanionStatus(
-        application_status=application.status,
+        application_status=application_status,
         content_status=profile.content_status,
         account_status=user.account_status,
         identity_status=identity_status,
