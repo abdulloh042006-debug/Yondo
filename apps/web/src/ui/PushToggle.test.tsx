@@ -48,6 +48,8 @@ beforeEach(() => {
   permission = 'default';
   subscription = null;
   localStorage.removeItem('yondo.push.device');
+  localStorage.removeItem('yondo.push.generation');
+  sessionStorage.removeItem('yondo.push.generation');
   get.mockResolvedValue({ web: { enabled: true, vapid_public_key: VAPID }, android: { enabled: false } });
   put.mockResolvedValue({ id: 'dev-1' });
   del.mockResolvedValue(undefined);
@@ -163,6 +165,7 @@ describe('Settings → Push bildirişnomalar (Web Push)', () => {
     permission = 'granted';
     localStorage.setItem('yondo.push.device', 'dev-9');
     await subscribe();
+    expect(await pushState()).toBe('on');
     del.mockRejectedValueOnce(new TypeError('offline'));
     await forgetPushDevice();
     expect(subscription!.unsubscribe).toHaveBeenCalledOnce();
@@ -241,6 +244,24 @@ describe('Settings → Push bildirişnomalar (Web Push)', () => {
     expect(subscribe).not.toHaveBeenCalled();
   });
 
+  it.each(['moved', 'replaced', 'unknown'])('protects another tab on expired-session cleanup (%s)', async (ownership) => {
+    install();
+    permission = 'granted';
+    localStorage.setItem('yondo.push.device', 'dev-9');
+    await subscribe();
+    if (ownership !== 'unknown') expect(await pushState()).toBe('on');
+    if (ownership === 'moved') {
+      get.mockRejectedValueOnce(new ApiError(404, 'push_device_not_found'));
+      expect(await pushState()).toBe('off');
+    } else if (ownership === 'replaced') {
+      localStorage.setItem('yondo.push.generation', 'another-tab');
+    }
+    await forgetPushDevice(true);
+    expect(subscription!.unsubscribe).not.toHaveBeenCalled();
+    expect(localStorage.getItem('yondo.push.device')).toBe('dev-9');
+    expect(del).not.toHaveBeenCalled();
+  });
+
   it('a hung unregister cannot strand the user in a signed-in session', async () => {
     vi.useFakeTimers();
     try {
@@ -248,6 +269,7 @@ describe('Settings → Push bildirişnomalar (Web Push)', () => {
       permission = 'granted';
       localStorage.setItem('yondo.push.device', 'dev-9');
       await subscribe();
+      expect(await pushState()).toBe('on');
       del.mockImplementationOnce(() => new Promise(() => {}));
       const done = forgetPushDevice();
       await vi.advanceTimersByTimeAsync(2500);

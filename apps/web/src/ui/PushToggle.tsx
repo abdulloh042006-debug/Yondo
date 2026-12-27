@@ -33,10 +33,15 @@ export function PushToggle() {
       if (live && request === revision.current) setState(next);
     };
     void check();
+    const sync = (event: StorageEvent) => {
+      if (!event.key || event.key.startsWith('yondo.push.')) void check();
+    };
+    window.addEventListener('storage', sync);
     window.addEventListener('focus', check);
     document.addEventListener('visibilitychange', check);
     return () => {
       live = false;
+      window.removeEventListener('storage', sync);
       window.removeEventListener('focus', check);
       document.removeEventListener('visibilitychange', check);
     };

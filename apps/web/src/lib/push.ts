@@ -9,6 +9,7 @@ import { bounded } from './session';
 export type PushState = 'unsupported' | 'ios-install' | 'denied' | 'off' | 'on' | 'unavailable';
 
 const DEVICE_KEY = 'yondo.push.device';
+const GENERATION_KEY = 'yondo.push.generation';
 const SW_URL = '/sw.js';
 
 type PushConfig = { web: { enabled: boolean; vapid_public_key: string | null }; android: { enabled: boolean } };
@@ -20,10 +21,37 @@ function storedDevice(): string | null {
     return null;
   }
 }
+function generation(): string | null {
+  try { return localStorage.getItem(GENERATION_KEY); } catch { return null; }
+}
+
+// A PUT for another account may reuse the same device id. Only the tab which
+// registered this generation or just verified it can clean it up offline.
+function rememberOwner(value: string | null) {
+  try {
+    if (value) sessionStorage.setItem(GENERATION_KEY, value);
+    else sessionStorage.removeItem(GENERATION_KEY);
+  } catch { /* no safe offline cleanup without a tab-local marker */ }
+}
+
+function ownsGeneration(value: string | null) {
+  try {
+    return !!value && value === generation() && value === sessionStorage.getItem(GENERATION_KEY);
+  } catch { return false; }
+}
+
 function storeDevice(id: string | null) {
   try {
-    if (id) localStorage.setItem(DEVICE_KEY, id);
-    else localStorage.removeItem(DEVICE_KEY);
+    rememberOwner(null);
+    if (id) {
+      const stamp = crypto.randomUUID();
+      localStorage.setItem(GENERATION_KEY, stamp);
+      localStorage.setItem(DEVICE_KEY, id);
+      rememberOwner(stamp);
+    } else {
+      localStorage.removeItem(DEVICE_KEY);
+      localStorage.removeItem(GENERATION_KEY);
+    }
   } catch {
     /* storage unavailable: the server copy is pruned when the browser drops the subscription */
   }
@@ -53,6 +81,8 @@ export async function pushState(): Promise<PushState> {
   if (Notification.permission === 'denied') return 'denied';
   const id = storedDevice();
   if (Notification.permission !== 'granted' || !id) return 'off';
+  const stamp = generation();
+  const version = tokens.version();
   try {
     return await bounded(async (signal) => {
       const sub = await (await registration())?.pushManager.getSubscription();
@@ -60,10 +90,15 @@ export async function pushState(): Promise<PushState> {
       // Browser storage is shared across tabs. The signed-in account might not own
       // this subscription any more, or the provider may have disabled it.
       await api.get(`/push/devices/${encodeURIComponent(id)}`, { signal });
-      return storedDevice() === id ? 'on' : 'off';
+      if (signal.aborted || version !== tokens.version() || storedDevice() !== id || generation() !== stamp) return 'off';
+      if (stamp) rememberOwner(stamp);
+      else storeDevice(id); // pre-marker registration, verified by the server
+      return 'on';
     }, 5000);
   } catch (e) {
-    return e instanceof ApiError && e.status === 404 ? 'off' : 'unavailable';
+    if (!(e instanceof ApiError) || e.status !== 404) return 'unavailable';
+    if (version === tokens.version() && generation() === stamp) rememberOwner(null);
+    return 'off';
   }
 }
 
@@ -117,7 +152,7 @@ async function unsubscribe() {
   if (supported()) {
     try {
       const sub = await (await registration())?.pushManager.getSubscription();
-      await sub?.unsubscribe();
+      if (!storedDevice()) await sub?.unsubscribe();
     } catch {
       /* the browser copy may already be gone */
     }
@@ -126,6 +161,7 @@ async function unsubscribe() {
 
 export async function disablePush(timeout = 10000): Promise<PushState> {
   const id = storedDevice();
+  const stamp = generation();
   // Keep the server ID on a transient failure so the next tap can retry the same deletion.
   if (id) {
     try {
@@ -133,10 +169,11 @@ export async function disablePush(timeout = 10000): Promise<PushState> {
     } catch (e) {
       if (!(e instanceof ApiError) || e.status !== 404) throw e;
       // A different account can now own the platform subscription. Leave it intact.
+      if (generation() === stamp) rememberOwner(null);
       return 'off';
     }
   }
-  if (storedDevice() === id) {
+  if (storedDevice() === id && generation() === stamp) {
     storeDevice(null);
     await bounded(unsubscribe, 1500).catch(() => {});
   }
@@ -148,6 +185,7 @@ export async function disablePush(timeout = 10000): Promise<PushState> {
 export async function forgetPushDevice(localOnly = false): Promise<void> {
   const id = storedDevice();
   if (!id) return;
+  const stamp = generation();
   const version = tokens.version();
   if (!localOnly) {
     try {
@@ -157,7 +195,7 @@ export async function forgetPushDevice(localOnly = false): Promise<void> {
       // If the server is unreachable, stop local delivery independently.
     }
   }
-  if (version === tokens.version() && storedDevice() === id) {
+  if (version === tokens.version() && storedDevice() === id && ownsGeneration(stamp)) {
     storeDevice(null);
     await bounded(unsubscribe, 1000).catch(() => {});
   }
