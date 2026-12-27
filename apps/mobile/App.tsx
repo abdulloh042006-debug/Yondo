@@ -27,7 +27,7 @@ import { AgeRestrictedScreen, DobStepScreen, PasswordSetupScreen } from './src/s
 import { NotificationsScreen } from './src/screens/Notifications';
 import { ProfileScreen } from './src/screens/Profile';
 import { SettingsScreen } from './src/screens/Settings';
-import { t, useLang, type LegalDoc } from './src/shared';
+import { t, useLang, validConsentList } from './src/shared';
 import { FONT, ThemeProvider, useTheme } from './src/theme';
 import { Button, ErrorText, H1, Loading, P, Row, Screen, TOUCH } from './src/ui';
 import { useResource } from './src/useResource';
@@ -216,12 +216,12 @@ function ConsentGate({ children }: { children: ReactNode }) {
   const [agree, setAgree] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string>();
-  const required = res.data?.required ?? [];
+  const required = res.data?.required;
   const setupFirst = user?.password_setup_required && res.error instanceof ApiError && res.error.status === 403
     && ['password_setup_required', 'date_of_birth_required'].includes(res.error.code);
   if (!check || setupFirst) return <>{children}</>;
   if (res.loading) return <Screen><Loading /></Screen>;
-  if (res.error || !Array.isArray(res.data?.required)) return (
+  if (res.error || !validConsentList(required)) return (
     <Screen>
       <ErrorText text={errorText(res.error)} />
       <Button label={t('common.retry')} onPress={res.reload} />
@@ -235,7 +235,7 @@ function ConsentGate({ children }: { children: ReactNode }) {
     setBusy(true);
     setErr(undefined);
     try {
-      await acceptLegal(required.map((r) => r.document as LegalDoc));
+      await acceptLegal(required.map((r) => r.document));
       res.reload();
     } catch (e) {
       setErr(errorText(e));

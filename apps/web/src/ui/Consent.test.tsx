@@ -33,3 +33,17 @@ it.each(['/terms', '/privacy', '/help'])('keeps %s reachable on a failed consent
   expect(screen.getByText('Private content')).toBeVisible();
   expect(get).not.toHaveBeenCalled();
 });
+
+it.each([
+  { required: '' },
+  { required: { length: 0 } },
+  { required: [null] },
+  { required: [{ document: 'other', version: 'draft' }] },
+  { required: [{ document: 'terms' }] },
+])('requires a valid document list before opening protected content (%j)', async (body) => {
+  get.mockResolvedValueOnce(body);
+  mount();
+  await screen.findByRole('alert');
+  expect(screen.queryByText('Private content')).toBeNull();
+  expect(screen.queryByRole('checkbox')).toBeNull();
+});
