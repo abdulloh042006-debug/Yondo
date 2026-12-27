@@ -3256,6 +3256,8 @@ export interface components {
         };
         /** AdminDeletionRead */
         AdminDeletionRead: {
+            /** Cancelled At */
+            cancelled_at: string | null;
             /** Completed At */
             completed_at: string | null;
             /**
@@ -5398,7 +5400,11 @@ export interface operations {
     };
     list_deletions_api_v1_admin_account_deletions_get: {
         parameters: {
-            query?: never;
+            query?: {
+                view?: ("pending" | "history") | null;
+                limit?: number;
+                offset?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -5412,6 +5418,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminDeletionRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

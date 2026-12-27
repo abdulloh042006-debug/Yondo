@@ -41,12 +41,14 @@ export function AdminLayout() {
   );
 }
 
-export function Pager({ offset, count, onChange }: { offset: number; count: number; onChange: (offset: number) => void }) {
+export function Pager({ offset, count, hasMore = count >= PAGE_SIZE, onChange }: {
+  offset: number; count: number; hasMore?: boolean; onChange: (offset: number) => void;
+}) {
   return (
     <div className="row" style={{ justifyContent: 'space-between' }}>
       <button className="btn sm ghost" disabled={offset === 0} onClick={() => onChange(Math.max(0, offset - PAGE_SIZE))}>{t('common.prev')}</button>
       <span className="hint">{count === 0 ? '—' : `${offset + 1}–${offset + count}`}</span>
-      <button className="btn sm ghost" disabled={count < PAGE_SIZE} onClick={() => onChange(offset + PAGE_SIZE)}>{t('common.next')}</button>
+      <button className="btn sm ghost" disabled={!hasMore} onClick={() => onChange(offset + PAGE_SIZE)}>{t('common.next')}</button>
     </div>
   );
 }
