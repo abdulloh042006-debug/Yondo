@@ -70,11 +70,21 @@ async def _participant(session: Session, booking: Booking, user_id: UUID) -> tup
     is_companion = profile_owner_id == user_id
     if not (is_customer or is_companion):
         raise ApplicationError('booking_not_found', 'Booking not found', 404)
-    user = await session.get(User, user_id)
-    if user is None or user.account_status != AccountStatus.ACTIVE:
-        raise ApplicationError('account_unavailable', 'The account is unavailable', 403)
     required_role = UserRoleType.CUSTOMER if is_customer else UserRoleType.COMPANION
-    if await session.get(UserRole, (user_id, required_role)) is None:
+    # Read current eligibility from the database, even when a long provider call
+    # released our transaction and the ORM identity map still holds the old user.
+    participant = (
+        await session.execute(
+            select(User.account_status, User.age_restricted_at, UserRole.role)
+            .outerjoin(UserRole, (UserRole.user_id == User.id) & (UserRole.role == required_role))
+            .where(User.id == user_id)
+        )
+    ).one_or_none()
+    if participant is None or participant.account_status != AccountStatus.ACTIVE:
+        raise ApplicationError('account_unavailable', 'The account is unavailable', 403)
+    if participant.age_restricted_at is not None:
+        raise ApplicationError('age_restricted', 'Yondo is only for people aged 18 and over', 403)
+    if participant.role is None:
         raise ApplicationError('account_role_required', 'The required account role is missing', 403)
     return is_customer, is_companion
 

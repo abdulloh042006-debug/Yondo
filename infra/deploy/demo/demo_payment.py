@@ -23,6 +23,7 @@ from sqlalchemy import select
 from yondo_api.api.errors import ApplicationError
 from yondo_api.bookings.expiry import is_stale
 from yondo_api.bookings.models import Booking, BookingStatus
+from yondo_api.bookings.router import _participant
 from yondo_api.companions.dependencies import Principal
 from yondo_api.payments.models import Payment, PaymentStatus
 from yondo_api.payments.provider import CheckoutSession, PaymentEvent
@@ -61,10 +62,14 @@ def install_demo_payment_routes(app: FastAPI, provider: DemoPaymentProvider) -> 
                 Payment.provider_reference == reference, Payment.customer_id == principal.user.id))
             if payment is None:
                 raise ApplicationError('payment_not_found', 'Payment not found', 404)
-            if payment.status == PaymentStatus.PENDING:
-                booking = await session.get(Booking, payment.booking_id)
-                if booking is None or booking.status != BookingStatus.ACCEPTED or is_stale(booking):
-                    raise ApplicationError('booking_not_payable', 'Booking is not payable', 409)
+            booking = await session.get(Booking, payment.booking_id)
+            if booking is None:
+                raise ApplicationError('payment_not_found', 'Payment not found', 404)
+            await _participant(session, booking, principal.user.id)
+            if payment.status == PaymentStatus.PENDING and (
+                booking.status != BookingStatus.ACCEPTED or is_stale(booking)
+            ):
+                raise ApplicationError('booking_not_payable', 'Booking is not payable', 409)
         return payment
 
     def view(payment: Payment, status: str | None = None) -> dict:

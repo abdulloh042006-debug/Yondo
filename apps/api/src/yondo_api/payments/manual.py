@@ -25,6 +25,7 @@ from yondo_api.admin.models import AdminAuditEvent
 from yondo_api.api.errors import ApplicationError
 from yondo_api.bookings.expiry import is_stale
 from yondo_api.bookings.models import Booking, BookingStatus
+from yondo_api.bookings.router import _participant
 from yondo_api.companions.dependencies import Admin, Principal, Session
 from yondo_api.companions.models import CompanionApplication, CompanionProfile
 from yondo_api.payments.models import Payment, PaymentEventReceipt, PaymentStatus
@@ -143,6 +144,7 @@ async def manual_payment(reference: str, request: Request, principal: Principal,
     if payment.customer_id != principal.user.id:
         raise ApplicationError('payment_not_found', 'Payment not found', 404)
     booking = await session.get(Booking, payment.booking_id)
+    await _participant(session, booking, principal.user.id)
     state = _state(payment, booking)
     return ManualPaymentRead(
         reference=reference,

@@ -460,3 +460,46 @@ async def test_another_checkout_must_not_claim_the_first_provider_reference(prep
     assert collision.status_code == 503
     assert first['checkout_url'] not in collision.text
     assert e['app'].state.payment_provider is provider
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('change', ['role', 'session', 'account'])
+async def test_checkout_rechecks_customer_authority_after_provider_io(prepared, change):
+    from sqlalchemy import delete, update
+
+    from yondo_api.models.auth import AuthSession
+    from yondo_api.models.user import AccountStatus, UserRole, UserRoleType
+
+    e = prepared
+    me = await e['client'].get('/api/v1/auth/me', headers=e['customer'])
+    customer_id = UUID(me.json()['id'])
+
+    class RevokingProvider(AttemptProvider):
+        async def create_checkout(self, **kwargs):
+            async with e['app'].state.db_session_factory() as session:
+                if change == 'role':
+                    await session.execute(
+                        delete(UserRole).where(
+                            UserRole.user_id == customer_id, UserRole.role == UserRoleType.CUSTOMER
+                        )
+                    )
+                elif change == 'session':
+                    await session.execute(
+                        update(AuthSession).where(AuthSession.user_id == customer_id)
+                        .values(revoked_at=func.now())
+                    )
+                else:
+                    await session.execute(
+                        update(User).where(User.id == customer_id)
+                        .values(account_status=AccountStatus.SUSPENDED)
+                    )
+                await session.commit()
+            return await super().create_checkout(**kwargs)
+
+    _, url = await payable(e, RevokingProvider())
+    denied = await attempt(e, url)
+    assert denied.status_code == (401 if change == 'session' else 403)
+    assert 'checkout_url' not in denied.text
+    async with e['app'].state.db_session_factory() as session:
+        payment = await session.scalar(select(Payment).where(Payment.customer_id == customer_id))
+        assert payment.provider_reference and payment.status == PaymentStatus.PENDING

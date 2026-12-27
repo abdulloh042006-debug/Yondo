@@ -12,6 +12,7 @@ from yondo_api.bookings.models import Booking, BookingStatus
 from yondo_api.bookings.router import _participant
 from yondo_api.chat.service import append_system_message, publish
 from yondo_api.companions.dependencies import Principal, Session
+from yondo_api.models.auth import AuthSession
 from yondo_api.notifications.service import enqueue_booking_notice
 from yondo_api.payments.models import Payment, PaymentEventReceipt, PaymentStatus
 from yondo_api.payments.provider import PaymentEvent
@@ -158,6 +159,23 @@ async def create_checkout(
         await session.commit()
         raise ApplicationError('booking_not_payable', 'Booking is not payable', 409)
     await refuse_if_expired(session, booking)
+    try:
+        active = await session.scalar(
+            select(AuthSession.id).where(
+                AuthSession.id == principal.session.id,
+                AuthSession.user_id == customer_id,
+                AuthSession.access_token_hash == principal.session.access_token_hash,
+                AuthSession.revoked_at.is_(None),
+                AuthSession.access_expires_at > datetime.now(UTC),
+            )
+        )
+        if active is None:
+            raise ApplicationError('invalid_access_token', 'The session has expired', 401)
+        await _participant(session, booking, customer_id)
+    except ApplicationError:
+        # Keep the bill identity for reconciliation. Never release the link to a revoked user.
+        await session.commit()
+        raise
     result = _read_payment(payment, can_pay=True)
     await session.commit()
     return result
