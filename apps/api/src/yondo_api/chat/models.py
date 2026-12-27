@@ -64,6 +64,10 @@ class ChatAccessTicket(TimestampMixin, Base):
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     booking_id: Mapped[UUID] = mapped_column(ForeignKey('bookings.id', ondelete='CASCADE'))
     user_id: Mapped[UUID] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'))
+    auth_session_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey('auth_sessions.id', ondelete='CASCADE', name='fk_chat_ticket_session'),
+        index=True,
+    )
     token_hash: Mapped[str] = mapped_column(String(64))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

@@ -6,11 +6,13 @@ from datetime import datetime, timedelta
 from uuid import UUID
 
 from fastapi import APIRouter, Query, Request, WebSocket, WebSocketDisconnect
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from yondo_api.api.errors import ApplicationError
 from yondo_api.bookings.models import Booking
-from yondo_api.bookings.router import _participant
+from yondo_api.bookings.router import _participant, visible_bookings
 from yondo_api.chat.models import ChatAccessTicket, ChatMessage, ChatReadCursor
 from yondo_api.chat.schemas import (
     ChatMessageResponse,
@@ -22,6 +24,7 @@ from yondo_api.chat.schemas import (
 from yondo_api.chat.service import booking_chat_enabled, now_utc, publish, ticket_digest
 from yondo_api.companions.dependencies import Principal, Session
 from yondo_api.companions.models import CompanionApplication, CompanionProfile
+from yondo_api.models.auth import AuthSession
 from yondo_api.notifications.service import enqueue_booking_notice
 
 router = APIRouter(prefix='/chat', tags=['booking chat'])
@@ -125,63 +128,47 @@ async def unread_count(booking_id: UUID, principal: Principal, session: Session)
 
 @router.get('/unread', response_model=list[ChatUnreadItem])
 async def all_unread(principal: Principal, session: Session):
-    companion_user_id = (
-        select(CompanionApplication.user_id)
-        .join(CompanionProfile, CompanionProfile.application_id == CompanionApplication.id)
-        .where(CompanionProfile.id == Booking.profile_id)
-        .scalar_subquery()
+    user_id = principal.user.id
+    query = (
+        select(Booking.id, func.count(ChatMessage.id))
+        .join(ChatMessage, ChatMessage.booking_id == Booking.id)
+        .outerjoin(
+            ChatReadCursor,
+            (ChatReadCursor.booking_id == Booking.id) & (ChatReadCursor.user_id == user_id),
+        )
+        .where(
+            await visible_bookings(session, principal.user),
+            ChatMessage.sender_id != user_id,
+            or_(
+                ChatReadCursor.id.is_(None),
+                ChatMessage.created_at > ChatReadCursor.last_read_at,
+            ),
+        )
+        .group_by(Booking.id)
+        .order_by(Booking.id)
     )
-    bookings = list(
-        await session.scalars(
-            select(Booking).where(
-                (Booking.customer_id == principal.user.id)
-                | (companion_user_id == principal.user.id)
-            )
-        )
-    )
-    result = []
-    for booking in bookings:
-        try:
-            await _participant(session, booking, principal.user.id)
-        except ApplicationError:
-            continue
-        cursor = await session.scalar(
-            select(ChatReadCursor).where(
-                ChatReadCursor.booking_id == booking.id,
-                ChatReadCursor.user_id == principal.user.id,
-            )
-        )
-        query = (
-            select(func.count())
-            .select_from(ChatMessage)
-            .where(
-                ChatMessage.booking_id == booking.id,
-                ChatMessage.sender_id != principal.user.id,
-            )
-        )
-        if cursor is not None:
-            query = query.where(ChatMessage.created_at > cursor.last_read_at)
-        count = await session.scalar(query)
-        if count:
-            result.append(ChatUnreadItem(booking_id=booking.id, unread_count=count))
-    return result
+    return [
+        ChatUnreadItem(booking_id=bid, unread_count=count)
+        for bid, count in await session.execute(query)
+    ]
 
 
 @router.post('/bookings/{booking_id}/read', response_model=ChatReadResult)
 async def mark_read(booking_id: UUID, principal: Principal, session: Session):
     await _booking(session, booking_id, principal.user.id)
     now = now_utc()
-    cursor = await session.scalar(
-        select(ChatReadCursor).where(
-            ChatReadCursor.booking_id == booking_id,
-            ChatReadCursor.user_id == principal.user.id,
+    # Concurrent tabs can both observe an empty cursor, or commit in reverse order.
+    insert = pg_insert if session.get_bind().dialect.name == 'postgresql' else sqlite_insert
+    statement = insert(ChatReadCursor).values(
+        booking_id=booking_id, user_id=principal.user.id, last_read_at=now
+    )
+    await session.execute(
+        statement.on_conflict_do_update(
+            index_elements=[ChatReadCursor.booking_id, ChatReadCursor.user_id],
+            set_={'last_read_at': now, 'updated_at': now},
+            where=ChatReadCursor.last_read_at < now,
         )
     )
-    if cursor is None:
-        cursor = ChatReadCursor(booking_id=booking_id, user_id=principal.user.id, last_read_at=now)
-        session.add(cursor)
-    else:
-        cursor.last_read_at = now
     await session.commit()
     return ChatReadResult(booking_id=booking_id, unread_count=0)
 
@@ -193,6 +180,7 @@ async def create_socket_ticket(booking_id: UUID, principal: Principal, session: 
     ticket = ChatAccessTicket(
         booking_id=booking_id,
         user_id=principal.user.id,
+        auth_session_id=principal.session.id,
         token_hash=ticket_digest(token),
         expires_at=now_utc() + timedelta(seconds=90),
     )
@@ -201,38 +189,59 @@ async def create_socket_ticket(booking_id: UUID, principal: Principal, session: 
     return ChatSocketTicket(ticket=token)
 
 
+async def _socket_allowed(
+    session: Session, booking_id: UUID, viewer: UUID, session_id: UUID
+) -> bool:
+    live = await session.scalar(
+        select(AuthSession.id).where(
+            AuthSession.id == session_id,
+            AuthSession.user_id == viewer,
+            AuthSession.revoked_at.is_(None),
+            AuthSession.access_expires_at > now_utc(),
+        )
+    )
+    if live is None:
+        return False
+    try:
+        await _booking(session, booking_id, viewer)
+    except ApplicationError:
+        return False
+    return True
+
+
 @router.websocket('/ws/{booking_id}')
 async def chat_socket(websocket: WebSocket, booking_id: UUID, ticket: str = Query(default='')):
     factory = websocket.app.state.db_session_factory
     async with factory() as session:
-        row = await session.scalar(
-            select(ChatAccessTicket)
+        now = now_utc()
+        # A single conditional write prevents two sockets redeeming the same ticket,
+        # including on SQLite, where SELECT FOR UPDATE would not acquire a row lock.
+        result = await session.execute(
+            update(ChatAccessTicket)
             .where(
                 ChatAccessTicket.booking_id == booking_id,
                 ChatAccessTicket.token_hash == ticket_digest(ticket),
+                ChatAccessTicket.auth_session_id.is_not(None),
                 ChatAccessTicket.consumed_at.is_(None),
-                ChatAccessTicket.expires_at > now_utc(),
+                ChatAccessTicket.expires_at > now,
             )
-            .with_for_update()
+            .values(consumed_at=now)
+            .returning(ChatAccessTicket.user_id, ChatAccessTicket.auth_session_id)
         )
+        row = result.one_or_none()
         if row is None:
             await websocket.close(code=4401)
             return
-        booking = await session.get(Booking, booking_id)
-        if booking is None:
-            await websocket.close(code=4403)
-            return
-        try:
-            await _participant(session, booking, row.user_id)
-        except ApplicationError:
-            await websocket.close(code=4403)
-            return
-        viewer = row.user_id
-        row.consumed_at = now_utc()
+        viewer, session_id = row
         await session.commit()
+        if not await _socket_allowed(session, booking_id, viewer, session_id):
+            await websocket.close(code=4403)
+            return
     await websocket.accept()
     channel = f'yondo:chat:{booking_id}'
     pubsub = websocket.app.state.redis.pubsub()
+    socket_task = redis_task = None
+    close_code = 1000
     try:
         await pubsub.subscribe(channel)
         socket_task = asyncio.create_task(websocket.receive_text())
@@ -244,15 +253,17 @@ async def chat_socket(websocket: WebSocket, booking_id: UUID, ticket: str = Quer
                 {socket_task, redis_task}, return_when=asyncio.FIRST_COMPLETED
             )
             if socket_task in done:
-                try:
-                    data = socket_task.result()
-                except WebSocketDisconnect:
-                    break
-                if data == 'ping':
+                if socket_task.result() == 'ping':
                     await websocket.send_text('pong')
                 socket_task = asyncio.create_task(websocket.receive_text())
             if redis_task in done:
                 item = redis_task.result()
+                # Check before each delivery and on idle Redis timeouts. Never hold
+                # a pooled database connection while waiting for network activity.
+                async with factory() as session:
+                    if not await _socket_allowed(session, booking_id, viewer, session_id):
+                        close_code = 4403
+                        break
                 if item and item.get('type') == 'message':
                     message = ChatMessageResponse.model_validate_json(item['data'], context=viewer)
                     if message.booking_id == booking_id:
@@ -263,12 +274,13 @@ async def chat_socket(websocket: WebSocket, booking_id: UUID, ticket: str = Quer
     except WebSocketDisconnect:
         pass
     finally:
-        for task in (locals().get('socket_task'), locals().get('redis_task')):
-            if task is not None and not task.done():
-                task.cancel()
+        tasks = [task for task in (socket_task, redis_task) if task is not None]
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
         await pubsub.unsubscribe(channel)
         await pubsub.aclose()
         try:
-            await websocket.close()
+            await websocket.close(code=close_code)
         except RuntimeError:
             pass
