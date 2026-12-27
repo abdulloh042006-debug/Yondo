@@ -23,14 +23,15 @@ function start(cmd, args, readyText) {
     const p = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], env });
     children.push(p);
     let buf = '';
+    const guard = setTimeout(() => reject(new Error(`timeout starting ${cmd}: ${buf.slice(-400)}`)), 180000);
     const onData = (d) => {
-      buf += d.toString();
-      if (buf.includes(readyText)) resolve(p);
+      buf = (buf + d.toString()).slice(-4096);
+      if (buf.includes(readyText)) { clearTimeout(guard); resolve(p); }
     };
     p.stdout.on('data', onData);
     p.stderr.on('data', onData);
     p.on('exit', (c) => reject(new Error(`${cmd} exited ${c}: ${buf.slice(-400)}`)));
-    setTimeout(() => reject(new Error(`timeout starting ${cmd}: ${buf.slice(-400)}`)), 60000);
+    p.once('exit', () => clearTimeout(guard));
   });
 }
 
@@ -117,6 +118,7 @@ try {
   };
   const ctx = async ({ intro = false, ...opts } = {}) => {
     const c = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'uz-UZ', ...opts });
+    c.setDefaultTimeout(60000);
     await c.addInitScript(() => {
       try {
         if (!localStorage.getItem('yondo.uzAlphabet')) localStorage.setItem('yondo.uzAlphabet', '2026');
@@ -1377,7 +1379,6 @@ try {
     let seen = false;
     new MutationObserver(() => {
       const on = !!document.getElementById('yi');
-      if (window.__yondoIntro?.app && window.__introApp === undefined) window.__introApp = performance.now() - window.__yondoIntro.t0;
       if (on) seen = true;
       else if (seen && window.__introGone === undefined) window.__introGone = performance.now() - window.__yondoIntro.t0;
     }).observe(document, { childList: true, subtree: true });
@@ -1397,6 +1398,7 @@ try {
     new MutationObserver(() => {
       const el = document.getElementById('yi');
       if (!el || !el.classList.contains('yi-land') || window.__exit) return;
+      window.__flight = performance.now() - window.__yondoIntro.t0;
       clearInterval(iv);
       const at = centre('.yi-sym'); // the flight is at its first instant
       for (const a of document.getAnimations()) if (a.effect?.target?.closest?.('#yi')) a.finish(); // ... and now at its end
@@ -1405,6 +1407,13 @@ try {
       const off = [a.left - b.left, a.top - b.top, a.width - b.width, a.height - b.height].map((v) => Math.round(Math.abs(v) * 10) / 10);
       window.__exit = { before, at, end: centre('.yi-sym'), logo: centre('.brand .brand-mark'), off };
     }).observe(document, { attributes: true, attributeFilter: ['class'], subtree: true });
+  };
+  // Preserve real CSS keyframes, network, mounting and layout. Stop only the
+  // JS clock while the test driver waits for the web bundle or axe to finish.
+  const holdClock = async (ip) => {
+    const now = Date.now();
+    await ip.clock.install({ time: now });
+    await ip.clock.pauseAt(now + 60000);
   };
   const yi = (p, mode) => p.locator(`html[data-intro=${mode}] #yi`);
   for (const [theme, viewport] of [['yondo', { width: 390, height: 844 }], ['yondo-tun', { width: 1280, height: 900 }]]) {
@@ -1417,9 +1426,10 @@ try {
       try {
         await ip.bringToFront(); // a page in the background draws no frames, and these steps look at animated state
         const release = await holdList(ip);
+        await holdClock(ip);
         await ip.goto(WEB, { waitUntil: 'commit' });
         await yi(ip, 'full').waitFor();
-        await ip.waitForFunction(() => window.__yondoIntro?.app === true); // the app has mounted underneath and taken over
+        await ip.waitForFunction(() => window.__yondoIntro?.app === true, null, { polling: 100 });
         const at = await ip.evaluate(() => ({
           inert: document.getElementById('root').inert,
           seen: localStorage.getItem('yondo.intro.v1'),
@@ -1433,11 +1443,10 @@ try {
         assert(at.theme === theme, `theme ${at.theme}`);
         assert(at.ground === (theme === 'yondo-tun' ? 'rgb(17, 17, 17)' : 'rgb(245, 242, 236)'), `ground colour ${at.ground}`);
         assert(at.buttons === 0 && at.message, 'no skip button and no fallback message');
-        // Start axe while the intro is visible. Waiting until after the slogan to begin
-        // the scan consumed the 6 s cap on software-rendered Chromium.
-        const scan = axeScan(ip, `opening animation [${theme}]`).catch((error) => error);
-        await ip.waitForTimeout(3300); // the 2.5 s piece is over and the list has still not arrived
-        await ip.waitForFunction(() => getComputedStyle(document.querySelector('.yi-slogan')).opacity === '1', null, { timeout: 3000 }).catch(() => {});
+        await ip.clock.runFor(48);
+        await ip.clock.fastForward(2652);
+        await ip.waitForFunction(() => getComputedStyle(document.querySelector('.yi-slogan')).opacity === '1',
+          null, { polling: 50 });
         const mid = await ip.evaluate(() => ({
           up: !!document.getElementById('yi') && !document.getElementById('yi').classList.contains('yi-land'),
           slogan: document.querySelector('.yi-slogan').textContent,
@@ -1449,12 +1458,21 @@ try {
         assert(mid.slogan === 'doim yoningda' && mid.said === '1', `slogan "${mid.slogan}" opacity ${mid.said}`);
         assert(mid.pulse, 'the slow pulse must run while it waits');
         assert(mid.logo === '0', 'the header logo waits while the flying mark is on its way');
-        await release();
-        // MutationObserver sees the transient class synchronously, even on a low-FPS tab.
-        await ip.waitForFunction(() => !!window.__exit, null, { timeout: 5000 });
-        const off = await ip.evaluate(() => window.__exit.off);
+        // axe schedules its own work on timers. Let that run, keeping the held
+        // request far enough from the cap to test readiness and not a timeout.
+        let scanned = false;
+        const scan = axeScan(ip, `opening animation [${theme}]`).catch((error) => error).finally(() => { scanned = true; });
+        for (let i = 0; !scanned && i < 80; i++) {
+          await ip.waitForTimeout(50);
+          await ip.clock.runFor(32);
+        }
         const violation = await scan;
         if (violation) throw violation;
+        assert(await ip.evaluate(() => document.getElementById('root').inert), 'keep the shell inert until the first response');
+        await release();
+        await ip.waitForFunction(() => !!window.__exit, null, { polling: 50 });
+        await ip.clock.resume();
+        const off = await ip.evaluate(() => window.__exit.off);
         assert(Math.max(...off) <= 1, `the mark must land exactly on the header logo, off by ${off.join('/')} px`);
         await ip.locator('#yi').waitFor({ state: 'detached', timeout: 3000 });
         await ip.waitForFunction(() => getComputedStyle(document.querySelector('.brand .brand-mark')).opacity === '1');
@@ -1474,16 +1492,33 @@ try {
     watch(ip, 'intro timing');
     try {
       await ip.bringToFront();
-      await ip.goto(WEB, { waitUntil: 'commit' });
-      await ip.waitForFunction(() => window.__introGone !== undefined, null, { timeout: 5000 });
-      // It may leave once the mark has formed (0.7 s) and the first list has arrived, whichever is later; the flight takes 0.62 s.
-      const q = await ip.evaluate(() => {
-        const list = performance.getEntriesByType('resource').find((r) => r.name.includes('/discovery/companions'));
-        return { gone: Math.round(window.__introGone), app: Math.round(window.__introApp), list: list ? Math.round(list.responseEnd - window.__yondoIntro.t0) : null };
+      // A CPU-bound runner can take longer to load the bundle than the entire intro.
+      // Keep the real API and DOM, control the clock for the two timing boundaries.
+      // The pulse, reduced motion and keyboard are tested separately.
+      await holdClock(ip);
+      await Promise.all([
+        ip.waitForResponse((r) => r.url().includes('/discovery/companions') && r.ok(), { timeout: 90000 }),
+        ip.goto(WEB, { waitUntil: 'commit' }),
+      ]);
+      await ip.locator('.grid-cards a').first().waitFor({ state: 'attached' });
+      // CSS animations use the compositor clock. Sample their real keyframes
+      // at the same point as the JS clock, before the mark starts sliding left.
+      await ip.evaluate(() => {
+        for (const a of document.getAnimations()) {
+          if (!a.effect?.target?.closest?.('#yi')) continue;
+          a.pause();
+          a.currentTime = 650;
+        }
       });
-      const due = Math.max(700, q.list ?? 0) + 620;
-      assert(q.list !== null && q.gone >= due - 100 && q.gone < due + 400, `quick start: gone after ${q.gone} ms, expected about ${due} ms (app took over at ${q.app} ms, list arrived at ${q.list} ms)`);
-      assert(q.gone < 2400, `quick start: ${q.gone} ms is not quick (list at ${q.list} ms)`);
+      await ip.clock.runFor(48); // let the two theme switch frames run
+      await ip.clock.fastForward(602);
+      assert(await ip.evaluate(() => !!document.getElementById('yi') && !window.__exit), 'the mark needs 700 ms to form');
+      await ip.clock.fastForward(55);
+      assert(await ip.evaluate(() => !!window.__exit), 'a ready list starts the flight as soon as the mark has formed');
+      await ip.clock.fastForward(620);
+      const q = await ip.evaluate(() => ({ flight: window.__flight, gone: window.__introGone }));
+      assert(q.flight >= 700 && q.flight <= 705 && q.gone - q.flight === 620,
+        `expected flight at 700–705 ms and a 620 ms exit; observed ${q.flight} and ${q.gone} ms`);
       // At this early exit the mark is still in the middle of the frame: the flight must start from there, not jump,
       // and still end exactly on the header logo.
       const x = await ip.evaluate(() => window.__exit);
@@ -1493,13 +1528,19 @@ try {
       assert(jump <= 6, `the mark jumped ${Math.round(jump)} px at the moment the exit started (x ${Math.round(x.before[0])} -> ${Math.round(x.at[0])})`);
       const miss = Math.max(Math.abs(x.end[0] - x.logo[0]), Math.abs(x.end[1] - x.logo[1]), Math.abs(x.end[2] - x.logo[2]));
       assert(miss <= 1.5, `an early exit must land on the header logo too, off by ${miss.toFixed(1)} px`);
+      await ip.clock.resume();
       await ip.getByText('DEMO Madina').first().click({ trial: true });
-
-      await ip.evaluate(() => localStorage.removeItem('yondo.intro.v1')); // a first visit again, this time the list never answers
+      await ip.clock.pauseAt((await ip.evaluate(() => Date.now())) + 60000);
+      await ip.evaluate(() => localStorage.removeItem('yondo.intro.v1'));
       const release = await holdList(ip);
       await ip.goto(WEB, { waitUntil: 'commit' });
       await yi(ip, 'full').waitFor();
-      await ip.waitForFunction(() => window.__introGone !== undefined, null, { timeout: 9000 });
+      await ip.waitForFunction(() => window.__yondoIntro?.app === true, null, { polling: 100 });
+      await ip.clock.fastForward(5900);
+      assert(await ip.evaluate(() => !window.__exit && document.getElementById('root').inert), 'the overlay must stay until the cap');
+      await ip.clock.fastForward(105);
+      await ip.clock.fastForward(620);
+      await ip.clock.resume();
       const slow = await ip.evaluate(() => window.__introGone);
       assert(slow >= 6000 && slow < 7600, `no answer: gone after ${Math.round(slow)} ms (cap 6 s + flight)`);
       await ip.locator('.skeleton').first().waitFor(); // the page shows its own loading state

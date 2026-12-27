@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { api, ApiError, type Schemas } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
@@ -240,7 +240,7 @@ function Results({ params, view, resumeId, signedIn, hasFilters, onClear }: { pa
   // Signed in: the token is sent so each card carries `liked_by_me`; discovery stays public otherwise.
   const first = useResource((signal) => api.get<Page>('/discovery/companions', { query: { ...base, offset: 0 }, anonymous: !signedIn, signal }), []);
   // The opening animation leaves when the first list has arrived or failed; pictures are not waited for.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!first.loading) introReady();
   }, [first.loading]);
   const [extra, setExtra] = useState<Page['items']>([]);
