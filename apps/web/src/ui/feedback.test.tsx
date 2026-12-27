@@ -48,3 +48,17 @@ describe('ErrorState', () => {
     expect(retry).toHaveBeenCalled();
   });
 });
+
+it('keeps an in-flight irreversible confirmation open until the server responds', async () => {
+  let finish!: () => void;
+  const onClose = vi.fn();
+  const pending = new Promise<void>((resolve) => { finish = resolve; });
+  render(<ConfirmDialog open title="Confirm" body="Check" confirmLabel="Submit" onConfirm={() => pending} onClose={onClose} />);
+  await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+  await userEvent.keyboard('{Escape}');
+  expect(onClose).not.toHaveBeenCalled();
+  finish();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Submit' })).toBeEnabled());
+  await userEvent.keyboard('{Escape}');
+  expect(onClose).toHaveBeenCalledTimes(1);
+});

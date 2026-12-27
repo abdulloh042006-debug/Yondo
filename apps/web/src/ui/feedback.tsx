@@ -4,6 +4,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffectEvent,
   useEffect,
   useId,
   useMemo,
@@ -80,26 +81,40 @@ export function Dialog({
   const titleId = useId();
   // prefers-reduced-motion: the dialog only fades, it does not slide or scale.
   const still = useReducedMotion();
+  // Inline onClose callbacks change on every keystroke. Only a genuine
+  // open/close should move focus or lock scrolling.
+  const close = useEffectEvent(onClose);
   useEffect(() => {
-    if (!open) return;
-    const previous = document.activeElement as HTMLElement | null;
     const root = ref.current;
-    const focusables = () =>
-      Array.from(
-        root?.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])') ?? [],
-      ).filter((el) => !el.hasAttribute('disabled'));
-    (focusables()[0] ?? root)?.focus();
+    if (!open || !root) return;
+    const previous = document.activeElement;
+    const app = document.getElementById('root');
+    const wasInert = app?.hasAttribute('inert');
+    app?.setAttribute('inert', '');
+    root.removeAttribute('inert');
+    const focusables = () => Array.from(
+      root.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, [tabindex]'),
+    ).filter((el) => {
+      if (el.tabIndex < 0 || el.matches(':disabled, input[type=hidden]') || el.closest('[inert], [hidden]')) return false;
+      const style = getComputedStyle(el);
+      return style.visibility !== 'hidden' && style.display !== 'none' && (!el.checkVisibility || el.checkVisibility());
+    });
+    (focusables()[0] ?? root).focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.preventDefault();
         e.stopPropagation();
-        onClose();
+        close();
       }
       if (e.key === 'Tab') {
         const list = focusables();
-        if (!list.length) return;
+        if (!list.length) { e.preventDefault(); root.focus(); return; }
         const first = list[0];
         const last = list[list.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
+        if (!list.includes(document.activeElement as HTMLElement)) {
+          e.preventDefault();
+          (e.shiftKey ? last : first).focus();
+        } else if (e.shiftKey && document.activeElement === first) {
           e.preventDefault();
           last.focus();
         } else if (!e.shiftKey && document.activeElement === last) {
@@ -114,9 +129,12 @@ export function Dialog({
     return () => {
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = prevOverflow;
-      previous?.focus?.();
+      // An exiting AnimatePresence subtree can outlive the close event.
+      root.setAttribute('inert', '');
+      if (!wasInert) app?.removeAttribute('inert');
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
     };
-  }, [open, onClose]);
+  }, [open]);
   // Portal: an ancestor with a filter/backdrop-filter/transform (glass top bar, page transition) would
   // otherwise become the containing block of this `position: fixed` overlay and clip the dialog.
   return createPortal(
@@ -164,26 +182,30 @@ interface ConfirmProps {
 
 export function ConfirmDialog({ open, ...props }: ConfirmProps & { open: boolean }) {
   // The body mounts fresh each time the dialog opens, so reason/error never leak between uses.
+  const [busy, setBusy] = useState(false);
   return (
-    <Dialog open={open} title={props.title} onClose={props.onClose}>
-      <ConfirmBody {...props} />
+    <Dialog open={open} title={props.title} onClose={() => { if (!busy) props.onClose(); }}>
+      <ConfirmBody {...props} busy={busy} setBusy={setBusy} />
     </Dialog>
   );
 }
 
-function ConfirmBody({ body, confirmLabel, danger, reason, onConfirm, onClose }: ConfirmProps) {
+function ConfirmBody({
+  body, confirmLabel, danger, reason, onConfirm, onClose, busy, setBusy,
+}: ConfirmProps & { busy: boolean; setBusy: (value: boolean) => void }) {
   const rid = useId();
   const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const tooShort = reason ? text.trim().length < reason.min : false;
   const submit = async () => {
+    if (busy || tooShort) return;
     setBusy(true);
     setError(undefined);
     try {
       await onConfirm(text.trim());
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('common.unexpected'));
+    } finally {
       setBusy(false);
     }
   };
@@ -197,6 +219,7 @@ function ConfirmBody({ body, confirmLabel, danger, reason, onConfirm, onClose }:
             id={`${rid}-r`}
             className="input"
             value={text}
+            disabled={busy}
             maxLength={reason.max}
             onChange={(e) => setText(e.target.value)}
             aria-invalid={text.length > 0 && tooShort}

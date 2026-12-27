@@ -7,75 +7,71 @@ interface Common {
   error?: string;
 }
 
-/** `live`: a polite status line under the field (e.g. "username available"), tied to it like the hint. */
+type Control = Common & {
+  id?: string;
+  'aria-describedby'?: string;
+  'aria-invalid'?: React.AriaAttributes['aria-invalid'];
+  className?: string;
+};
+
+function useControl(props: Control, live?: ReactNode) {
+  const autoId = useId();
+  const id = props.id ?? autoId;
+  const { error, hint } = props;
+  const descriptions = [
+    props['aria-describedby'],
+    error || hint ? `${id}-description` : null,
+    live !== undefined ? `${id}-status` : null,
+  ].filter(Boolean);
+  return {
+    label: <label htmlFor={id}>{props.label}</label>,
+    attributes: {
+      id,
+      className: ['input', props.className].filter(Boolean).join(' '),
+      'aria-invalid': error ? true : (props['aria-invalid'] ?? false),
+      'aria-describedby': descriptions.join(' ') || undefined,
+    },
+    feedback: <>
+      {live !== undefined && <span id={`${id}-status`} role="status" className="hint">{live}</span>}
+      {error ? (
+        <span id={`${id}-description`} className="err" role="alert">{error}</span>
+      ) : hint ? (
+        <span id={`${id}-description`} className="hint">{hint}</span>
+      ) : null}
+    </>,
+  };
+}
+
+/** `live`: a polite status line under the field, e.g. username availability. */
 export function Field({ label, hint, error, live, ...rest }: Common & { live?: ReactNode } & InputHTMLAttributes<HTMLInputElement>) {
-  const id = useId();
-  const described = [error ? `${id}-e` : hint ? `${id}-h` : null, live !== undefined ? `${id}-s` : null].filter(Boolean).join(' ');
+  const control = useControl({ label, hint, error, ...rest }, live);
   return (
     <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <input
-        id={id}
-        className="input"
-        aria-invalid={!!error}
-        aria-describedby={described || undefined}
-        {...rest}
-      />
-      {live !== undefined && (
-        <span id={`${id}-s`} role="status" className="hint">
-          {live}
-        </span>
-      )}
-      {error ? (
-        <span id={`${id}-e`} className="err" role="alert">
-          {error}
-        </span>
-      ) : (
-        hint && (
-          <span id={`${id}-h`} className="hint">
-            {hint}
-          </span>
-        )
-      )}
+      {control.label}
+      <input {...rest} {...control.attributes} />
+      {control.feedback}
     </div>
   );
 }
 
 export function TextArea({ label, hint, error, ...rest }: Common & TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  const id = useId();
+  const control = useControl({ label, hint, error, ...rest });
   return (
     <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <textarea id={id} className="input" aria-invalid={!!error} {...rest} />
-      {error ? (
-        <span className="err" role="alert">
-          {error}
-        </span>
-      ) : (
-        hint && <span className="hint">{hint}</span>
-      )}
+      {control.label}
+      <textarea {...rest} {...control.attributes} />
+      {control.feedback}
     </div>
   );
 }
 
-export function Select({
-  label,
-  error,
-  children,
-  ...rest
-}: Common & React.SelectHTMLAttributes<HTMLSelectElement>) {
-  const id = useId();
+export function Select({ label, hint, error, children, ...rest }: Common & React.SelectHTMLAttributes<HTMLSelectElement>) {
+  const control = useControl({ label, hint, error, ...rest });
   return (
     <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <select id={id} className="input" aria-invalid={!!error} {...rest}>
-        {children}
-      </select>
-      {error && (
-        <span className="err" role="alert">
-          {error}
-        </span>
-      )}
+      {control.label}
+      <select {...rest} {...control.attributes}>{children}</select>
+      {control.feedback}
     </div>
   );
 }

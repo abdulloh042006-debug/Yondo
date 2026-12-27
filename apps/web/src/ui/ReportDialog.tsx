@@ -38,7 +38,7 @@ export function ReportDialog({ bookingId, aboutCompanion, onClose }: { bookingId
   };
 
   return (
-    <Dialog open title={t('reportForm.action')} onClose={onClose}>
+    <Dialog open title={t('reportForm.action')} onClose={busy ? () => {} : onClose}>
       <form className="stack" onSubmit={submit} noValidate>
         <p className="muted">{aboutCompanion ? t('reportForm.aboutCompanion') : t('reportForm.aboutCustomer')}</p>
         <Select label={t('reportForm.category')} value={category} onChange={(e) => setCategory(e.target.value as Category)}>
@@ -58,7 +58,7 @@ export function ReportDialog({ bookingId, aboutCompanion, onClose }: { bookingId
         {err && !Object.keys(err.fields).length && <p className="err" role="alert">{err.message}</p>}
         <div className="row">
           <button className="btn" disabled={busy}>{busy && <span className="spinner" aria-hidden="true" />}{t('reportForm.send')}</button>
-          <button type="button" className="btn ghost" onClick={onClose}>{t('common.cancel')}</button>
+          <button type="button" className="btn ghost" onClick={onClose} disabled={busy}>{t('common.cancel')}</button>
         </div>
       </form>
     </Dialog>
