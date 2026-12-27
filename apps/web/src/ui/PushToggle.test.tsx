@@ -9,6 +9,7 @@ vi.mock('../api/client', async (orig) => {
   const real = await orig<typeof import('../api/client')>();
   return { ...real, api: { ...real.api, get, put, del } };
 });
+import { ApiError, tokens } from '../api/client';
 import { t } from '../i18n';
 import { forgetPushDevice, pushState } from '../lib/push';
 import { PushToggle } from './PushToggle';
@@ -91,7 +92,7 @@ describe('Settings → Push bildirişnomalar (Web Push)', () => {
       endpoint: 'https://fcm.googleapis.com/fcm/send/abc',
       p256dh: 'P'.repeat(87),
       auth: 'A'.repeat(22),
-    });
+    }, expect.objectContaining({ signal: expect.any(AbortSignal) }));
     expect(toggle()).toBeChecked();
     expect(localStorage.getItem('yondo.push.device')).toBe('dev-1');
   });
@@ -106,7 +107,7 @@ describe('Settings → Push bildirişnomalar (Web Push)', () => {
     await userEvent.click(toggle());
     await screen.findByText(t('push.state.off'));
     expect(sub.unsubscribe).toHaveBeenCalled();
-    expect(del).toHaveBeenCalledWith('/push/devices/dev-1');
+    expect(del).toHaveBeenCalledWith('/push/devices/dev-1', expect.objectContaining({ signal: expect.any(AbortSignal) }));
     expect(localStorage.getItem('yondo.push.device')).toBeNull();
   });
 
@@ -211,7 +212,48 @@ describe('Settings → Push bildirişnomalar (Web Push)', () => {
     await subscribe();
     expect(await pushState()).toBe('on');
     await forgetPushDevice();
-    expect(del).toHaveBeenCalledWith('/push/devices/dev-9');
+    expect(del).toHaveBeenCalledWith('/push/devices/dev-9', expect.objectContaining({ signal: expect.any(AbortSignal) }));
     await waitFor(() => expect(localStorage.getItem('yondo.push.device')).toBeNull());
+  });
+
+  it('does not claim or unsubscribe a browser now registered to a different account', async () => {
+    install();
+    permission = 'granted';
+    localStorage.setItem('yondo.push.device', 'dev-9');
+    await subscribe();
+    get.mockRejectedValueOnce(new ApiError(404, 'push_device_not_found'));
+    expect(await pushState()).toBe('off');
+    del.mockRejectedValueOnce(new ApiError(404, 'push_device_not_found'));
+    await forgetPushDevice();
+    expect(subscription!.unsubscribe).not.toHaveBeenCalled();
+  });
+
+  it('does not register when the account changes during the permission prompt', async () => {
+    install();
+    requestPermission.mockImplementationOnce(async () => {
+      tokens.clear();
+      return 'granted';
+    });
+    render(<PushToggle />);
+    await screen.findByText(t('push.state.off'));
+    await userEvent.click(toggle());
+    expect(put).not.toHaveBeenCalled();
+    expect(subscribe).not.toHaveBeenCalled();
+  });
+
+  it('a hung unregister cannot strand the user in a signed-in session', async () => {
+    vi.useFakeTimers();
+    try {
+      install();
+      permission = 'granted';
+      localStorage.setItem('yondo.push.device', 'dev-9');
+      await subscribe();
+      del.mockImplementationOnce(() => new Promise(() => {}));
+      const done = forgetPushDevice();
+      await vi.advanceTimersByTimeAsync(2500);
+      await done;
+      expect(localStorage.getItem('yondo.push.device')).toBeNull();
+      expect(subscription!.unsubscribe).toHaveBeenCalledOnce();
+    } finally { vi.useRealTimers(); }
   });
 });

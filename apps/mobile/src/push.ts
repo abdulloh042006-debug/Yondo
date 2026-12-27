@@ -7,7 +7,8 @@
  * not set up, and nothing else breaks. iOS push is out of scope (paid Apple account + iOS build).
  */
 import { Linking, Platform } from 'react-native';
-import { api, ApiError } from './api';
+import { api, ApiError, tokens } from './api';
+import { bounded } from '../../web/src/lib/session';
 import { getItem, setItem } from './storage';
 
 export type PushState = 'unsupported' | 'unavailable' | 'denied' | 'off' | 'on';
@@ -20,6 +21,7 @@ type Perm = { status: 'granted' | 'denied' | 'undetermined'; canAskAgain?: boole
 export interface NativePush {
   getPermissionsAsync(): Promise<Perm>;
   requestPermissionsAsync(): Promise<Perm>;
+  unregisterForNotificationsAsync?(): Promise<void>;
   getDevicePushTokenAsync(): Promise<{ type: string; data: string }>;
   setNotificationChannelAsync(id: string, channel: Record<string, unknown>): Promise<unknown>;
 }
@@ -35,7 +37,7 @@ export function native(): NativePush | null {
 
 async function serverAndroidEnabled(): Promise<boolean> {
   try {
-    return (await api.get<PushConfig>('/push/config', { anonymous: true })).android.enabled;
+    return (await bounded((signal) => api.get<PushConfig>('/push/config', { anonymous: true, signal }), 8000)).android.enabled;
   } catch {
     return false;
   }
@@ -45,9 +47,21 @@ export async function pushState(): Promise<PushState> {
   const n = native();
   if (!n) return 'unsupported';
   if (!(await serverAndroidEnabled())) return 'unavailable';
-  const perm = await n.getPermissionsAsync();
+  const perm = await bounded(() => n.getPermissionsAsync(), 5000);
   if (perm.status === 'denied' && perm.canAskAgain === false) return 'denied';
-  return perm.status === 'granted' && (await getItem(DEVICE_KEY, 'pref')) ? 'on' : 'off';
+  const id = await getItem(DEVICE_KEY, 'pref');
+  if (perm.status !== 'granted' || !id) return 'off';
+  return await ownsDevice(id) ? 'on' : 'off';
+}
+
+async function ownsDevice(id: string): Promise<boolean> {
+  try {
+    await bounded((signal) => api.get(`/push/devices/${encodeURIComponent(id)}`, { signal }), 5000);
+    return true;
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return false;
+    throw e;
+  }
 }
 
 /** Android 8+ needs a channel before the first notification; created before the permission prompt (Android 13+). */
@@ -63,41 +77,50 @@ async function ensureChannel(n: NativePush) {
 
 /** "Yoqish": MUST follow a tap. */
 export async function enablePush(): Promise<PushState> {
+  const version = tokens.version();
   await setItem(OFFERED_KEY, '1', 'pref');
   const n = native();
   if (!n) return 'unsupported';
   if (!(await serverAndroidEnabled())) return 'unavailable';
-  await ensureChannel(n);
-  let perm = await n.getPermissionsAsync();
+  await bounded(() => ensureChannel(n), 5000);
+  let perm = await bounded(() => n.getPermissionsAsync(), 5000);
+  if (version !== tokens.version()) return 'off';
   if (perm.status !== 'granted') perm = await n.requestPermissionsAsync();
   if (perm.status !== 'granted') return 'denied';
   let token: string;
   try {
-    token = (await n.getDevicePushTokenAsync()).data;
+    token = (await bounded(() => n.getDevicePushTokenAsync(), 20000)).data;
   } catch {
     return 'unavailable'; // e.g. an APK built without google-services.json
   }
-  const device = await api.put<{ id: string }>('/push/devices', { platform: 'android', token });
+  if (tokens.version() !== version) return 'off';
+  const device = await bounded((signal) => api.put<{ id: string }>('/push/devices', { platform: 'android', token }, { signal }), 10000);
+  if (tokens.version() !== version) return 'off';
   await setItem(DEVICE_KEY, device.id, 'pref');
   return 'on';
 }
 
 /** A refreshed FCM token replaces the old one on the server (only while push is on). */
 export async function refreshToken(token: string): Promise<void> {
-  if (!(await getItem(DEVICE_KEY, 'pref'))) return;
+  const version = tokens.version();
+  const id = await getItem(DEVICE_KEY, 'pref');
+  if (!id) return;
   try {
-    const device = await api.put<{ id: string }>('/push/devices', { platform: 'android', token });
+    if (!(await ownsDevice(id)) || tokens.version() !== version) return;
+    const device = await bounded((signal) => api.put<{ id: string }>('/push/devices', { platform: 'android', token }, { signal }), 10000);
+    if (tokens.version() !== version || (await getItem(DEVICE_KEY, 'pref')) !== id) return;
     await setItem(DEVICE_KEY, device.id, 'pref');
+    if (device.id !== id) await api.del(`/push/devices/${encodeURIComponent(id)}`);
   } catch {
     /* retried at the next token change or by turning the switch off/on */
   }
 }
 
-export async function disablePush(): Promise<PushState> {
+export async function disablePush(timeout = 10000): Promise<PushState> {
   const id = await getItem(DEVICE_KEY, 'pref');
   if (id) {
     try {
-      await api.del(`/push/devices/${id}`);
+      await bounded((signal) => api.del(`/push/devices/${encodeURIComponent(id)}`, { signal }), timeout);
     } catch (e) {
       if (!(e instanceof ApiError) || e.status !== 404) throw e;
     }
@@ -108,11 +131,23 @@ export async function disablePush(): Promise<PushState> {
 }
 
 /** Sign-out: this phone stops receiving the account's pushes. Best effort, never blocks sign-out. */
-export async function forgetPushDevice(): Promise<void> {
-  try {
-    if (await getItem(DEVICE_KEY, 'pref')) await disablePush();
-  } catch {
-    await setItem(DEVICE_KEY, null, 'pref');
+export async function forgetPushDevice(localOnly = false): Promise<void> {
+  const id = await getItem(DEVICE_KEY, 'pref');
+  if (!id) return;
+  const version = tokens.version();
+  if (!localOnly) {
+    try {
+      await disablePush(1800);
+      return;
+    } catch {
+      // Stop native delivery if the registration cannot be deleted while offline.
+    }
+  }
+  if (tokens.version() !== version || (await getItem(DEVICE_KEY, 'pref')) !== id) return;
+  await setItem(DEVICE_KEY, null, 'pref');
+  const n = native();
+  if (n?.unregisterForNotificationsAsync) {
+    await bounded(() => n.unregisterForNotificationsAsync!(), 1000).catch(() => {});
   }
 }
 

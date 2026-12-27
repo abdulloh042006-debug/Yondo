@@ -29,7 +29,7 @@ export function PushToggle() {
       // override a tap, including focus returning from the native permission prompt.
       if (changing.current || document.hidden) return;
       const request = ++revision.current;
-      const next = await pushState().catch(() => 'off' as const);
+      const next = await pushState().catch(() => 'unavailable' as const);
       if (live && request === revision.current) setState(next);
     };
     void check();

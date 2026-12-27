@@ -1,3 +1,4 @@
+import { sessionClient, type TokenPair } from '../lib/session';
 import { t } from '../i18n';
 import { messageFor } from '../lib/messages';
 import type { components } from './schema';
@@ -50,50 +51,22 @@ function write(key: string, value: string | null): void {
   }
 }
 
-type Listener = () => void;
-const expiredListeners = new Set<Listener>();
-export const onSessionExpired = (fn: Listener): (() => void) => {
-  expiredListeners.add(fn);
-  return () => expiredListeners.delete(fn);
-};
+const session = sessionClient(BASE, {
+  access: () => read(ACCESS),
+  refresh: () => read(REFRESH),
+  save(pair) {
+    write(ACCESS, pair?.access_token ?? null);
+    write(REFRESH, pair?.refresh_token ?? null);
+  },
+}, (status, code) => new ApiError(status, code));
+export const onSessionExpired = session.onSessionExpired;
 
 export const tokens = {
   has: (): boolean => read(ACCESS) !== null,
-  set(pair: { access_token: string; refresh_token: string }) {
-    write(ACCESS, pair.access_token);
-    write(REFRESH, pair.refresh_token);
-  },
-  clear() {
-    write(ACCESS, null);
-    write(REFRESH, null);
-  },
+  version: session.version,
+  set(pair: TokenPair) { session.replace(pair); },
+  clear() { session.replace(null); },
 };
-
-/** 401 codes about the request's own credentials (a wrong password, a rejected provider token), not the session. */
-const REQUEST_401 = new Set(['invalid_credentials', 'social_token_invalid', 'social_code_invalid']);
-
-let refreshing: Promise<boolean> | null = null;
-async function refresh(): Promise<boolean> {
-  const token = read(REFRESH);
-  if (!token) return false;
-  refreshing ??= (async () => {
-    try {
-      const res = await fetch(`${BASE}/auth/refresh`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refresh_token: token }),
-      });
-      if (!res.ok) return false;
-      tokens.set((await res.json()) as Schemas['TokenResponse']);
-      return true;
-    } catch {
-      return false;
-    } finally {
-      queueMicrotask(() => (refreshing = null));
-    }
-  })();
-  return refreshing;
-}
 
 export interface RequestOptions {
   body?: unknown;
@@ -120,9 +93,8 @@ export async function request<T>(method: string, path: string, opts: RequestOpti
   for (const [k, v] of Object.entries(opts.query ?? {})) {
     if (v !== null && v !== undefined && v !== '') url.searchParams.set(k, String(v));
   }
-  const send = async (): Promise<Response> => {
+  const send = async (access: string | null): Promise<Response> => {
     const headers: Record<string, string> = { Accept: 'application/json', ...opts.headers };
-    const access = opts.anonymous ? null : read(ACCESS);
     if (access) headers.Authorization = `Bearer ${access}`;
     if (opts.raw) headers['Content-Type'] = opts.raw.type;
     else if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
@@ -138,17 +110,8 @@ export async function request<T>(method: string, path: string, opts: RequestOpti
       throw new ApiError(0, 'network_error');
     }
   };
-  let res = await send();
-  // A 401 about the request itself (a wrong current password: invalid_credentials) is not about the session:
-  // it must neither refresh nor sign the user out. Branch on the code, never the message.
-  const sessionProblem = res.status === 401 && !REQUEST_401.has((await res.clone().json().catch(() => null))?.code);
-  if (sessionProblem && !opts.anonymous && read(REFRESH)) {
-    if (await refresh()) res = await send();
-    if (res.status === 401) {
-      tokens.clear();
-      expiredListeners.forEach((fn) => fn());
-    }
-  }
+  const version = session.version();
+  const res = opts.anonymous ? await send(null) : await session.sendAuthorized(send, opts.signal);
   if (res.status === 204) return undefined as T;
   let payload: unknown = null;
   try {
@@ -156,6 +119,7 @@ export async function request<T>(method: string, path: string, opts: RequestOpti
   } catch {
     /* non-JSON bodies (proxy errors) fall through to the status mapping */
   }
+  if (!opts.anonymous && version !== session.version() && res.ok) throw new ApiError(401, 'invalid_access_token');
   if (!res.ok) {
     const p = payload as { code?: string; request_id?: string } | null;
     throw new ApiError(res.status, p?.code ?? `http_${res.status}`, p?.request_id, toFieldErrors(payload));

@@ -1,3 +1,4 @@
+import { bounded } from '../lib/session';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api, ApiError, onSessionExpired, tokens, type Schemas } from '../api/client';
 import { forgetPushDevice } from '../lib/push';
@@ -5,7 +6,7 @@ import { applyLocaleTag, getLocaleTag, onLocaleChange } from '../i18n';
 import { acceptLegal } from '../legal/consent';
 
 export type User = Schemas['UserResponse'];
-type State = { status: 'loading' } | { status: 'anon' } | { status: 'authed'; user: User };
+type State = { status: 'loading' } | { status: 'anon' } | { status: 'unavailable'; error: ApiError } | { status: 'authed'; user: User };
 
 interface AuthApi {
   state: State;
@@ -32,26 +33,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   /** Resolve the current session into a State without touching React state. */
   const resolve = useCallback(async (): Promise<State> => {
     try {
-      return { status: 'authed', user: await api.get<User>('/auth/me') };
+      const user = await bounded((signal) => api.get<User>('/auth/me', { signal }), 20_000);
+      return { status: 'authed', user };
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) {
-        tokens.clear();
-        return { status: 'anon' };
-      }
-      if (e instanceof ApiError && e.unavailable) return { status: 'anon' }; // server temporarily unreachable
-      throw e;
+      if (!tokens.has()) return { status: 'anon' };
+      return { status: 'unavailable', error: e instanceof ApiError ? e : new ApiError(0, 'network_error') };
     }
   }, []);
-  const reload = useCallback(async () => setState(await resolve()), [resolve]);
-
+  const reload = useCallback(async () => {
+    const id = tokens.version();
+    const next = await resolve();
+    if (id === tokens.version()) setState(next);
+  }, [resolve]);
   useEffect(() => {
     let live = true;
-    if (tokens.has()) {
-      resolve()
-        .then((next) => live && setState(next))
-        .catch(() => live && setState({ status: 'anon' }));
-    }
-    const off = onSessionExpired(() => setState({ status: 'anon' }));
+    const id = tokens.version();
+    if (tokens.has()) void resolve().then((next) => {
+      if (live && id === tokens.version()) setState(next);
+    });
+    const off = onSessionExpired(() => {
+      void forgetPushDevice(true);
+      setState({ status: 'anon' });
+    });
     return () => {
       live = false;
       off();
@@ -121,13 +124,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await reload();
       },
       logout: async () => {
-        await forgetPushDevice(); // this browser stops receiving the account's pushes (needs the token, so first)
-        try {
-          await api.post('/auth/logout');
-        } catch {
-          /* the local session is dropped regardless; the server token expires on its own */
-        }
-        tokens.clear();
+        const id = tokens.version();
+        // Best effort, with a finite wait even if service workers or the origin stall.
+        await bounded(() => forgetPushDevice(), 3000).catch(() => {});
+        if (id !== tokens.version()) return;
+        await bounded((signal) => api.post('/auth/logout', undefined, { signal }), 4000).catch(() => {});
+        if (id !== tokens.version()) return;
+        await tokens.clear();
         setState({ status: 'anon' });
       },
       reload,

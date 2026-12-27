@@ -85,3 +85,97 @@ describe('api client', () => {
     expect(((spy.mock.calls[0][1] as RequestInit).headers as Record<string, string>)['Content-Type']).toBe('image/png');
   });
 });
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => { resolve = done; });
+  return { promise, resolve };
+}
+
+const pair = (name: string) => ({ access_token: name, refresh_token: `refresh-${name}` });
+const expiredResponse = () => json(401, { code: 'invalid_access_token' });
+
+describe('session changes during network requests', () => {
+  it.each([503, 429, 200, 0])('keeps the session on a transient or malformed refresh (%i)', async (status) => {
+    tokens.set(pair('current'));
+    const expired = vi.fn();
+    const off = onSessionExpired(expired);
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(expiredResponse()).mockImplementationOnce(async () => {
+      if (status === 0) throw new TypeError('offline');
+      return json(status, {});
+    });
+    try {
+      await expect(api.get('/secure')).rejects.toMatchObject({ status: status === 200 ? 503 : status });
+      expect(sessionStorage.getItem('yondo.access')).toBe('current');
+      expect(expired).not.toHaveBeenCalled();
+    } finally { off(); }
+  });
+
+  it('late unauthorized requests reuse the new access token without rotating twice', async () => {
+    tokens.set(pair('old'));
+    const slow = deferred<Response>();
+    const spy = vi.spyOn(globalThis, 'fetch')
+      .mockImplementationOnce(() => slow.promise)
+      .mockResolvedValueOnce(expiredResponse())
+      .mockResolvedValueOnce(json(200, pair('new')))
+      .mockResolvedValueOnce(json(200, { fresh: true }))
+      .mockResolvedValueOnce(json(200, { delayed: true }));
+    const request = api.get('/slow');
+    expect(await api.get('/fast')).toEqual({ fresh: true });
+    slow.resolve(expiredResponse());
+    expect(await request).toEqual({ delayed: true });
+    expect(spy).toHaveBeenCalledTimes(5);
+    expect(spy.mock.calls[4][1]?.headers).toMatchObject({ Authorization: 'Bearer new' });
+  });
+
+  it('parallel unauthorized requests share one refresh', async () => {
+    tokens.set(pair('old'));
+    const rotate = deferred<Response>();
+    const spy = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(expiredResponse()).mockResolvedValueOnce(expiredResponse())
+      .mockImplementationOnce(() => rotate.promise)
+      .mockResolvedValueOnce(json(200, { ok: true })).mockResolvedValueOnce(json(200, { ok: true }));
+    const requests = Promise.all([api.get('/one'), api.get('/two')]);
+    await vi.waitFor(() => expect(spy).toHaveBeenCalledTimes(3));
+    rotate.resolve(json(200, pair('new')));
+    expect(await requests).toEqual([{ ok: true }, { ok: true }]);
+    expect(spy.mock.calls.filter(([url]) => String(url).endsWith('/auth/refresh'))).toHaveLength(1);
+  });
+
+  it.each(['logout', 'switch', 'revoked'])('a delayed refresh cannot undo a %s or replay a write for another user', async (change) => {
+    tokens.set(pair('first'));
+    const rotate = deferred<Response>();
+    const spy = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(expiredResponse())
+      .mockImplementationOnce(() => rotate.promise)
+      .mockResolvedValueOnce(json(200, { changed: true }));
+    const request = api.post('/bookings/b1/cancel', {});
+    await vi.waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
+    if (change === 'logout') tokens.clear();
+    else tokens.set(pair('second'));
+    rotate.resolve(change === 'revoked' ? expiredResponse() : json(200, pair('first-rotated')));
+    await expect(request).rejects.toBeInstanceOf(ApiError);
+    expect(sessionStorage.getItem('yondo.access')).toBe(change === 'logout' ? null : 'second');
+    expect(spy).toHaveBeenCalledTimes(2);
+  });
+
+  it('a successful response from the previous account cannot populate the next one', async () => {
+    tokens.set(pair('first'));
+    const slow = deferred<Response>();
+    vi.spyOn(globalThis, 'fetch').mockImplementationOnce(() => slow.promise);
+    const request = api.get('/auth/me');
+    tokens.set(pair('second'));
+    slow.resolve(json(200, { id: 'first' }));
+    await expect(request).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it('a request-specific 401 after a successful refresh keeps the new session', async () => {
+    tokens.set(pair('old'));
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(expiredResponse())
+      .mockResolvedValueOnce(json(200, pair('new')))
+      .mockResolvedValueOnce(json(401, { code: 'invalid_credentials' }));
+    await expect(api.put('/auth/password', {})).rejects.toMatchObject({ code: 'invalid_credentials' });
+    expect(sessionStorage.getItem('yondo.access')).toBe('new');
+  });
+});

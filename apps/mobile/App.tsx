@@ -85,7 +85,7 @@ function Shell() {
   useLang(); // every screen re-renders in place when the language or Uzbek alphabet changes
   const { palette } = useTheme();
   const insets = useSafeAreaInsets();
-  const { state, user } = useAuth();
+  const { state, user, logout, reload } = useAuth();
   const nav = useNav();
   const signedIn = !!user;
   const { reset } = nav;
@@ -98,6 +98,14 @@ function Shell() {
   const r = nav.route;
   let screen;
   if (state.status === 'loading') screen = <Screen><Loading /></Screen>;
+  else if (state.status === 'unavailable' && r.name !== 'help') screen = (
+    <Screen>
+      <ErrorText text={state.error.message} />
+      <Button label={t('common.retry')} onPress={() => void reload()} />
+      <Button kind="ghost" label={t('help.title')} onPress={() => nav.push({ name: 'help' })} />
+      <Button kind="ghost" label={t('account.logout')} onPress={() => void logout()} />
+    </Screen>
+  );
   else if (r.name === 'login') screen = <LoginScreen then={r.then} mode={r.mode} notice={r.notice} />;
   else if (r.name === 'profile') screen = <ProfileScreen id={r.id} />;
   else if (r.name === 'booking') screen = <BookingDetailScreen id={r.id} />;

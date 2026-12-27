@@ -88,7 +88,7 @@ async function phone({ pair, perm = 'granted', android = true, token = 'fcm-toke
     const path = new globalThis.URL(req.url()).pathname;
     calls.push(`${req.method()} ${path} ${req.postData() ?? ''}`);
     if (path.endsWith('/push/config')) return route.fulfill({ json: { web: { enabled: true, vapid_public_key: null }, android: { enabled: android } } });
-    if (req.method() === 'PUT') return route.fulfill({ json: { id: '11111111-2222-4333-8444-555555555555', platform: 'android', created_at: '2026-11-18T10:00:00Z', last_seen_at: '2026-11-18T10:00:00Z' } });
+    if (req.method() === 'PUT' || req.method() === 'GET') return route.fulfill({ json: { id: '11111111-2222-4333-8444-555555555555', platform: 'android', created_at: '2026-11-18T10:00:00Z', last_seen_at: '2026-11-18T10:00:00Z' } });
     if (req.method() === 'DELETE') return route.fulfill({ status: 204, body: '' });
     return route.fulfill({ status: 404, json: { code: 'not_found' } });
   });

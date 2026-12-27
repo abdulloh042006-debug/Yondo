@@ -3,7 +3,8 @@
  * gesture), never on page load. Flow: Notification.requestPermission → service worker → pushManager.subscribe with
  * the server's VAPID key → PUT /push/devices. Off = unsubscribe + DELETE /push/devices/{id}.
  */
-import { api, ApiError } from '../api/client';
+import { api, ApiError, tokens } from '../api/client';
+import { bounded } from './session';
 
 export type PushState = 'unsupported' | 'ios-install' | 'denied' | 'off' | 'on' | 'unavailable';
 
@@ -50,9 +51,20 @@ export async function pushState(): Promise<PushState> {
   if (isIosBrowserTab()) return 'ios-install';
   if (!supported()) return 'unsupported';
   if (Notification.permission === 'denied') return 'denied';
-  if (Notification.permission !== 'granted' || !storedDevice()) return 'off';
-  const sub = await (await registration())?.pushManager.getSubscription();
-  return sub ? 'on' : 'off';
+  const id = storedDevice();
+  if (Notification.permission !== 'granted' || !id) return 'off';
+  try {
+    return await bounded(async (signal) => {
+      const sub = await (await registration())?.pushManager.getSubscription();
+      if (!sub || signal.aborted) return 'off';
+      // Browser storage is shared across tabs. The signed-in account might not own
+      // this subscription any more, or the provider may have disabled it.
+      await api.get(`/push/devices/${encodeURIComponent(id)}`, { signal });
+      return storedDevice() === id ? 'on' : 'off';
+    }, 5000);
+  } catch (e) {
+    return e instanceof ApiError && e.status === 404 ? 'off' : 'unavailable';
+  }
 }
 
 function keyBytes(base64url: string): Uint8Array<ArrayBuffer> {
@@ -67,24 +79,37 @@ function keyBytes(base64url: string): Uint8Array<ArrayBuffer> {
 export async function enablePush(): Promise<PushState> {
   if (isIosBrowserTab()) return 'ios-install';
   if (!supported()) return 'unsupported';
+  const version = tokens.version();
   const permission = await Notification.requestPermission();
   if (permission === 'denied') return 'denied';
   if (permission !== 'granted') return 'off';
-  const config = await api.get<PushConfig>('/push/config');
+  if (version !== tokens.version()) return 'off';
+  const config = await bounded((signal) => api.get<PushConfig>('/push/config', { signal }), 8000);
   if (!config.web.enabled || !config.web.vapid_public_key) return 'unavailable';
-  await navigator.serviceWorker.register(SW_URL);
-  const reg = await navigator.serviceWorker.ready;
-  let sub = await reg.pushManager.getSubscription();
-  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(config.web.vapid_public_key) });
-  const json = sub.toJSON();
-  const device = await api.put<{ id: string }>('/push/devices', {
-    platform: 'web',
-    endpoint: json.endpoint ?? sub.endpoint,
-    p256dh: json.keys?.p256dh,
-    auth: json.keys?.auth,
-  });
-  storeDevice(device.id);
-  return 'on';
+  const reg = await bounded(async () => {
+    await navigator.serviceWorker.register(SW_URL);
+    return navigator.serviceWorker.ready;
+  }, 10000);
+  const previous = await bounded(() => reg.pushManager.getSubscription(), 5000);
+  if (version !== tokens.version()) return 'off';
+  const applicationServerKey = keyBytes(config.web.vapid_public_key);
+  const sub = previous ?? await bounded(() => reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey }), 20000);
+  try {
+    if (version !== tokens.version()) throw new ApiError(401, 'invalid_access_token');
+    const json = sub.toJSON();
+    const device = await bounded((signal) => api.put<{ id: string }>('/push/devices', {
+      platform: 'web',
+      endpoint: json.endpoint ?? sub.endpoint,
+      p256dh: json.keys?.p256dh,
+      auth: json.keys?.auth,
+    }, { signal }), 10000);
+    if (version !== tokens.version()) throw new ApiError(401, 'invalid_access_token');
+    storeDevice(device.id);
+    return 'on';
+  } catch (e) {
+    if (!previous && !storedDevice()) await bounded(() => sub.unsubscribe(), 2000).catch(() => {});
+    throw e;
+  }
 }
 
 /** Turn push off on this browser: unsubscribe and remove the device on the server (also used at sign-out). */
@@ -99,35 +124,41 @@ async function unsubscribe() {
   }
 }
 
-export async function disablePush(): Promise<PushState> {
+export async function disablePush(timeout = 10000): Promise<PushState> {
   const id = storedDevice();
   // Keep the server ID on a transient failure so the next tap can retry the same deletion.
   if (id) {
     try {
-      await api.del(`/push/devices/${id}`);
+      await bounded((signal) => api.del(`/push/devices/${encodeURIComponent(id)}`, { signal }), timeout);
     } catch (e) {
       if (!(e instanceof ApiError) || e.status !== 404) throw e;
+      // A different account can now own the platform subscription. Leave it intact.
+      return 'off';
     }
   }
   if (storedDevice() === id) {
     storeDevice(null);
-    await unsubscribe();
+    await bounded(unsubscribe, 1500).catch(() => {});
   }
   if (!supported()) return isIosBrowserTab() ? 'ios-install' : 'unsupported';
   return Notification.permission === 'denied' ? 'denied' : 'off';
 }
 
 /** Sign-out: best effort, never blocks the sign-out itself. */
-export async function forgetPushDevice(): Promise<void> {
+export async function forgetPushDevice(localOnly = false): Promise<void> {
   const id = storedDevice();
   if (!id) return;
-  try {
-    await disablePush();
-  } catch {
-    // Sign-out must also stop local delivery if the server is unreachable.
-    if (storedDevice() === id) {
-      storeDevice(null);
-      await unsubscribe();
+  const version = tokens.version();
+  if (!localOnly) {
+    try {
+      await disablePush(1800);
+      return;
+    } catch {
+      // If the server is unreachable, stop local delivery independently.
     }
+  }
+  if (version === tokens.version() && storedDevice() === id) {
+    storeDevice(null);
+    await bounded(unsubscribe, 1000).catch(() => {});
   }
 }

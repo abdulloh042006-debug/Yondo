@@ -1,7 +1,8 @@
 import { motion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { IntroHost } from './Intro';
+import { IntroHost, introReady } from './Intro';
+import { ErrorState } from './feedback';
 import { useAuth } from '../auth/AuthContext';
 import { t } from '../i18n';
 import { ConsentGate } from './Consent';
@@ -57,7 +58,10 @@ function Pill() {
 }
 
 export function Layout() {
-  const { user, state } = useAuth();
+  const { user, state, logout, reload } = useAuth();
+  useEffect(() => {
+    if (state.status === 'unavailable') introReady();
+  }, [state.status]);
   const location = useLocation();
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
@@ -108,11 +112,18 @@ export function Layout() {
         </header>
         <main id="main" className="page" tabIndex={-1}>
           <PageTransition key={location.pathname.split('/').slice(0, 2).join('/')}>
-            <ConsentGate key={user?.id}>
-              <PasswordSetupGate>
-                <Outlet context={unread} />
-              </PasswordSetupGate>
-            </ConsentGate>
+            {state.status === 'unavailable' && !['/terms', '/privacy', '/help'].includes(location.pathname) ? (
+              <div className="stack">
+                <ErrorState error={state.error} onRetry={() => void reload()} />
+                <div><button className="btn ghost" onClick={() => void logout()}>{t('account.logout')}</button></div>
+              </div>
+            ) : (
+              <ConsentGate key={user?.id}>
+                <PasswordSetupGate>
+                  <Outlet context={unread} />
+                </PasswordSetupGate>
+              </ConsentGate>
+            )}
           </PageTransition>
           {state.status === 'loading' && <span className="sr-only">{t('nav.sessionChecking')}</span>}
           <footer className="site-foot">

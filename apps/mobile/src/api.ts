@@ -1,3 +1,4 @@
+import { sessionClient, type TokenPair } from '../../web/src/lib/session';
 import { messageFor, t, type Schemas } from './shared';
 import { getItem, setItem } from './storage';
 
@@ -33,53 +34,37 @@ const REFRESH = 'yondo.refresh';
 let access: string | null = null;
 let refreshToken: string | null = null;
 
-const expiredListeners = new Set<() => void>();
-export const onSessionExpired = (fn: () => void): (() => void) => {
-  expiredListeners.add(fn);
-  return () => expiredListeners.delete(fn);
-};
+let saving = Promise.resolve();
+const session = sessionClient(BASE, {
+  access: () => access,
+  refresh: () => refreshToken,
+  save(pair) {
+    access = pair?.access_token ?? null;
+    refreshToken = pair?.refresh_token ?? null;
+    // Keep secure-store writes ordered even when sign-out races a token refresh.
+    saving = saving.then(async () => {
+      await setItem(ACCESS, pair?.access_token ?? null, 'secret');
+      await setItem(REFRESH, pair?.refresh_token ?? null, 'secret');
+    });
+    return saving;
+  },
+}, (status, code) => new ApiError(status, code));
+export const onSessionExpired = session.onSessionExpired;
 
 export const tokens = {
   async load() {
-    access = await getItem(ACCESS, 'secret');
-    refreshToken = await getItem(REFRESH, 'secret');
-  },
-  has: (): boolean => access !== null,
-  async set(pair: { access_token: string; refresh_token: string }) {
-    access = pair.access_token;
-    refreshToken = pair.refresh_token;
-    await setItem(ACCESS, access, 'secret');
-    await setItem(REFRESH, refreshToken, 'secret');
-  },
-  async clear() {
-    access = null;
-    refreshToken = null;
-    await setItem(ACCESS, null, 'secret');
-    await setItem(REFRESH, null, 'secret');
-  },
-};
-
-let refreshing: Promise<boolean> | null = null;
-function refresh(): Promise<boolean> {
-  if (!refreshToken) return Promise.resolve(false);
-  refreshing ??= (async () => {
-    try {
-      const res = await fetch(`${BASE}/auth/refresh`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ refresh_token: refreshToken }),
-      });
-      if (!res.ok) return false;
-      await tokens.set((await res.json()) as Schemas['TokenResponse']);
-      return true;
-    } catch {
-      return false;
-    } finally {
-      setTimeout(() => (refreshing = null), 0);
+    const id = session.version();
+    const [a, r] = await Promise.all([getItem(ACCESS, 'secret'), getItem(REFRESH, 'secret')]);
+    if (id === session.version()) {
+      access = a;
+      refreshToken = r;
     }
-  })();
-  return refreshing;
-}
+  },
+  version: session.version,
+  has: (): boolean => access !== null,
+  set: async (pair: TokenPair) => session.replace(pair),
+  clear: async () => session.replace(null),
+};
 
 export interface RequestOptions {
   body?: unknown;
@@ -90,6 +75,7 @@ export interface RequestOptions {
   /** Raw bytes (a photo): sent as the body, typed by `rawType`. */
   raw?: Blob;
   rawType?: string;
+  signal?: AbortSignal;
 }
 
 export async function request<T>(method: string, path: string, opts: RequestOptions = {}): Promise<T> {
@@ -97,27 +83,19 @@ export async function request<T>(method: string, path: string, opts: RequestOpti
     .filter(([, v]) => v !== null && v !== undefined && v !== '')
     .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`);
   const url = `${BASE}${path}${params.length ? `?${params.join('&')}` : ''}`;
-  const send = async (): Promise<Response> => {
+  const send = async (access: string | null): Promise<Response> => {
     const headers: Record<string, string> = { Accept: 'application/json', ...opts.headers };
-    if (!opts.anonymous && access) headers.Authorization = `Bearer ${access}`;
+    if (access) headers.Authorization = `Bearer ${access}`;
     if (opts.raw) headers['Content-Type'] = opts.rawType || opts.raw.type;
     else if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
     try {
-      return await fetch(url, { method, headers, body: opts.raw ?? (opts.body === undefined ? undefined : JSON.stringify(opts.body)) });
+      return await fetch(url, { method, headers, signal: opts.signal, body: opts.raw ?? (opts.body === undefined ? undefined : JSON.stringify(opts.body)) });
     } catch {
       throw new ApiError(0, 'network_error');
     }
   };
-  let res = await send();
-  // A 401 about the request itself (a wrong current password: invalid_credentials) is not about the session.
-  const sessionProblem = res.status === 401 && (await res.clone().json().catch(() => null))?.code !== 'invalid_credentials';
-  if (sessionProblem && !opts.anonymous && refreshToken) {
-    if (await refresh()) res = await send();
-    if (res.status === 401) {
-      await tokens.clear();
-      expiredListeners.forEach((fn) => fn());
-    }
-  }
+  const version = session.version();
+  const res = opts.anonymous ? await send(null) : await session.sendAuthorized(send, opts.signal);
   if (res.status === 204) return undefined as T;
   let payload: unknown = null;
   try {
@@ -125,6 +103,7 @@ export async function request<T>(method: string, path: string, opts: RequestOpti
   } catch {
     /* non-JSON bodies (proxy errors) fall through to the status mapping */
   }
+  if (!opts.anonymous && version !== session.version() && res.ok) throw new ApiError(401, 'invalid_access_token');
   if (!res.ok) {
     const p = payload as { code?: string; request_id?: string } | null;
     throw new ApiError(res.status, p?.code ?? `http_${res.status}`, p?.request_id);

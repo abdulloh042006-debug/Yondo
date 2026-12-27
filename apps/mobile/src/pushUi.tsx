@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Platform, Switch, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AppState, Platform, Switch, Text, View } from 'react-native';
 import { errorText } from './api';
 import { useAuth } from './auth';
 import { useNav } from './nav';
@@ -28,19 +28,36 @@ const HINT: Record<PushState, Key> = {
 /** Settings → "Push bildirishnomalar" switch. */
 export function PushSwitch() {
   const { palette } = useTheme();
+  const { user } = useAuth();
   const [state, setState] = useState<PushState | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const changing = useRef(false);
+  const revision = useRef(0);
+  const [attempt, retry] = useState(0);
   useEffect(() => {
-    let live = true;
-    pushState().then((s) => live && setState(s), () => live && setState('unavailable'));
-    return () => {
-      live = false;
+    // Re-read the OS permission when returning from the phone's Settings.
+    const check = async () => {
+      if (changing.current) return;
+      const request = ++revision.current;
+      const next = await pushState().catch(() => 'unavailable' as const);
+      if (request === revision.current) setState(next);
     };
-  }, []);
+    void check();
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next === 'active') void check();
+    });
+    return () => {
+      revision.current++;
+      sub.remove();
+    };
+  }, [user?.id, attempt]);
   const on = state === 'on';
-  const locked = busy || state === null || state === 'unsupported' || state === 'unavailable';
+  const locked = busy || state === null || state === 'unsupported' || state === 'denied' || state === 'unavailable';
   const flip = async () => {
+    if (locked || changing.current) return;
+    changing.current = true;
+    revision.current++;
     setBusy(true);
     setError('');
     try {
@@ -48,6 +65,7 @@ export function PushSwitch() {
     } catch (e) {
       setError(errorText(e));
     } finally {
+      changing.current = false;
       setBusy(false);
     }
   };
@@ -63,10 +81,16 @@ export function PushSwitch() {
           disabled={locked}
           onValueChange={() => void flip()}
           accessibilityLabel={t('push.title')}
+          accessibilityHint={state ? t(HINT[state]) : t('common.loading')}
+          accessibilityState={{ busy, disabled: locked, checked: on }}
           trackColor={{ false: palette.line, true: palette.primary }}
         />
       </Row>
       {state === 'denied' && <Button small kind="ghost" label={t('push.mobile.openSettings')} onPress={() => void openSystemSettings()} />}
+      {state === 'unavailable' && <Button small kind="ghost" label={t('common.retry')} onPress={() => {
+        setState(null);
+        retry((v) => v + 1);
+      }} />}
       {!!error && <ErrorText text={error} />}
     </View>
   );
@@ -138,7 +162,7 @@ export function pushPath(response: Response | null | undefined): string | null {
 export function usePushRouting() {
   const { user } = useAuth();
   const nav = useNav();
-  const signedIn = !!user;
+  const signedIn = !!user && !user.password_setup_required;
   const { push } = nav;
   useEffect(() => {
     if (Platform.OS !== 'android' || !signedIn) return;
