@@ -9,10 +9,10 @@ export function Reveal({ children, delay = 0, className }: { children: ReactNode
   return (
     <motion.div
       className={className}
-      initial={reduce ? false : { opacity: 0, y: 22 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: '0px 0px -8% 0px' }}
-      transition={{ duration: 0.6, delay, ease }}
+      initial={reduce || typeof IntersectionObserver === 'undefined' ? false : { opacity: 0, y: 12 }}
+      whileInView={typeof IntersectionObserver !== 'undefined' ? { opacity: 1, y: 0 } : undefined}
+      viewport={{ once: true, margin: '0px 0px 100px 0px' }}
+      transition={{ duration: 0.28, delay, ease }}
     >
       {children}
     </motion.div>
@@ -22,7 +22,7 @@ export function Reveal({ children, delay = 0, className }: { children: ReactNode
 /** Stagger children by index (use inside lists). */
 export function Item({ children, index = 0, className }: { children: ReactNode; index?: number; className?: string }) {
   return (
-    <Reveal delay={Math.min(index, 8) * 0.06} className={className}>
+    <Reveal delay={Math.min(index, 5) * 0.035} className={className}>
       {children}
     </Reveal>
   );
@@ -32,11 +32,10 @@ export function PageTransition({ children }: { children: ReactNode }) {
   const reduce = useReducedMotion();
   return (
     <motion.div
-      initial={reduce ? false : { opacity: 0, y: 14, filter: 'blur(6px)' }}
-      // transitionEnd clears the filter/transform afterwards: left in place they would turn this wrapper into the
-      // containing block of every `position: fixed` descendant.
-      animate={{ opacity: 1, y: 0, filter: 'blur(0px)', transitionEnd: { filter: 'none', transform: 'none' } }}
-      transition={{ duration: 0.5, ease }}
+      initial={reduce ? false : { opacity: 0, y: 8 }}
+      // Clear the containing block so fixed actions stay anchored to the viewport.
+      animate={{ opacity: 1, y: 0, transitionEnd: { transform: 'none' } }}
+      transition={{ duration: 0.24, ease }}
     >
       {children}
     </motion.div>

@@ -154,13 +154,16 @@ try {
     await page.getByRole('button', { name: /Hammasini tozalaş/ }).click();
     await page.getByText('DEMO Madina').first().waitFor();
     assert(await page.getByRole('searchbox').inputValue() === '', 'clear all must clear the visible query');
-    await page.getByRole('button', { name: /^Filtrlar/ }).click();
+    await page.getByRole('button', { name: /^Filtrlar(?: \(\d+\))?$/ }).click();
     await page.getByLabel('Eng yuqori narx (söm)').fill('50000');
     await page.getByRole('button', { name: 'Natijalarni körsatiş' }).click();
     await page.waitForFunction(() => { const t = document.body.innerText; return t.includes('DEMO Jasur') && !t.includes('DEMO Madina'); });
     assert((await page.locator('main').innerText()).includes('DEMO Jasur'), 'cheaper Jasur expected');
   });
   await step('empty state with clear-filters action', async () => {
+    await page.goto(`${WEB}/?service_code=romantic`);
+    await page.getByRole('button', { name: '«Maxsus kunlar» filtrini olib taşlaş' }).waitFor();
+    assert(!(await page.locator('main').innerText()).includes('romantic'), 'the code is never a display label');
     await page.goto(`${WEB}/?q=zzzz-yoq`);
     await page.getByText('Mos hamroh topilmadi').waitFor();
     await page.getByRole('button', { name: 'Filtrlarni tozalaş' }).click();
@@ -548,7 +551,9 @@ try {
       await cp.goto(`${WEB}/account`);
       await cp.getByRole('heading', { name: /Rasmlarim/ }).waitFor();
       const photo = cp.locator('.photo-tile .safe-img').first();
-      await photo.scrollIntoViewIfNeeded();
+      // Resolving the signed URL replaces the keyed image attempt. Scroll
+      // the stable tile, then re-resolve the image for its terminal state.
+      await cp.locator('.photo-tile').first().scrollIntoViewIfNeeded();
       await photo.locator('[data-testid=image-fallback]').waitFor();
       await cp.locator('.photo-tile .safe-img[data-status=error] .safe-img-logo svg').first().waitFor();
       assert(blocked > 0, 'the simulated storage failure actually reached the photo');
@@ -591,7 +596,7 @@ try {
   await step('filters sheet: stars, category, sort by likes; chips + clear all (real API)', async () => {
     await page.goto(WEB);
     await page.getByText('DEMO Madina').first().waitFor();
-    await page.getByRole('button', { name: /^Filtrlar/ }).click();
+    await page.getByRole('button', { name: /^Filtrlar(?: \(\d+\))?$/ }).click();
     const sheet = page.getByRole('dialog', { name: 'Filtrlar' });
     await sheet.getByRole('button', { name: 'Köp «Yoqdi»' }).click();
     await sheet.getByRole('button', { name: 'Natijalarni körsatiş' }).click();
@@ -601,8 +606,9 @@ try {
     const coffee = page.getByRole('group', { name: 'Xizmat turi' }).getByRole('button', { name: 'Kofe' });
     await coffee.click();
     await page.waitForURL((u) => u.searchParams.get('service_code') === 'coffee');
-    assert(await coffee.getAttribute('aria-pressed') === 'true', 'selected service is visible outside the sheet');
-    await page.getByRole('button', { name: /^Filtrlar/ }).click();
+    // The URL changes before React commits the pressed state.
+    await page.getByRole('button', { name: 'Kofe', pressed: true, exact: true }).waitFor();
+    await page.getByRole('button', { name: /^Filtrlar(?: \(\d+\))?$/ }).click();
     await sheet.getByRole('button', { name: '4+ ★' }).click();
     await sheet.getByRole('button', { name: 'Natijalarni körsatiş' }).click();
     await page.waitForURL((u) => u.searchParams.get('rating_min') === '4' && u.searchParams.get('service_code') === 'coffee');
@@ -1227,9 +1233,9 @@ try {
       const custom = p.getByRole('button', { name: 'Maxsus tajriba' });
       await custom.click();
       await p.waitForURL(/service_code=custom_experience/);
-      assert(await custom.getAttribute('aria-pressed') === 'true', 'service stays selected');
+      await p.getByRole('button', { name: 'Maxsus tajriba', pressed: true }).waitFor();
       assert(await p.evaluate(() => document.documentElement.scrollWidth === 360), 'horizontal scroll confined to the categories');
-      const filter = p.getByRole('button', { name: /^Filtrlar/ });
+      const filter = p.getByRole('button', { name: /^Filtrlar(?: \(\d+\))?$/ });
       await filter.click();
       await p.getByRole('dialog').waitFor();
       await p.keyboard.press('Shift+Tab');
@@ -1500,6 +1506,7 @@ try {
           await ip.waitForTimeout(50);
           await ip.clock.runFor(32);
         }
+        assert(scanned, 'the opening-animation accessibility scan did not finish before the cap');
         const violation = await scan;
         if (violation) throw violation;
         assert(await ip.evaluate(() => document.getElementById('root').inert), 'keep the shell inert until the first response');

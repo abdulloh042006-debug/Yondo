@@ -64,6 +64,7 @@ export function Discovery() {
   };
   const chipLabel = (k: FilterKey): string => {
     const v = params.get(k)!;
+    if (k === 'service_code' && v === 'romantic') return t('service.romantic');
     if (k === 'service_code' && Object.hasOwn(SERVICE_LABELS, v)) return SERVICE_LABELS[v];
     if (k === 'rating_min') return `${v}+ ★`;
     return v;
