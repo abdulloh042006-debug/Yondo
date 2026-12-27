@@ -167,6 +167,12 @@ async def test_register_requires_auth_validates_and_is_unique(prepared):
     assert len(rows) == 1 and str(rows[0].user_id) == e['owner_id']
 
     device_id = first.json()['id']
+    path = f'{ROOT}/devices/{device_id}'
+    assert (await client.get(path)).status_code == 401
+    assert (await client.get(path, headers=e['customer'])).status_code == 404
+    current = await client.get(path, headers=e['owner'])
+    assert current.status_code == 200
+    assert set(current.json()) == {'id', 'platform', 'created_at', 'last_seen_at'}
     assert (await client.delete(f'{ROOT}/devices/{device_id}', headers=e['customer'])
             ).status_code == 404
     assert (await client.delete(f'{ROOT}/devices/{device_id}', headers=e['owner'])
@@ -415,3 +421,24 @@ def test_bad_service_account_json_is_rejected_without_echoing_it():
     with pytest.raises(FcmConfigError) as caught:
         ServiceAccount.from_json('{"private_key": "SECRET-MATERIAL", "client_email": "a"}')
     assert 'SECRET' not in str(caught.value)
+
+
+@pytest.mark.asyncio
+async def test_postgres_parallel_initial_push_registration_is_idempotent(prepared):
+    e, client = prepared, prepared['client']
+    if e['app'].state.db_engine.dialect.name != 'postgresql':
+        pytest.skip('Requires native PostgreSQL transactions')
+    _, _, sub = browser_subscription()
+    target = f'{ROOT}/devices'
+    calls = await asyncio.gather(*(
+        client.put(target, headers=e['customer'], json=sub) for _ in range(4)
+    ))
+    assert [result.status_code for result in calls] == [200] * 4
+    assert len({result.json()['id'] for result in calls}) == 1
+    async with e['app'].state.db_session_factory() as session:
+        row = (await session.scalars(select(PushDevice))).one()
+        row.disabled_at = datetime.now(UTC)
+        await session.commit()
+    path = f"{target}/{calls[0].json()['id']}"
+    assert (await client.get(path, headers=e['customer'])).status_code == 404
+    assert (await client.delete(path, headers=e['customer'])).status_code == 204

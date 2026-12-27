@@ -2536,12 +2536,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Current Device
+         * @description Check that this browser/phone still belongs to this account without returning keys.
+         */
+        get: operations["current_device_api_v1_push_devices__device_id__get"];
         put?: never;
         post?: never;
         /**
          * Unregister Device
-         * @description Remove this device (sign-out, or push switched off). Works for any account status.
+         * @description The owner check is part of the deletion, including after concurrent re-registration.
          */
         delete: operations["unregister_device_api_v1_push_devices__device_id__delete"];
         options?: never;
@@ -10022,6 +10026,37 @@ export interface operations {
                 "application/json": components["schemas"]["DeviceRegister"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    current_device_api_v1_push_devices__device_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

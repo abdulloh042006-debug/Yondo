@@ -5,7 +5,8 @@ from uuid import UUID
 
 from fastapi import APIRouter, Request, Response, status
 from pydantic import BaseModel, Field, model_validator
-from sqlalchemy import select
+from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
 
 from yondo_api.api.errors import ApplicationError
 from yondo_api.companions.dependencies import Principal, Session
@@ -90,13 +91,24 @@ async def register_device(
             raise ApplicationError('push_unavailable', 'Android push is not configured', 503)
         match = PushDevice.fcm_token == body.token
     now = datetime.now(UTC)
-    device = await session.scalar(select(PushDevice).where(match).with_for_update())
+    locked = select(PushDevice).where(match).with_for_update()
+    device = await session.scalar(locked)
     if device is None:
-        device = PushDevice(
-            platform=body.platform, fcm_token=body.token, endpoint=body.endpoint,
-            created_at=now,
-        )
-        session.add(device)
+        # Row locks cannot serialize two initial registrations when the target does
+        # not exist yet. Keep the unique constraint as the arbiter and retry the read.
+        try:
+            async with session.begin_nested():
+                device = PushDevice(
+                    platform=body.platform, fcm_token=body.token, endpoint=body.endpoint,
+                    user_id=principal.user.id, p256dh=body.p256dh, auth_secret=body.auth,
+                    created_at=now, last_seen_at=now,
+                )
+                session.add(device)
+                await session.flush()
+        except IntegrityError:
+            device = await session.scalar(locked)
+            if device is None:
+                raise
     device.user_id = principal.user.id
     device.p256dh, device.auth_secret = body.p256dh, body.auth
     device.last_seen_at, device.disabled_at = now, None
@@ -107,17 +119,30 @@ async def register_device(
     )
 
 
-@router.delete('/devices/{device_id}', status_code=status.HTTP_204_NO_CONTENT)
-async def unregister_device(device_id: UUID, principal: Principal, session: Session):
-    """Remove this device (sign-out, or push switched off). Works for any account status."""
+@router.get('/devices/{device_id}', response_model=DeviceRead)
+async def current_device(device_id: UUID, principal: Principal, session: Session):
+    """Check that this browser/phone still belongs to this account without returning keys."""
+    check_active(principal)
     device = await session.scalar(
         select(PushDevice).where(
-            PushDevice.id == device_id, PushDevice.user_id == principal.user.id
+            PushDevice.id == device_id, PushDevice.user_id == principal.user.id,
+            PushDevice.disabled_at.is_(None),
         )
     )
     if device is None:
         raise ApplicationError('push_device_not_found', 'Device not found', 404)
-    await session.delete(device)
+    return device
+
+
+@router.delete('/devices/{device_id}', status_code=status.HTTP_204_NO_CONTENT)
+async def unregister_device(device_id: UUID, principal: Principal, session: Session):
+    """The owner check is part of the deletion, including after concurrent re-registration."""
+    removed = await session.scalar(
+        delete(PushDevice).where(
+            PushDevice.id == device_id, PushDevice.user_id == principal.user.id
+        ).returning(PushDevice.id)
+    )
+    if removed is None:
+        raise ApplicationError('push_device_not_found', 'Device not found', 404)
     await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
-

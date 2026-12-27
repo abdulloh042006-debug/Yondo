@@ -13122,7 +13122,7 @@
     },
     "/api/v1/push/devices/{device_id}": {
       "delete": {
-        "description": "Remove this device (sign-out, or push switched off). Works for any account status.",
+        "description": "The owner check is part of the deletion, including after concurrent re-registration.",
         "operationId": "unregister_device_api_v1_push_devices__device_id__delete",
         "parameters": [
           {
@@ -13157,6 +13157,53 @@
           }
         ],
         "summary": "Unregister Device",
+        "tags": [
+          "push"
+        ]
+      },
+      "get": {
+        "description": "Check that this browser/phone still belongs to this account without returning keys.",
+        "operationId": "current_device_api_v1_push_devices__device_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "device_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Device Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Current Device",
         "tags": [
           "push"
         ]
