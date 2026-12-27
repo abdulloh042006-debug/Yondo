@@ -1,0 +1,60 @@
+// Two real accounts and a simulated bill, settled by the real verified webhook path.
+import assert from 'node:assert/strict';
+import { demoLogin } from './login.mjs';
+import { localBrowser, demoPage } from './local.mjs';
+
+await localBrowser(async ({ browser, web }) => {
+  const { otpLogin } = demoLogin(web);
+  const customer = await demoPage(browser);
+  const companion = await demoPage(browser, { width: 1440, theme: 'yondo-tun' });
+  const errors = [];
+  for (const page of [customer, companion]) page.on('pageerror', (e) => errors.push(e.message));
+  await otpLogin(companion, '+998901110011');
+  await companion.goto(`${web}/bookings`);
+  const card = (page) => page.locator('article', { hasText: 'DEMO: Magic City kafesi' });
+  const accept = { name: 'Qabul qiliş' };
+  await card(companion).getByRole('button', accept).click();
+  await companion.getByRole('dialog').getByRole('button', accept).click();
+  await companion.getByText('Bron qabul qilindi.').waitFor();
+  await otpLogin(customer, '+998901110003');
+  await customer.goto(`${web}/bookings`);
+  await card(customer).getByRole('link', { name: 'Batafsil' }).click();
+  const create = async (name) => {
+    const reply = customer.waitForResponse((r) => r.url().includes('/payments/bookings/') && r.request().method() === 'POST');
+    await customer.getByRole('button', { name }).click();
+    const res = await reply;
+    assert.equal(res.status(), 201);
+    const bill = await res.json();
+    assert.equal(bill.status, 'pending');
+    assert.equal(bill.amount_minor, bill.subtotal_minor);
+    assert.equal(bill.platform_fee_minor, Math.floor((bill.subtotal_minor * 500 + 5000) / 10000));
+    await customer.getByRole('link', { name: 'Tölov sahifasini oçiş' }).click();
+    await customer.getByText(/Hech qanday pul yeçilmaydi/).waitFor();
+    assert.equal(new URL(customer.url()).origin, web);
+    return bill;
+  };
+  const first = await create('Tölovga ötiş');
+  const firstUrl = customer.url();
+  await companion.goto(`${web}/bookings/${first.booking_id}`);
+  await companion.getByText('Tölovni mijoz amalga oşiradi.').waitFor();
+  assert.equal(await companion.getByRole('link', { name: 'Tölov sahifasini oçiş' }).count(), 0);
+  await customer.getByRole('button', { name: 'Rad etiş (DEMO)' }).click();
+  await customer.getByText('Tölov holati: Amalga oşmadi').waitFor();
+  await customer.reload();
+  const second = await create('Tölovga qayta uriniş');
+  assert.notEqual(firstUrl, customer.url());
+  assert.notEqual(first.id, second.id);
+  await customer.getByRole('button', { name: 'Tölovni tasdiqlaş (DEMO)' }).click();
+  await customer.waitForURL(`${web}/bookings/${first.booking_id}`);
+  for (const page of [customer, companion]) {
+    await page.reload();
+    await page.getByText('Tölov holati: Tölangan', { exact: true }).first().waitFor();
+    await page.getByText('Tasdiqlangan', { exact: true }).first().waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Tölovga qayta uriniş' }).count(), 0);
+  }
+  await customer.goto(firstUrl);
+  await customer.getByRole('link', { name: 'Bronga qaytiş' }).waitFor();
+  assert.equal(await customer.getByRole('button', { name: /DEMO/ }).count(), 0);
+  assert.deepEqual(errors, []);
+  console.log('PASS  customer + companion, accept → DEMO failure → reload → separate retry → confirmed on both, 5% and no old link reuse');
+});

@@ -1,14 +1,37 @@
-"""E2E test backend: thin entry point. The harness (the REAL Yondo API on a throw-away SQLite file, DEMO seed, test
-doubles for OTP/storage/identity) lives in infra/deploy/demo/demo_app.py because the public demo image runs the same code.
+"""Isolated real FastAPI backend, SQLite and DEMO seed with local OTP, storage and identity.
 
-Usage: python server.py <port> <sqlite-file>
+Usage: python server.py <port> <sqlite-file> [--simulator]
+YONDO_WEB_DIST may point at a built web/mobile client. No persistent DB, credentials,
+external integrations, public bind address or .env settings are inherited by browser tests.
 """
 
+import os
 import sys
+import tempfile
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'infra' / 'deploy' / 'demo'))
+if __name__ == '__main__':
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'infra' / 'deploy' / 'demo'))
+    for key in list(os.environ):
+        if key.startswith('YONDO_') and key not in {
+            'YONDO_AUTH_OTP_IP_RATE_LIMIT_PER_MINUTE', 'YONDO_AUTH_OTP_MAX_PER_HOUR',
+            'YONDO_AUTH_OTP_MAX_PER_DAY', 'YONDO_AUTH_REQUIRE_PASSWORD_SETUP', 'YONDO_WEB_DIST',
+        }:
+            del os.environ[key]
+    os.environ.pop('RENDER_EXTERNAL_URL', None)
+    if '--simulator' in sys.argv:
+        os.environ['YONDO_DEMO_PUBLIC_URL'] = 'https://127.0.0.1'
+    if 'YONDO_WEB_DIST' in os.environ:
+        os.environ['YONDO_WEB_DIST'] = str(Path(os.environ['YONDO_WEB_DIST']).resolve())
+    if len(sys.argv) > 2:
+        sys.argv[2] = str(Path(sys.argv[2]).resolve())
+    # Pydantic Settings reads .env in the cwd, even if shell variables were cleared.
+    with tempfile.TemporaryDirectory(prefix='yondo-e2e-') as work:
+        original = Path.cwd()
+        os.chdir(work)
+        try:
+            import demo_app
 
-import demo_app  # noqa: E402
-
-demo_app.run()
+            demo_app.run()
+        finally:
+            os.chdir(original)
