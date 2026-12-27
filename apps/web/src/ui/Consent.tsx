@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthContext';
 import { t } from '../i18n';
 import { acceptLegal } from '../legal/consent';
 import { useResource } from '../lib/useResource';
+import { Loading, ErrorState } from './feedback';
 import { introReady } from './Intro';
 
 /** Explicit, unticked-by-default consent box with links to both documents. */
@@ -31,21 +32,34 @@ export function ConsentCheck({ checked, onChange, error }: { checked: boolean; o
 export function ConsentGate({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
   const location = useLocation();
+  // Keep the support page and the age screen reachable even when the consent service is offline.
+  const check = !!user && !user.age_restricted && (user.password_setup_required || !!user.date_of_birth)
+    && !['/terms', '/privacy', '/help'].includes(location.pathname);
   const res = useResource(
-    (signal) => (user ? api.get<Schemas['ConsentState']>('/account/consents', { signal }) : Promise.resolve(null)),
-    [user?.id],
+    (signal) => (check ? api.get<Schemas['ConsentState']>('/account/consents', { signal }) : Promise.resolve(null)),
+    [user?.id, check],
   );
   const [agree, setAgree] = useState(false);
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string>();
   const required = res.data?.required ?? [];
-  const open = !user || required.length === 0 || ['/terms', '/privacy'].includes(location.pathname);
+  const open = !check || (res.data?.required.length === 0 && !res.loading);
   // The gate replaces the page, so the page will not report itself ready: the opening animation must not wait for it.
   useEffect(() => {
-    if (!open) introReady();
-  }, [open]);
+    if (!open && !res.loading) introReady();
+  }, [open, res.loading]);
   if (open) return <>{children}</>;
+  if (res.loading) return <Loading rows={2} />;
+  if (res.error || !res.data) return (
+    <section className="stack">
+      <ErrorState error={res.error ?? new ApiError(503, 'unavailable')} onRetry={res.reload} />
+      <div className="row">
+        <Link className="btn ghost" to="/help">{t('help.title')}</Link>
+        <button className="btn ghost" onClick={() => void logout()}>{t('account.logout')}</button>
+      </div>
+    </section>
+  );
 
   const accept = async () => {
     setTouched(true);

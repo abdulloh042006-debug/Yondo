@@ -1,0 +1,35 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { t } from '../i18n';
+import { ApiError } from '../api/client';
+import { ConsentGate } from './Consent';
+
+const { get, logout } = vi.hoisted(() => ({ get: vi.fn(), logout: vi.fn() }));
+vi.mock('../auth/AuthContext', () => ({
+  useAuth: () => ({ user: { id: 'demo', password_setup_required: true }, logout }),
+}));
+vi.mock('../api/client', async (orig) => ({ ...await orig<typeof import('../api/client')>(), api: { get } }));
+const mount = (path = '/') => render(
+  <MemoryRouter initialEntries={[path]}><ConsentGate><p>Private content</p></ConsentGate></MemoryRouter>,
+);
+
+beforeEach(() => { get.mockReset(); logout.mockReset(); });
+
+it('does not mount protected content while checking consent or when the check fails', async () => {
+  get.mockRejectedValueOnce(new ApiError(503, 'unavailable')).mockResolvedValueOnce({ required: [] });
+  mount();
+  expect(screen.queryByText('Private content')).toBeNull();
+  await screen.findByRole('alert');
+  expect(screen.queryByText('Private content')).toBeNull();
+  expect(screen.getByRole('link', { name: t('help.title') })).toHaveAttribute('href', '/help');
+  await userEvent.click(screen.getByRole('button', { name: t('common.retry') }));
+  expect(await screen.findByText('Private content')).toBeVisible();
+});
+
+it.each(['/terms', '/privacy', '/help'])('keeps %s reachable on a failed consent service', (path) => {
+  mount(path);
+  expect(screen.getByText('Private content')).toBeVisible();
+  expect(get).not.toHaveBeenCalled();
+});

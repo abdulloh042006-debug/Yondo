@@ -16,7 +16,9 @@ export interface UnreadNotifications {
  */
 export function useUnreadNotifications(): UnreadNotifications {
   const { user } = useAuth();
-  const userId = user?.id ?? null;
+  // A setup-time 403 stops the poller, so start only when this account can enter the app.
+  const userId = user?.password_setup_required || user?.age_restricted || user?.date_of_birth === null
+    ? null : user?.id ?? null;
   const [state, setState] = useState<{ id: string; n: number } | null>(null);
   const currentPoll = useRef<{ id: string; run: () => Promise<void> } | null>(null);
   const refresh = useCallback(async () => {

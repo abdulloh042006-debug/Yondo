@@ -9,7 +9,9 @@ export const POLL_MS = 30_000;
 /** Same behaviour as apps/web/src/lib/useUnreadNotifications.ts: poll while signed in, sound only on a RISE, stop on 403. */
 export function useUnreadNotifications(): number {
   const { user } = useAuth();
-  const userId = user?.id ?? null;
+  // A setup-time 403 stops the poller, so start only when this account can enter the app.
+  const userId = user?.password_setup_required || user?.age_restricted || user?.date_of_birth === null
+    ? null : user?.id ?? null;
   const [state, setState] = useState<{ id: string; n: number } | null>(null);
   useEffect(() => {
     if (!userId) return;

@@ -108,7 +108,7 @@ export function Layout() {
         </header>
         <main id="main" className="page" tabIndex={-1}>
           <PageTransition key={location.pathname.split('/').slice(0, 2).join('/')}>
-            <ConsentGate>
+            <ConsentGate key={user?.id}>
               <PasswordSetupGate>
                 <Outlet context={unread} />
               </PasswordSetupGate>

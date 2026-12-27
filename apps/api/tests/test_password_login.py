@@ -344,6 +344,27 @@ async def test_setup_gate_is_off_by_default_and_blocks_when_on():
         assert after.json().get('code') != 'password_setup_required'
 
 
+async def test_setup_records_only_the_consents_the_visitor_explicitly_checked():
+    async with client_for(
+        auth_require_password_setup=True, auth_require_date_of_birth=True
+    ) as (client, _app):
+        headers = await otp_login(client)
+        path = '/api/v1/account/consents'
+        current = await client.get(path, headers=headers)
+        assert current.status_code == 200
+        documents = current.json()['required']
+        assert {row['document'] for row in documents} == {'terms', 'privacy'}
+        for doc in documents:
+            accepted = await client.post(path, headers=headers, json=doc)
+            assert accepted.status_code == 201
+        state = (await client.get(path, headers=headers)).json()
+        assert state['required'] == [] and len(state['accepted']) == 2
+        assert (await client.get(path)).status_code == 401
+        for endpoint in ('/bookings', '/account/deletion', '/notifications/unread-count'):
+            gated = await client.get('/api/v1' + endpoint, headers=headers)
+            assert gated.status_code == 403 and gated.json()['code'] == 'password_setup_required'
+
+
 async def test_account_erasure_frees_the_username():
     from yondo_api.account.deletion import erase_account
 

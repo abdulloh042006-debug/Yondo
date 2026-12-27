@@ -133,10 +133,10 @@ function Shell() {
       <Aurora />
       <Header />
       <View style={{ flex: 1, paddingBottom: DOCK_H + insets.bottom + 18 }}>
-        <ConsentGate>{screen}</ConsentGate>
+        <ConsentGate key={user?.id}>{screen}</ConsentGate>
       </View>
       <Toast bottom={DOCK_H + insets.bottom + 18} />
-      {signedIn && <PushOffer />}
+      {signedIn && !user?.password_setup_required && !user?.age_restricted && user?.date_of_birth && <PushOffer />}
       <ShockwaveDock tabs={tabs} active={nav.tab} onSelect={(id) => nav.switchTab(id)} bottom={insets.bottom + 10} height={DOCK_H} />
     </View>
   );
@@ -198,15 +198,28 @@ function Header() {
 /** Signed-in users accept the current Terms/Privacy versions before using the app (as on the web). */
 function ConsentGate({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
+  const nav = useNav();
+  const check = !!user && !user.age_restricted && (user.password_setup_required || !!user.date_of_birth)
+    && nav.route.name !== 'help';
   const res = useResource(
-    () => (user ? api.get<Schemas['ConsentState']>('/account/consents') : Promise.resolve(null)),
-    [user?.id],
+    () => (check ? api.get<Schemas['ConsentState']>('/account/consents') : Promise.resolve(null)),
+    [user?.id, check],
   );
   const [agree, setAgree] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string>();
   const required = res.data?.required ?? [];
-  if (!user || required.length === 0) return <>{children}</>;
+  if (!check) return <>{children}</>;
+  if (res.loading) return <Screen><Loading /></Screen>;
+  if (res.error || !res.data) return (
+    <Screen>
+      <ErrorText text={errorText(res.error)} />
+      <Button label={t('common.retry')} onPress={res.reload} />
+      <Button kind="ghost" label={t('help.title')} onPress={() => nav.push({ name: 'help' })} />
+      <Button kind="ghost" label={t('account.logout')} onPress={() => void logout()} />
+    </Screen>
+  );
+  if (required.length === 0) return <>{children}</>;
   const accept = async () => {
     if (!agree) return setErr(t('legal.agreeRequired'));
     setBusy(true);
