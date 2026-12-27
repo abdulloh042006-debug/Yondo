@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { useId, useRef, useState, type FormEvent, type Dispatch, type SetStateAction } from 'react';
+import { Activity, useId, useRef, useState, type FormEvent, type Dispatch, type SetStateAction } from 'react';
 import { api, ApiError, type Schemas } from '../api/client';
 import { SafeImage } from '../ui/SafeImage';
 import { t, type Key } from '../i18n';
@@ -78,8 +78,10 @@ export function Studio() {
       </div>
       <div id="studio-panel" role="tabpanel" aria-labelledby={`studio-tab-${tab}`}>
         {tab === 'status' && <StatusTab goto={setTab} />}
-        {tab === 'application' && <ApplicationTab />}
-        {tab === 'profile' && <ProfileTab />}
+        {/* Retain draft fields and pending saves for this signed-in visit. Hidden
+            editors pause their effects and re-read the revision on return. */}
+        <Activity mode={tab === 'application' ? 'visible' : 'hidden'}><ApplicationTab /></Activity>
+        <Activity mode={tab === 'profile' ? 'visible' : 'hidden'}><ProfileTab /></Activity>
         {tab === 'services' && <ServicesTab draft={serviceDraft} setDraft={setServiceDraft} revision={servicesRevision} onSaved={() => { setServiceDraft(null); setServicesRevision((n) => n + 1); }} />}
         {tab === 'photos' && <PhotosTab />}
         {tab === 'availability' && <AvailabilityTab draft={availabilityDraft} setDraft={setAvailabilityDraft} revision={availabilityRevision} onSaved={() => { setAvailabilityDraft(emptyAvailability()); setAvailabilityRevision((n) => n + 1); }} />}

@@ -30,6 +30,21 @@ beforeEach(() => {
 });
 
 describe('Studio review', () => {
+  it.each(cases)('keeps an unsaved $tab draft through pointer and keyboard navigation', async ({ tab, field }) => {
+    mount();
+    const editor = () => screen.getByRole('tab', { name: t(tab) });
+    fireEvent.click(editor());
+    const input = await screen.findByRole('textbox', { name: t(field) });
+    fireEvent.change(input, { target: { value: 'Keep this draft' } });
+    fireEvent.keyDown(editor(), { key: 'Home' });
+    expect(screen.queryByRole('textbox', { name: t(field) })).toBeNull();
+    fireEvent.click(editor());
+    expect(await screen.findByRole('textbox', { name: t(field) })).toHaveValue('Keep this draft');
+    expect(screen.getByRole('button', { name: t('studio.app.submit') })).toBeDisabled();
+    expect(api.put).not.toHaveBeenCalled();
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
   it.each(cases)('requires a successful save before submitting changed $tab', async ({ tab, field, path, state, textKey, next }) => {
     mount();
     fireEvent.click(screen.getByRole('tab', { name: t(tab) }));
