@@ -43,6 +43,7 @@ const mount = () => render(
     <ToastProvider>
       <Routes>
         <Route element={<Layout />}>
+          <Route path="bookings/:id" element={<p>DEMO booking</p>} />
           <Route path="notifications" element={<Notifications />} />
         </Route>
       </Routes>
@@ -54,7 +55,7 @@ describe('Notifications', () => {
   it('can clear an unread notice outside the latest 50 and refreshes the navigation dot immediately', async () => {
     post.mockImplementation(async () => { total = 0; return { marked_count: 1 }; });
     const { container } = mount();
-    await waitFor(() => expect(screen.getAllByText('test.notice')).toHaveLength(50));
+    await waitFor(() => expect(screen.getAllByText(t('notif.generic'))).toHaveLength(50));
     expect(container.querySelector('.topnav .unread-dot')).toBeInTheDocument();
     expect(screen.queryByText(t('notif.new'))).not.toBeInTheDocument();
     await act(async () => fireEvent.click(screen.getByRole('button', { name: t('notif.readAll') })));
@@ -65,10 +66,54 @@ describe('Notifications', () => {
     expect(get.mock.calls.filter(([path]) => path === '/notifications/unread-count')).toHaveLength(2);
   });
 
+  it('opens a booking and updates the header count even after leaving the list', async () => {
+    const notice = { ...newerRead[0], id: 'n1', booking_id: 'b1', read_at: null, kind: 'booking_requested' };
+    get.mockImplementation(async (path: string) => {
+      if (path === '/notifications') return [notice];
+      if (path === '/notifications/unread-count') return { unread_count: total };
+      return { required: [] };
+    });
+    post.mockImplementation(async () => { total = 0; return { ...notice, read_at: when }; });
+    const { container } = mount();
+    fireEvent.click(await screen.findByRole('link', { name: t('notif.open') }));
+    await screen.findByText('DEMO booking');
+    expect(post).toHaveBeenCalledExactlyOnceWith('/notifications/n1/read');
+    await waitFor(() => expect(container.querySelector('.topnav .unread-dot')).toBeNull());
+  });
+
+  it('can reach and mark an older gift notice without any booking or internal identifier link', async () => {
+    const old = { ...newerRead[0], id: 'old', kind: 'gift_delivered', gift_order_id: 'private' };
+    get.mockImplementation(async (path: string, { query }) => {
+      if (path === '/notifications') {
+        expect(query.limit).toBe(51);
+        const notice = { ...old, read_at: total ? null : when };
+        return query.offset === 50 ? [notice] : [...newerRead, notice];
+      }
+      if (path === '/notifications/unread-count') return { unread_count: total };
+      return { required: [] };
+    });
+    post.mockRejectedValueOnce(new Error('offline')).mockImplementation(async () => { total = 0; return old; });
+    const { container } = mount();
+    const more = await screen.findByRole('button', { name: t('common.next') });
+    expect(screen.queryByText(t('notif.kind.gift_delivered'))).toBeNull();
+    fireEvent.click(more);
+    const button = await screen.findByRole('button', { name: t('notif.read') });
+    expect(screen.queryByText(/private/)).toBeNull();
+    fireEvent.click(button);
+    await screen.findByText(t('notif.readError'));
+    expect(button).toBeEnabled();
+    fireEvent.click(button);
+    await waitFor(() => expect(screen.queryByRole('button', { name: t('notif.read') })).toBeNull());
+    expect(post).toHaveBeenLastCalledWith('/notifications/old/read');
+    expect(container.querySelector('.topnav .unread-dot')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: t('common.prev') }));
+    await screen.findByRole('button', { name: t('common.next') });
+  });
+
   it('offers no bulk action if the account-wide unread count is zero', async () => {
     total = 0;
     const { container } = mount();
-    await waitFor(() => expect(screen.getAllByText('test.notice')).toHaveLength(50));
+    await waitFor(() => expect(screen.getAllByText(t('notif.generic'))).toHaveLength(50));
     expect(container.querySelector('.topnav .unread-dot')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: t('notif.readAll') })).not.toBeInTheDocument();
   });
