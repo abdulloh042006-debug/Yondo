@@ -5,7 +5,7 @@ import { useAuth } from '../auth/AuthContext';
 import { t } from '../i18n';
 import { serviceLabel } from '../lib/labels';
 import { useResource } from '../lib/useResource';
-import { Dialog, useToast } from './feedback';
+import { Dialog, ErrorState, Loading, useToast } from './feedback';
 
 type Booking = Schemas['BookingResponse'];
 type Contact = Schemas['ContactRead'];
@@ -116,7 +116,7 @@ function TrustedContactLinks({ smsText, onNavigate }: { smsText: string; onNavig
 }
 
 function ModeratorSignal() {
-  const res = useResource((signal) => api.get<Booking[]>('/bookings', { query: { limit: 50 }, signal }), []);
+  const res = useResource((signal) => api.get<Booking[]>('/bookings', { query: { status: 'active', limit: 100 }, signal }), []);
   const toast = useToast();
   const [sent, setSent] = useState<string>();
   const [busy, setBusy] = useState(false);
@@ -138,6 +138,8 @@ function ModeratorSignal() {
     <section className="stack" style={{ gap: 6 }} aria-labelledby="sos-mod-h">
       <h3 id="sos-mod-h">{t('sos.moderator')}</h3>
       <p className="hint">{t('sos.moderatorHint')}</p>
+      {res.loading && !res.data && <Loading rows={1} />}
+      {res.error && <ErrorState error={res.error} onRetry={res.reload} />}
       {res.data && active.length === 0 && <p className="muted">{t('sos.noActive')}</p>}
       {active.map((b) =>
         sent === b.id ? (

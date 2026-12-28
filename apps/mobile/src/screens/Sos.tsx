@@ -5,7 +5,7 @@ import { api, errorText, type Schemas } from '../api';
 import { useAuth } from '../auth';
 import { serviceLabel, t } from '../shared';
 import { FONT, useTheme } from '../theme';
-import { Banner, Button, ErrorText, H2, P, Row, Sheet } from '../ui';
+import { Banner, Button, ErrorText, H2, Loading, P, Row, Sheet } from '../ui';
 import { useResource } from '../useResource';
 
 /**
@@ -66,7 +66,7 @@ function TrustedContacts() {
 }
 
 function ModeratorSignal() {
-  const res = useResource(() => api.get<Schemas['BookingResponse'][]>('/bookings', { query: { limit: 50 } }), []);
+  const res = useResource(() => api.get<Schemas['BookingResponse'][]>('/bookings', { query: { status: 'active', limit: 100 } }), []);
   const [sent, setSent] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string>();
@@ -87,6 +87,11 @@ function ModeratorSignal() {
     <View style={{ gap: 8 }}>
       <H2>{t('sos.moderator')}</H2>
       <P muted>{t('sos.moderatorHint')}</P>
+      {res.loading && !res.data && <Loading />}
+      {!!res.error && <>
+        <ErrorText text={errorText(res.error)} />
+        <Button kind="ghost" small label={t('common.retry')} onPress={res.reload} />
+      </>}
       {res.data && active.length === 0 && <P muted>{t('sos.noActive')}</P>}
       {active.map((b) =>
         sent === b.id ? (

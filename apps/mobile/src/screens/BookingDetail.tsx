@@ -18,7 +18,7 @@ export function BookingDetailScreen({ id }: { id: string }) {
   const nav = useNav();
   const { user } = useAuth();
   const res = useResource(() => api.get<Booking>(`/bookings/${id}`), [id]);
-  const blocked = useResource(() => api.get<string[]>('/safety/blocked-bookings'), [id]);
+  const blocked = useResource(() => api.get<string[]>('/safety/blocked-bookings', { query: { booking_id: id } }), [id]);
   const confirm = useConfirm();
   const [reporting, setReporting] = useState(false);
   const [notice, setNotice] = useState<string>();
@@ -88,7 +88,11 @@ export function BookingDetailScreen({ id }: { id: string }) {
           <Button small kind="ghost" label={t('bookings.cancel.confirm')} onPress={() => act('cancel')} />
         )}
         <Button small kind="ghost" label={t('reportForm.action')} onPress={() => setReporting(true)} />
-        <Button small kind="ghost" label={isBlocked ? t('block.undo') : t('block.action')} onPress={toggleBlock} />
+        {blocked.error ? <>
+          <ErrorText text={errorText(blocked.error)} />
+          <Button small kind="ghost" label={t('common.retry')} onPress={blocked.reload} />
+        </> : <Button small kind="ghost" disabled={blocked.loading || !blocked.data}
+          label={isBlocked ? t('block.undo') : t('block.action')} onPress={toggleBlock} />}
         {(b.status === 'confirmed' || b.status === 'active') && <SosButton />}
       </Row>
       <P muted>{t('mobile.webOnly')}</P>

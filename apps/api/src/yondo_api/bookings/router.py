@@ -235,6 +235,7 @@ async def visible_bookings(session: Session, user: User, *, require_role: bool =
 async def list_bookings(
     principal: Principal,
     session: Session,
+    status: BookingStatus | None = None,
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
 ):
@@ -245,6 +246,8 @@ async def list_bookings(
         .offset(offset)
         .limit(limit)
     )
+    if status is not None:
+        query = query.where(Booking.status == status)
     return [
         BookingResponse.model_validate(row, context=principal.user.id)
         for row in await session.scalars(query)

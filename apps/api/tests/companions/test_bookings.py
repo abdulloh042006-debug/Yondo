@@ -133,6 +133,20 @@ async def test_booking_decline_cancel_and_role_checks(prepared):
         headers=e['customer'],
         json=booking_payload(service['id'], start='2027-01-10T07:00:00Z'),
     )
+    # SOS needs live meetings even when newer bookings fill the first page.
+    for status, expected in [
+        ('pending', [second.json()['id']]), ('cancelled', [booking_id]), ('active', []),
+    ]:
+        result = await client.get(
+            '/api/v1/bookings', headers=e['customer'], params={'status': status, 'limit': 1}
+        )
+        assert [row['id'] for row in result.json()] == expected
+        outside = await client.get(
+            '/api/v1/bookings', headers=e['other'], params={'status': status, 'limit': 1}
+        )
+        assert outside.json() == []
+    invalid = await client.get('/api/v1/bookings?status=unknown', headers=e['owner'])
+    assert invalid.status_code == 422
     cancelled = await client.post(
         f'/api/v1/bookings/{second.json()["id"]}/cancel', headers=e['customer'], json={}
     )

@@ -57,6 +57,9 @@ describe('SOS', () => {
     expect(screen.getByRole('link', { name: 'Ona: qönğiroq qiliş' })).toHaveAttribute('href', 'tel:+998901112233');
     const signal = await screen.findByRole('button', { name: /signal yuboriş/ });
     expect(screen.getAllByRole('button', { name: /signal yuboriş/ })).toHaveLength(1); // only the active booking
+    expect(get).toHaveBeenCalledWith('/bookings', expect.objectContaining({
+      query: { status: 'active', limit: 100 },
+    }));
     await userEvent.click(signal);
     expect(post).toHaveBeenCalledWith('/safety/bookings/b1/sos', undefined, { query: { confirmed: true } });
     expect(await screen.findByText(/heç kim avtomatik xabardor qilinmadi/)).toBeInTheDocument();

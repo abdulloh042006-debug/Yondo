@@ -95,6 +95,9 @@ async def test_sos_is_admin_visible_but_never_marked_as_dispatched(prepared, mon
 
     monkeypatch.setattr(meeting_module, 'datetime', TestMeetingClock)
     assert (await client.post(base + '/start', headers=e['owner'])).status_code == 200
+    for role in ['owner', 'customer']:
+        active = await client.get('/api/v1/bookings?status=active', headers=e[role])
+        assert [row['id'] for row in active.json()] == [bid]
     reported = await client.post(
         f'/api/v1/safety/bookings/{bid}/sos',
         headers=e['customer'],

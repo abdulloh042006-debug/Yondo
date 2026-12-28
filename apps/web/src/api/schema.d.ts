@@ -7290,6 +7290,7 @@ export interface operations {
     list_bookings_api_v1_bookings_get: {
         parameters: {
             query?: {
+                status?: components["schemas"]["BookingStatus"] | null;
                 limit?: number;
                 offset?: number;
             };
