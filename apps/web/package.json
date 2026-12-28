@@ -12,6 +12,7 @@
     "test": "vitest run",
     "gen:api": "openapi-typescript ../../docs/openapi-v1.json -o src/api/schema.d.ts",
     "e2e": "node e2e/run.mjs",
+    "e2e:audit": "node e2e/audit.mjs",
     "e2e:payment": "node e2e/payment.mjs",
     "e2e:push": "node e2e/push-local.mjs"
   },
