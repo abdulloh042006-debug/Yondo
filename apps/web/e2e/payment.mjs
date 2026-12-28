@@ -64,11 +64,18 @@ await localBrowser(async ({ browser, web }) => {
     await page.getByText('Tasdiqlangan', { exact: true }).first().waitFor();
     assert.equal(await page.getByRole('button', { name: 'Tölovga qayta uriniş' }).count(), 0);
   }
-  const cancel = 'Bronni bekor qiliş';
-  await customer.getByRole('button', { name: cancel, exact: true }).evaluate((el) => el.click());
-  await customer.getByRole('group', { name: cancel, exact: true })
-    .getByRole('button', { name: 'Ha, bronni bekor qiliş' }).click();
+  const cancel = customer.getByRole('button', { name: 'Bronni bekor qiliş', exact: true });
+  let cancellations = 0;
+  customer.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().endsWith('/bookings/' + first.booking_id + '/cancel')) cancellations++;
+  });
+  await cancel.tap();
+  assert.equal(cancellations, 0);
+  // An ordinary short tap must leave the booking alone. The destructive
+  // action requires one continuous 1.5 s press. audit.mjs covers assistive activation.
+  await cancel.click({ delay: 1800 });
   await customer.getByText('Bekor qilingan', { exact: true }).first().waitFor();
+  assert.equal(cancellations, 1);
   await companion.reload();
   for (const page of [customer, companion]) {
     await page.getByText('Bekor qilingan', { exact: true }).first().waitFor();
