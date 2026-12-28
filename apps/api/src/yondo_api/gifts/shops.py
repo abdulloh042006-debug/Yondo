@@ -35,26 +35,24 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-def shop_approved_clause(vendor_column):
-    """SQL: the vendor (a users.id column) has an approved, unsuspended shop."""
+def active_vendor_clause(vendor_id):
+    """One eligibility check for the public catalogue, cart and test checkout."""
     return exists(
-        select(VendorShop.id).where(
-            VendorShop.user_id == vendor_column, VendorShop.status == 'approved'
+        select(VendorShop.id)
+        .join(User, User.id == VendorShop.user_id)
+        .join(UserRole, UserRole.user_id == User.id)
+        .where(
+            VendorShop.user_id == vendor_id,
+            VendorShop.status == 'approved',
+            User.account_status == AccountStatus.ACTIVE,
+            User.age_restricted_at.is_(None),
+            UserRole.role == UserRoleType.VENDOR,
         )
     )
 
 
 async def vendor_is_active(session: AsyncSession, vendor_id: UUID) -> bool:
-    user = await session.get(User, vendor_id)
-    role = await session.get(UserRole, (vendor_id, UserRoleType.VENDOR))
-    shop = await session.scalar(select(VendorShop).where(VendorShop.user_id == vendor_id))
-    return (
-        user is not None
-        and user.account_status == AccountStatus.ACTIVE
-        and role is not None
-        and shop is not None
-        and shop.status == 'approved'
-    )
+    return bool(await session.scalar(select(active_vendor_clause(vendor_id))))
 
 
 async def vendor_role_allowed(session: AsyncSession, user_id: UUID) -> bool:

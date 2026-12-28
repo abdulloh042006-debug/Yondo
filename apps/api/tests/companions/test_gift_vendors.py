@@ -157,6 +157,49 @@ async def test_rejected_application_returns_to_review_when_edited(env):
 
 
 @pytest.mark.asyncio
+async def test_public_product_list_and_detail_never_include_vendor_accounts_or_review_notes(env):
+    e, client = env, env['client']
+    await approved_vendor(e)
+    pid = await published_product(e)
+    catalogue = '/api/v1/gifts/products'
+    listing = await client.get(catalogue)
+    detail = await client.get(f'{catalogue}/{pid}')
+    assert listing.status_code == detail.status_code == 200
+    item = detail.json()
+    assert listing.json() == [item]
+    assert 'vendor_id' not in item and 'rejection_note' not in item
+    assert e['other_id'] not in listing.text
+    assert item == {**PRODUCT, 'id': pid, 'published': True}
+    own = await client.get('/api/v1/gifts/vendor/products', headers=e['other'])
+    assert own.json()[0]['vendor_id'] == e['other_id']
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('reason', ['age_lock', 'sold_out'])
+async def test_unavailable_product_is_hidden_consistently_and_cannot_be_checked_out(env, reason):
+    e, client = env, env['client']
+    await approved_vendor(e)
+    pid = await published_product(e)
+    cart = f'/api/v1/gifts/cart/{pid}'
+    add = await client.put(cart, headers=e['customer'], json={'quantity': 1})
+    assert add.status_code == 200
+    async with e['app'].state.db_session_factory() as session:
+        if reason == 'age_lock':
+            vendor = await session.get(User, UUID(e['other_id']))
+            vendor.age_restricted_at = datetime.now(UTC)
+        else:
+            item = await session.get(GiftProduct, UUID(pid))
+            item.stock = 0
+        await session.commit()
+    assert (await client.get('/api/v1/gifts/products')).json() == []
+    assert (await client.get(f'/api/v1/gifts/products/{pid}')).status_code == 404
+    refused = await client.put(cart, headers=e['customer'], json={'quantity': 1})
+    assert refused.status_code == 409 and refused.json()['code'] == 'gift_unavailable'
+    preview = await client.get('/api/v1/gifts/checkout/preview', headers=e['customer'])
+    assert preview.status_code == 409 and preview.json()['code'] == 'gift_unavailable'
+
+
+@pytest.mark.asyncio
 async def test_catalogue_follows_the_shop_status_and_product_rejection(env):
     e, client = env, env['client']
     shop_id = await approved_vendor(e)

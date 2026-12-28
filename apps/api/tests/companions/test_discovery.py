@@ -198,6 +198,12 @@ async def test_discovery_age_filter_matches_current_display_age_and_query_is_lit
     listing = '/api/v1/discovery/companions'
     match = await client.get(listing, params={'age_min': 25, 'age_max': 25})
     assert [card['age'] for card in match.json()['items']] == [25]
+    detail = await client.get(f'{listing}/{e["profile"]["id"]}')
+    assert detail.json()['age'] == 25
+    for public in (match, detail):
+        assert 'date_of_birth' not in public.text and 'phone_number' not in public.text
+        assert e['owner_id'] not in public.text
+        assert user.date_of_birth.isoformat() not in public.text
     assert (await client.get(listing, params={'age_max': 24})).json()['items'] == []
     for text in ('%', '_'):
         assert (await client.get(listing, params={'q': text})).json()['items'] == []

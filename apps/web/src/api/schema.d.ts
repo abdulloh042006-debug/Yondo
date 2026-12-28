@@ -4597,6 +4597,34 @@ export interface components {
             /** Languages */
             languages?: string[];
         };
+        /**
+         * PublicProductRead
+         * @description The catalogue never exposes the seller's account or moderation notes.
+         */
+        PublicProductRead: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "flowers" | "chocolate" | "gift_box" | "toys" | "birthday" | "romantic" | "custom";
+            /** Currency */
+            currency: string;
+            /** Description */
+            description: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Price Minor */
+            price_minor: number;
+            /** Published */
+            published: boolean;
+            /** Stock */
+            stock: number;
+        };
         /** PushConfig */
         PushConfig: {
             android: components["schemas"]["AndroidPushConfig"];
@@ -9269,7 +9297,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProductRead"][];
+                    "application/json": components["schemas"]["PublicProductRead"][];
                 };
             };
             /** @description Validation Error */
@@ -9300,7 +9328,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProductRead"];
+                    "application/json": components["schemas"]["PublicProductRead"];
                 };
             };
             /** @description Validation Error */

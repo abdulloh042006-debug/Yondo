@@ -3416,8 +3416,8 @@
           "currency",
           "stock",
           "id",
-          "vendor_id",
-          "published"
+          "published",
+          "vendor_id"
         ],
         "title": "ProductRead",
         "type": "object"
@@ -3607,6 +3607,75 @@
           "display_name"
         ],
         "title": "ProfileWrite",
+        "type": "object"
+      },
+      "PublicProductRead": {
+        "additionalProperties": false,
+        "description": "The catalogue never exposes the seller's account or moderation notes.",
+        "properties": {
+          "category": {
+            "enum": [
+              "flowers",
+              "chocolate",
+              "gift_box",
+              "toys",
+              "birthday",
+              "romantic",
+              "custom"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "currency": {
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 160,
+            "minLength": 2,
+            "title": "Name",
+            "type": "string"
+          },
+          "price_minor": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Price Minor",
+            "type": "integer"
+          },
+          "published": {
+            "title": "Published",
+            "type": "boolean"
+          },
+          "stock": {
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Stock",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "category",
+          "name",
+          "description",
+          "price_minor",
+          "currency",
+          "stock",
+          "id",
+          "published"
+        ],
+        "title": "PublicProductRead",
         "type": "object"
       },
       "PushConfig": {
@@ -12043,7 +12112,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/ProductRead"
+                    "$ref": "#/components/schemas/PublicProductRead"
                   },
                   "title": "Response List Products Api V1 Gifts Products Get",
                   "type": "array"
@@ -12089,7 +12158,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProductRead"
+                  "$ref": "#/components/schemas/PublicProductRead"
                 }
               }
             },

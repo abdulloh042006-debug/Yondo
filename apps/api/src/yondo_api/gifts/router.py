@@ -3,7 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import exists, select
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from yondo_api.admin.models import AdminAuditEvent
@@ -12,8 +12,8 @@ from yondo_api.companions.dependencies import Principal, Session
 from yondo_api.gifts.models import GiftCartItem, GiftProduct
 from yondo_api.gifts.shop_models import VendorShop
 from yondo_api.gifts.shops import (
+    active_vendor_clause,
     require_vendor,
-    shop_approved_clause,
     shop_notice,
     vendor_is_active,
 )
@@ -33,11 +33,16 @@ class ProductWrite(BaseModel):
     stock: int = Field(strict=True, ge=0, le=2_147_483_647)
 
 
-class ProductRead(ProductWrite):
+class PublicProductRead(ProductWrite):
+    """The catalogue never exposes the seller's account or moderation notes."""
+
     model_config = ConfigDict(from_attributes=True)
     id: UUID
-    vendor_id: UUID
     published: bool
+
+
+class ProductRead(PublicProductRead):
+    vendor_id: UUID
     # Why an admin rejected it (shown to the vendor); null once published.
     rejection_note: str | None = None
 
@@ -64,39 +69,30 @@ async def require_role(principal: Principal, session: Session, role: UserRoleTyp
         raise ApplicationError('role_required', 'Active account and role required', 403)
 
 
-@router.get('/products', response_model=list[ProductRead])
+def _catalogue():
+    return select(GiftProduct).where(
+        GiftProduct.published.is_(True),
+        GiftProduct.stock > 0,
+        active_vendor_clause(GiftProduct.vendor_id),
+    )
+
+
+@router.get('/products', response_model=list[PublicProductRead])
 async def list_products(
     session: Session,
     category: Category | None = None,
     limit: int = Query(default=30, ge=1, le=100),
 ):
-    q = (
-        select(GiftProduct)
-        .join(User, User.id == GiftProduct.vendor_id)
-        .where(
-            GiftProduct.published.is_(True),
-            GiftProduct.stock > 0,
-            User.account_status == AccountStatus.ACTIVE,
-            exists(
-                select(UserRole.user_id).where(
-                    UserRole.user_id == GiftProduct.vendor_id,
-                    UserRole.role == UserRoleType.VENDOR,
-                )
-            ),
-            shop_approved_clause(GiftProduct.vendor_id),
-        )
-    )
+    q = _catalogue()
     if category is not None:
         q = q.where(GiftProduct.category == category)
     return list(await session.scalars(q.order_by(GiftProduct.created_at.desc()).limit(limit)))
 
 
-@router.get('/products/{product_id}', response_model=ProductRead)
+@router.get('/products/{product_id}', response_model=PublicProductRead)
 async def product_detail(product_id: UUID, session: Session):
-    item = await session.get(GiftProduct, product_id)
-    if item is None or not item.published:
-        raise ApplicationError('gift_not_found', 'Gift not found', 404)
-    if not await vendor_is_active(session, item.vendor_id):  # approved shop
+    item = await session.scalar(_catalogue().where(GiftProduct.id == product_id))
+    if item is None:
         raise ApplicationError('gift_not_found', 'Gift not found', 404)
     return item
 
