@@ -8,6 +8,7 @@ Newest entry first. Template at the bottom. Labels: PASS / FAIL / BLOCKED / NOT 
 - The owner has **no money right now**: Oracle sign-up stalled at the card step, DigitalOcean unfunded, no Telegram balance for other users' numbers.
 
 ## Next steps (priority order)
+- **Cloud integration review, 2026-12-28.** Continue Phase 19 on `codex/yondo-integration-review-2026-12-27`. Finish the Web and Admin privacy, cancellation and visual checks, then Android against a matching isolated API. Keep both backup branches intact. No public demo update.
 000. **UI redesign (owner, 2026-11-18): phase 1 done** (S80): spec `docs/design/redesign-2026-11.md`, prototype `design-prototype/redesign/index.html`, brief `docs/tasks/2026-11-18-ui-redesign-brief.md` (owner answers override it). **Next: phase 2** = implement §8 of the spec in `apps/web` + `apps/mobile` after merging `origin/main` (with #44); verifier APPROVE, tests, 360 px screenshots, APK link per PR.
 000a. **S40 (2026-11-05): `main` now = this line.** A separate cloud session had built a second implementation from the old Phase 6 `main` and merged it as PR #8; at the owner's decision it was reverted and `design/prototype` merged into `main` (PR "Restore the owner-reviewed line"). Only the parts this line lacks are ported from the reverted PR #8, one small PR each, respecting CLAUDE.md §4: (1) ~~S3/MinIO photo adapter~~ done (S41, `YONDO_STORAGE_BACKEND=s3`), (2) ID + selfie verification, (3) gifts/vendor backend gaps (keep booking+gift checkout 503, no invented fees), (4) Expo mobile app on the brand tokens. The reverted code stays readable at commit `e6fb008`. `ccr-15294129-n60ucy` (S39 WIP) is still outside `main`, pending its verifier.
 00. ~~Set `YONDO_DEMO_ADMIN_PHONE` in Render~~ done 2026-10-29 (S38). **Owner:** sign in at the demo with that number (the code shows on screen) and open `/admin` to confirm.
@@ -34,6 +35,14 @@ Newest entry first. Template at the bottom. Labels: PASS / FAIL / BLOCKED / NOT 
 6. Housekeeping: decide on `ruff format` (50 files drift, not CI-enforced); keep screenshots/reports regenerated only when UI changes.
 
 ## Session log
+## Cloud integration review — 2026-12-28
+
+**Done.** `185e236` passed [CI #192](https://github.com/abdulloh042006-debug/Yondo/actions/runs/52292006758) and 82/82 Chromium checks on the isolated API. New commits `faa2410` and `398bd9c` reject invalid calendar dates, keep the UTC birthday boundary and discard cancelled Profile drafts on Web and Expo. The server still enforces 18+. The editor never resends an age derived from a birth date.
+
+**Evidence.** Five initial failures covered impossible dates, the leap-year picker limit, cancellation, switching account and writing read-only age. The revised focused checks passed 18/18 in each of UTC and Asia/Tashkent. SQLite and PostgreSQL each passed the eight age tests. Real DEMO users at 360 px and 1440 px cancelled without a profile write, saved once, reopened and reloaded the saved city. A prior full local Web run on `185e236` passed 282/283 with a notification test still on the loading state. Awaiting the mocked consent and list requests passed 6/6 three times.
+
+**Remaining.** Review the updated branch, masked screenshot matrix and paid DEMO cancellation. Check Android last. Native Firefox notification delivery and unsubscribe passed with a loopback relay. External Mozilla delivery remains blocked by the denied transfer. See [integration evidence](audits/2026-12-27-integration.md).
+
 ## S89 — Ad 6 «Yondo nima?» RU cut + optional character sheets in the Flow pack (2026-11-19) [cloud worker, Videochi 2]
 Done: CEO asked for the C3 RU cut. `ad5/capture_c3.mjs` got `APP_LANG=ru` (whole run in the app's ru locale; RU badge removed; seed data via `ru-dict.json`, 2 new seed descriptions added), the chip-row box is now the union of the chips, `ad5/crop_c3.py` writes `crop-meta.js` (no hard-coded sizes), `ad5/c3.tpl.html` + `ad5/audio_c3.py` take `REEL_LANG` (RU texts, piecewise-linear scene stretch to 14.6 s), `ad5/tts_ru.py` (MMS Russian). Two RU MP4s (voice / no voice) sent to the owner's app; not committed. Flow pack: optional step 3a (character sheets R0xb/R0xc as Flow Ingredients, CEO request, commit 78ffd2a).
 CEO follow-up: RU line 2 made pronoun-free («Компаньон: в профиле видно, чем заняться вместе.»), RU timeline 14.6 s; both RU files re-rendered and re-sent.
