@@ -3411,6 +3411,10 @@ export interface components {
             open_reports: number;
             /** Payments */
             payments: number;
+            /** Pending Profiles */
+            pending_profiles: number;
+            /** Submitted Applications */
+            submitted_applications: number;
             /** Users */
             users: number;
         };

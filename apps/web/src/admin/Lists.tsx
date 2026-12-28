@@ -17,7 +17,7 @@ export function AdminBookings() {
       {res.loading && !res.data ? <Loading /> : res.error ? <ErrorState error={res.error} onRetry={res.reload} /> : !res.data?.length ? <Empty title={t('admin.bookings.none')} /> : (
         <AdminTable label="nav.bookings">
             <thead><tr><th>ID</th><th>{t('admin.col.status')}</th><th>{t('admin.col.created')}</th></tr></thead>
-            <tbody>{res.data.slice(0, PAGE_SIZE).map((b) => <tr key={b.id}><td><Id value={b.id} /></td><td><StatusTag map={BOOKING_STATUS} value={b.status} /></td><td>{formatInstant(b.created_at)}</td></tr>)}</tbody>
+            <tbody>{res.data.slice(0, PAGE_SIZE).map((b) => <tr key={b.id}><td data-label="ID"><Id value={b.id} /></td><td data-label={t('admin.col.status')}><StatusTag map={BOOKING_STATUS} value={b.status} /></td><td data-label={t('admin.col.created')}>{formatInstant(b.created_at)}</td></tr>)}</tbody>
           </AdminTable>
       )}
       {res.data && <Pager offset={offset} received={res.data.length} onChange={setOffset} />}
@@ -56,7 +56,7 @@ export function AuditLog() {
         <AdminTable label="admin.nav.audit">
             <thead><tr><th>{t('common.time')}</th><th>{t('admin.col.action')}</th><th>{t('role.admin')}</th><th>{t('admin.col.target')}</th><th>{t('admin.col.reason')}</th></tr></thead>
             <tbody>{res.data.slice(0, PAGE_SIZE).map((e) => (
-              <tr key={e.id}><td>{formatInstant(e.created_at)}</td><td className="mono">{e.action}</td><td><Id value={e.admin_id} /></td><td><Id value={e.target_id} /></td><td>{e.reason}</td></tr>
+              <tr key={e.id}><td data-label={t('common.time')}>{formatInstant(e.created_at)}</td><td data-label={t('admin.col.action')} className="mono">{e.action}</td><td data-label={t('role.admin')}><Id value={e.admin_id} /></td><td data-label={t('admin.col.target')}><Id value={e.target_id} /></td><td data-label={t('admin.col.reason')}>{e.reason}</td></tr>
             ))}</tbody>
           </AdminTable>
       )}

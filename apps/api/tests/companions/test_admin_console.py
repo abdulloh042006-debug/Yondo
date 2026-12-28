@@ -47,6 +47,13 @@ async def test_application_queue_filters_paginates_and_hides_private_content(pre
     submitted = await client.get(
         f'{root}/admin/applications', headers=e['admin'], params={'status': 'submitted'}
     )
+    counts = (await client.get(f'{ROOT}/admin/summary', headers=e['admin'])).json()
+    assert counts['submitted_applications'] == len(submitted.json()) == 1
+    pending = await client.get(
+        f'{root}/admin/applications', headers=e['admin'], params={'content_status': 'pending'}
+    )
+    assert counts['pending_profiles'] == len(pending.json())
+    assert all(type(value) is int for value in counts.values())
     row = submitted.json()[0]
     assert row['user_id'] == e['owner_id']
     assert row['display_name'] == 'Test companion'

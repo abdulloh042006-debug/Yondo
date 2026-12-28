@@ -36,4 +36,4 @@ export const DELETION_STATUS = statusMap('deletion.status', { pending: 'warn', c
 /** Status of a report as its author sees it (`SafetyReport.status`: open → in_review). */
 export const REPORT_STATUS = statusMap('help.status', { open: 'warn', in_review: 'ok' });
 /** Role code → label; unknown codes fall back to the code itself. */
-export const roleLabel = (code: string): string => (['customer', 'companion', 'admin'].includes(code) ? t(`role.${code}` as Key) : code);
+export const roleLabel = (code: string): string => (['customer', 'companion', 'admin', 'vendor'].includes(code) ? t(`role.${code}` as Key) : code);

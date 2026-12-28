@@ -11,33 +11,35 @@ type SafetySummary = { open_reports: number; unacknowledged_sos: number; emergen
 export function Dashboard() {
   const summary = useResource((signal) => api.get<Summary>('/admin/summary', { signal }), []);
   const safety = useResource((signal) => api.get<SafetySummary>('/admin/safety/summary', { signal }), []);
-  const apps = useResource((signal) => api.get<Schemas['AdminApplicationSummary'][]>('/companions/admin/applications', { query: { status: 'submitted', limit: 100 }, signal }), []);
-  const content = useResource((signal) => api.get<Schemas['AdminApplicationSummary'][]>('/companions/admin/applications', { query: { content_status: 'pending', limit: 100 }, signal }), []);
-  const err = summary.error ?? safety.error ?? apps.error ?? content.error;
-  if (!summary.data && !err) return <Loading rows={2} />;
-  if (err) return <ErrorState error={err} onRetry={() => { summary.reload(); safety.reload(); apps.reload(); content.reload(); }} />;
-  const cap = (n: number) => (n >= 100 ? '100+' : null);
-  const tiles: { label: string; value: number; to?: string; note?: string | null }[] = [
-    { label: t('admin.dash.apps'), value: apps.data?.length ?? 0, to: '/admin/applications?status=submitted', note: cap(apps.data?.length ?? 0) },
-    { label: t('admin.dash.content'), value: content.data?.length ?? 0, to: '/admin/applications?content_status=pending', note: cap(content.data?.length ?? 0) },
-    { label: t('admin.dash.reports'), value: safety.data?.open_reports ?? summary.data!.open_reports, to: '/admin/safety' },
-    { label: t('admin.dash.sos'), value: safety.data?.unacknowledged_sos ?? 0, to: '/admin/safety?tab=sos' },
-    { label: t('admin.nav.users'), value: summary.data!.users, to: '/admin/users' },
-    { label: t('nav.bookings'), value: summary.data!.bookings, to: '/admin/bookings' },
-    { label: t('admin.dash.payments'), value: summary.data!.payments },
+  const err = summary.error ?? safety.error;
+  if (summary.loading || safety.loading) return <Loading rows={2} />;
+  if (err) return <ErrorState error={err} onRetry={() => { summary.reload(); safety.reload(); }} />;
+  if (!summary.data || !safety.data) return null;
+  const tiles: { label: string; value: number; to?: string }[] = [
+    { label: t('admin.dash.apps'), value: summary.data.submitted_applications, to: '/admin/applications?status=submitted' },
+    { label: t('admin.dash.content'), value: summary.data.pending_profiles, to: '/admin/applications?content_status=pending' },
+    { label: t('admin.dash.reports'), value: safety.data.open_reports, to: '/admin/safety' },
+    { label: t('admin.dash.sos'), value: safety.data.unacknowledged_sos, to: '/admin/safety?tab=sos' },
+    { label: t('admin.nav.users'), value: summary.data.users, to: '/admin/users' },
+    { label: t('nav.bookings'), value: summary.data.bookings, to: '/admin/bookings' },
+    { label: t('admin.dash.payments'), value: summary.data.payments },
   ];
   return (
     <div className="stack" style={{ gap: 20 }}>
-      <div className="bento">
-        {tiles.map((tile, i) => (
-          <Item key={tile.label} index={i}>
-            <div className="glass stat spot">
-              <Counter value={tile.value} />
-              <span>{tile.label}{tile.note ? t('admin.dash.listLimit') : ''}</span>
-              {tile.to && <Link to={tile.to} style={{ fontWeight: 600 }}>{t('admin.dash.open')}</Link>}
-            </div>
-          </Item>
-        ))}
+      <div className="admin-totals">
+        {tiles.map((tile, i) => {
+          const content = <><Counter value={tile.value} /><span>{tile.label}</span></>;
+          return (
+            <Item key={tile.label} index={i}>
+              {tile.to ? (
+                <Link to={tile.to} className="glass stat spot">
+                  {content}
+                  <span className="stat-arrow" aria-hidden="true">→</span>
+                </Link>
+              ) : <div className="glass stat">{content}</div>}
+            </Item>
+          );
+        })}
       </div>
       <div className="banner">
         {t('admin.dash.banner')}

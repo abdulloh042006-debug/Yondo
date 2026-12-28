@@ -150,6 +150,7 @@ export const ru: Record<Key, string> = {
   'report.other': 'Другое',
   'role.customer': 'Клиент',
   'role.companion': 'Компаньон',
+  'role.vendor': 'Продавец',
   'role.admin': 'Администратор',
   'currency.UZS': 'сум',
   // --- settings, theme, language

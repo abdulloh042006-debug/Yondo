@@ -9,6 +9,7 @@ from yondo_api.admin.models import AdminAuditEvent
 from yondo_api.api.errors import ApplicationError
 from yondo_api.bookings.models import Booking
 from yondo_api.companions.dependencies import Admin, Session
+from yondo_api.companions.models import CompanionApplication, CompanionProfile
 from yondo_api.models.user import AccountStatus, User, UserRole, UserRoleType
 from yondo_api.payments.models import Payment
 from yondo_api.safety.models import SafetyReport
@@ -36,6 +37,8 @@ class AdminSummary(BaseModel):
     bookings: int
     payments: int
     open_reports: int
+    submitted_applications: int
+    pending_profiles: int
 
 
 class AdminBookingRead(BaseModel):
@@ -66,14 +69,22 @@ class AdminAccountDecision(BaseModel):
 
 @router.get('/summary', response_model=AdminSummary)
 async def summary(admin: Admin, session: Session):
-    return {
-        'users': await session.scalar(select(func.count()).select_from(User)),
-        'bookings': await session.scalar(select(func.count()).select_from(Booking)),
-        'payments': await session.scalar(select(func.count()).select_from(Payment)),
-        'open_reports': await session.scalar(
-            select(func.count()).select_from(SafetyReport).where(SafetyReport.status == 'open')
-        ),
-    }
+    # Use one snapshot and return only counts. The dashboard does not need
+    # applicant identifiers or a truncated page of profiles to count a queue.
+    def count(model, *filters):
+        return select(func.count()).select_from(model).where(*filters).scalar_subquery()
+
+    totals = select(
+        count(User).label('users'),
+        count(Booking).label('bookings'),
+        count(Payment).label('payments'),
+        count(SafetyReport, SafetyReport.status == 'open').label('open_reports'),
+        count(CompanionApplication, CompanionApplication.status == 'submitted')
+        .label('submitted_applications'),
+        count(CompanionProfile, CompanionProfile.content_status == 'pending')
+        .label('pending_profiles'),
+    )
+    return (await session.execute(totals)).mappings().one()
 
 
 @router.get('/users', response_model=list[AdminUserListItem])

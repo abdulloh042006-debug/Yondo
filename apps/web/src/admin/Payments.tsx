@@ -26,15 +26,15 @@ export function AdminPayments() {
       </div>
       {res.loading && !res.data ? <Loading /> : res.error ? <ErrorState error={res.error} onRetry={res.reload} /> : !res.data?.length ? <Empty title={t('admin.payments.none')} /> : (
         <AdminTable label="admin.nav.payments">
-            <thead><tr><th>{t('admin.col.reference')}</th><th>{t('admin.col.amount')}</th><th>{t('admin.col.created')}</th><th>{t('common.booking')}</th><th>{t('admin.col.status')}</th><th /></tr></thead>
+            <thead><tr><th>{t('admin.col.reference')}</th><th>{t('admin.col.amount')}</th><th>{t('admin.col.created')}</th><th>{t('common.booking')}</th><th>{t('admin.col.status')}</th><th><span className="sr-only">{t('admin.col.action')}</span></th></tr></thead>
             <tbody>
               {res.data.slice(0, PAGE_SIZE).map((p) => (
                 <tr key={p.payment_id}>
-                  <td><b className="mono">{p.reference}</b></td>
-                  <td>{formatMoney(p.amount_minor, p.currency)}</td>
-                  <td>{formatInstant(p.created_at)}</td>
-                  <td><Id value={p.booking_id} /></td>
-                  <td>{BOOKING_STATUS[p.booking_status]?.label ?? p.booking_status}</td>
+                  <td data-label={t('admin.col.reference')}><b className="mono">{p.reference}</b></td>
+                  <td data-label={t('admin.col.amount')}>{formatMoney(p.amount_minor, p.currency)}</td>
+                  <td data-label={t('admin.col.created')}>{formatInstant(p.created_at)}</td>
+                  <td data-label={t('common.booking')}><Id value={p.booking_id} /></td>
+                  <td data-label={t('admin.col.status')}>{BOOKING_STATUS[p.booking_status]?.label ?? p.booking_status}</td>
                   <td>
                     {p.status === 'pending' ? (
                       <button type="button" className="btn sm" onClick={() => setConfirming(p)}>{t('admin.payments.received')}</button>

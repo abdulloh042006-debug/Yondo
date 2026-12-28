@@ -1,3 +1,4 @@
+import './admin.css';
 import { Route, Routes } from 'react-router-dom';
 import { ApplicationDetail, Applications } from './Applications';
 import { Dashboard } from './Dashboard';

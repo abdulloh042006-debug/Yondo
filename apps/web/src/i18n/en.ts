@@ -150,6 +150,7 @@ export const en: Record<Key, string> = {
   'report.other': 'Other',
   'role.customer': 'Customer',
   'role.companion': 'Companion',
+  'role.vendor': 'Vendor',
   'role.admin': 'Administrator',
   'currency.UZS': 'UZS',
   // --- settings, theme, language

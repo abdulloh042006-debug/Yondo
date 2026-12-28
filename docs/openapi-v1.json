@@ -660,6 +660,14 @@
             "title": "Payments",
             "type": "integer"
           },
+          "pending_profiles": {
+            "title": "Pending Profiles",
+            "type": "integer"
+          },
+          "submitted_applications": {
+            "title": "Submitted Applications",
+            "type": "integer"
+          },
           "users": {
             "title": "Users",
             "type": "integer"
@@ -669,7 +677,9 @@
           "users",
           "bookings",
           "payments",
-          "open_reports"
+          "open_reports",
+          "submitted_applications",
+          "pending_profiles"
         ],
         "title": "AdminSummary",
         "type": "object"

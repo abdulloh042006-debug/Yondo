@@ -55,12 +55,12 @@ export function Users() {
                 const self = u.id === me?.id;
                 return (
                   <tr key={u.id}>
-                    <td><Id value={u.id} /></td>
-                    <td className="mono">{u.phone_masked}</td>
-                    <td>{u.roles.map(roleLabel).join(', ') || '—'}</td>
-                    <td><StatusTag map={ACCOUNT_STATUS} value={u.account_status} /></td>
-                    <td>{u.city ?? '—'}</td>
-                    <td>{formatInstant(u.created_at)}</td>
+                    <td data-label="ID"><Id value={u.id} /></td>
+                    <td data-label={t('account.phone')} className="mono">{u.phone_masked}</td>
+                    <td data-label={t('account.roles')}>{u.roles.map(roleLabel).join(', ') || '—'}</td>
+                    <td data-label={t('admin.col.status')}><StatusTag map={ACCOUNT_STATUS} value={u.account_status} /></td>
+                    <td data-label={t('common.city')}>{u.city ?? '—'}</td>
+                    <td data-label={t('users.registered')}>{formatInstant(u.created_at)}</td>
                     <td>
                       {u.account_status === 'deleted' ? <span className="hint">{t('users.deletedAccount')}</span> : isAdmin || self ? <span className="hint">{self ? t('users.you') : t('users.adminAccount')}</span> : <button className="btn sm ghost" onClick={() => setTarget(u)}>{t('users.change')}</button>}
                     </td>

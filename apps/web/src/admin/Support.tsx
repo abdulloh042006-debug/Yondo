@@ -115,9 +115,9 @@ export function Deletions() {
             const finished = d.status === 'cancelled' ? d.cancelled_at : d.completed_at;
             return (
               <tr key={d.id}>
-                <td><Id value={d.user_id} /></td><td><StatusTag map={DELETION_STATUS} value={d.status} /></td>
-                <td>{formatInstant(d.requested_at)}</td><td>{formatInstant(d.due_at)}</td>
-                {view === 'history' && <td>{finished ? formatInstant(finished) : '—'}</td>}
+                <td data-label={t('admin.col.user')}><Id value={d.user_id} /></td><td data-label={t('admin.col.status')}><StatusTag map={DELETION_STATUS} value={d.status} /></td>
+                <td data-label={t('admin.col.created')}>{formatInstant(d.requested_at)}</td><td data-label={t('admin.col.due')}>{formatInstant(d.due_at)}</td>
+                {view === 'history' && <td data-label={t('admin.deletions.resolvedAt')}>{finished ? formatInstant(finished) : '—'}</td>}
               </tr>
             );
           })}</tbody>

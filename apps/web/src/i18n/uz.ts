@@ -149,6 +149,7 @@ export const uz = {
   'report.other': 'Boşqa',
   'role.customer': 'Mijoz',
   'role.companion': 'Hamroh',
+  'role.vendor': 'Sotuvçi',
   'role.admin': 'Administrator',
   'currency.UZS': 'söm',
   // --- settings, theme, language
