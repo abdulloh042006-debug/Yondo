@@ -22,16 +22,28 @@ describe('Booking chat history', () => {
   it('marks a new last ID read even when the visible window stays full', async () => {
     const timer = vi.spyOn(window, 'setInterval');
     get.mockResolvedValueOnce(messages(1, 50)).mockResolvedValue(messages(2, 50));
-    render(<BookingChat booking={booking} userId="me" />);
-    await screen.findByText('DEMO 50');
+    // The last row can appear before the passive read-receipt effect has run.
+    await act(async () => { render(<BookingChat booking={booking} userId="me" />); });
+    expect(screen.getByText('DEMO 50')).toBeInTheDocument();
     expect(post).toHaveBeenCalledExactlyOnceWith('/chat/bookings/b1/read');
     const poll = timer.mock.calls.find(([, interval]) => interval === 8000)?.[0] as () => void;
-    act(() => poll());
-    await screen.findByText('DEMO 51');
+    await act(async () => poll());
+    expect(screen.getByText('DEMO 51')).toBeInTheDocument();
     expect(screen.queryByText('DEMO 1')).toBeNull();
     await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
     await act(async () => poll());
     expect(post).toHaveBeenCalledTimes(2);
+  });
+
+  it('waits for a hidden page to become visible before sending a receipt', async () => {
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    get.mockResolvedValue(messages(1, 1));
+    await act(async () => { render(<BookingChat booking={booking} userId="me" />); });
+    expect(screen.getByText('DEMO 1')).toBeInTheDocument();
+    expect(post).not.toHaveBeenCalled();
+    hidden.mockReturnValue(false);
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+    expect(post).toHaveBeenCalledExactlyOnceWith('/chat/bookings/b1/read');
   });
 
   it('keeps the first displayed ID as cursor, pauses read receipts and returns with the draft', async () => {
