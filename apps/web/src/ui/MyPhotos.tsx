@@ -1,6 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { api, ApiError, type Schemas } from '../api/client';
 import { t } from '../i18n';
 import { moveId, photoProblem, PHOTO_LIMIT, PHOTO_TYPES } from '../lib/photos';
@@ -88,13 +87,8 @@ export function MyPhotos({ isCompanion }: { isCompanion: boolean }) {
         />
       </div>
       <p className="hint" id="photos-privacy">
-        {isCompanion ? (
-          <>
-            {t('photos.privacyCompanion')} <Link to="/studio">{t('account.studio')}</Link>
-          </>
-        ) : (
-          t('photos.privacyCustomer')
-        )}
+        {t('photos.privacyCustomer')}
+        {isCompanion && <span style={{ display: 'block', marginTop: 6 }}>{t('photos.privacyCompanion')}</span>}
       </p>
       <p className="hint">{full ? t('photos.limitErr') : t('photos.rules')}</p>
       {uploading && (

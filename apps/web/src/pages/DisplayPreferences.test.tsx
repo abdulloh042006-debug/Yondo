@@ -16,8 +16,8 @@ afterEach(async () => {
 describe('Settings display preferences', () => {
   it('keeps both Uzbek spellings visible and identifies only the active one', async () => {
     render(<DisplayPreferences />);
-    const modern = screen.getByRole('button', { name: /Özbekça.*2026/ });
-    const classic = screen.getByRole('button', { name: /O‘zbekcha.*1995/ });
+    const modern = screen.getByRole('button', { name: 'Özbekça ö ğ ş ç 2026' });
+    const classic = screen.getByRole('button', { name: 'O‘zbekcha o‘ g‘ sh ch 1995' });
     expect(modern).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(classic);
     expect(classic).toHaveAttribute('aria-pressed', 'true');

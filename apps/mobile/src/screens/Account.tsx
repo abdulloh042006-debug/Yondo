@@ -5,7 +5,7 @@ import { WEB_URL, api, errorText, type Schemas } from '../api';
 import { useAuth, type User } from '../auth';
 import { ICONS, Icon } from '../brand';
 import { useNav } from '../nav';
-import { prettyPhone, roleLabel, t } from '../shared';
+import { prettyPhone, t } from '../shared';
 import { FONT, useTheme } from '../theme';
 import { Banner, Button, Card, ErrorText, Field, H1, H2, MenuRow, P, Row, Screen, AppBar, GEAR, IconAction } from '../ui';
 import { useResource } from '../useResource';
@@ -82,7 +82,6 @@ function AccountView({ user }: { user: User }) {
           </View>
           <View style={{ flex: 1, gap: 2 }}>
             <H2>{pub?.display_name || prettyPhone(user.phone_number)}</H2>
-            <Text style={{ color: palette.muted, fontFamily: FONT.body }}>{user.roles.map(roleLabel).join(', ') || '—'}</Text>
           </View>
         </View>
         {!!pub?.bio && (
@@ -93,7 +92,7 @@ function AccountView({ user }: { user: User }) {
         )}
       </Card>
 
-      <MyPhotos isCompanion={isCompanion} onStudio={() => openWeb('/studio')} />
+      <MyPhotos isCompanion={isCompanion} />
 
       {editing ? (
         <Card style={{ gap: 12 }}>

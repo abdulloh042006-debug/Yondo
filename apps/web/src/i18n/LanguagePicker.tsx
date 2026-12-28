@@ -31,7 +31,7 @@ export function AlphabetPicker() {
   return (
     <div role="group" aria-label={t('settings.alphabet')} className="theme-picker alphabet-picker">
       {UZ_ALPHABETS.map((a) => (
-        <button key={a.id} type="button" className="theme-opt" lang="uz" aria-label={[a.label, a.id, a.letters].join(' ')} aria-pressed={value === a.id} onClick={() => setUzAlphabet(a.id)}>
+        <button key={a.id} type="button" className="theme-opt" lang="uz" aria-label={[a.label, a.letters, a.id].join(' ')} aria-pressed={value === a.id} onClick={() => setUzAlphabet(a.id)}>
           <span className="stack">
             <b>{a.letters}</b>
             <span>{a.id}</span>

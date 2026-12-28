@@ -18,7 +18,7 @@ type Photo = Schemas['UserPhotoResponse'];
  * The first is the main photo. A customer's photos are private (companions the customer sent a booking request to,
  * and moderators; the server enforces it). A companion's public card photos are managed in the studio (web).
  */
-export function MyPhotos({ isCompanion, onStudio }: { isCompanion: boolean; onStudio: () => void }) {
+export function MyPhotos({ isCompanion }: { isCompanion: boolean }) {
   const { palette } = useTheme();
   const res = useResource(() => api.get<Photo[]>('/user-photos/me'), []);
   const [uploading, setUploading] = useState(false);
@@ -79,12 +79,8 @@ export function MyPhotos({ isCompanion, onStudio }: { isCompanion: boolean; onSt
   return (
     <Card style={{ gap: 10 }}>
       <H2>{`${t('photos.title')} · ${t('photos.count', { n: photos.length })}`}</H2>
-      <P muted>{isCompanion ? t('photos.privacyCompanion') : t('photos.privacyCustomer')}</P>
-      {isCompanion && (
-        <Row>
-          <Button kind="ghost" small label={t('account.studio')} onPress={onStudio} />
-        </Row>
-      )}
+      <P muted>{t('photos.privacyCustomer')}</P>
+      {isCompanion && <P muted>{t('photos.privacyCompanion')}</P>}
       <P muted>{full ? t('photos.limitErr') : t('photos.rules')}</P>
       <Row>
         <Button label={t('photos.upload')} busy={uploading} disabled={full || res.loading} onPress={() => void pick()} />

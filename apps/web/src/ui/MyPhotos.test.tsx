@@ -36,7 +36,9 @@ describe('Profil → Rasmlarim', () => {
   });
   it('companions are told their public photos live in the studio', () => {
     mount(true);
-    expect(screen.getByText(t('photos.privacyCompanion'), { exact: false })).toBeInTheDocument();
+    expect(screen.getByText(t('photos.privacyCustomer'))).toBeInTheDocument();
+    expect(screen.getByText(t('photos.privacyCompanion'))).toHaveTextContent(t('settings.title'));
+    expect(screen.queryByRole('link', { name: t('account.studio') })).toBeNull();
   });
   it('refuses a wrong type before sending; uploads a PNG', async () => {
     mount();
