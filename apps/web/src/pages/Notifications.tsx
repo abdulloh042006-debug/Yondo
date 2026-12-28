@@ -27,11 +27,12 @@ export function Notifications() {
   const toast = useToast();
   const { count, refresh } = useOutletContext<UnreadNotifications>();
   const [reading, setReading] = useState(false);
+  const [pending, setPending] = useState<ReadonlySet<string>>(() => new Set());
   // A visible unread row is a fallback only while the total is unavailable.
   const hasUnread = count === null ? !!res.data?.some((n) => !n.read_at) : count > 0;
   const markRead = async (n: Notice) => {
-    if (n.read_at || reading) return;
-    setReading(true);
+    if (n.read_at || pending.has(n.id)) return;
+    setPending((ids) => new Set(ids).add(n.id));
     try {
       await api.post(`/notifications/${n.id}/read`);
       res.reload();
@@ -39,7 +40,11 @@ export function Notifications() {
     } catch {
       toast.push('bad', t('notif.readError'));
     } finally {
-      setReading(false);
+      setPending((ids) => {
+        const next = new Set(ids);
+        next.delete(n.id);
+        return next;
+      });
     }
   };
   const readAll = async () => {
@@ -80,7 +85,7 @@ export function Notifications() {
                 {n.booking_id ? (
                   <Link className="btn sm ghost" to={`/bookings/${n.booking_id}`} onClick={() => void markRead(n)}>{t('notif.open')}</Link>
                 ) : !n.read_at && (
-                  <button type="button" className="btn sm ghost" disabled={reading}
+                  <button type="button" className="btn sm ghost" disabled={reading || pending.has(n.id)}
                     onClick={() => void markRead(n)}>{t('notif.read')}</button>
                 )}
               </div>

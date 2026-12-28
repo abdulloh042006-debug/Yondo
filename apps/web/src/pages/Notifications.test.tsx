@@ -110,6 +110,31 @@ describe('Notifications', () => {
     await screen.findByRole('button', { name: t('common.next') });
   });
 
+  it('does not lose a booking receipt while another notice is still being marked', async () => {
+    total = 2;
+    const gift = { ...newerRead[0], id: 'gift', read_at: null, kind: 'gift_delivered' };
+    const booking = { ...gift, id: 'booking', booking_id: 'b1', kind: 'booking_requested' };
+    get.mockImplementation(async (path: string) => {
+      if (path === '/notifications') return [gift, booking];
+      if (path === '/notifications/unread-count') return { unread_count: total };
+      return { required: [] };
+    });
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => { finish = resolve; });
+    post.mockImplementation(async (path: string) => {
+      if (path === '/notifications/gift/read') await pending;
+      total--;
+    });
+    const { container } = mount();
+    fireEvent.click(await screen.findByRole('button', { name: t('notif.read') }));
+    fireEvent.click(screen.getByRole('link', { name: t('notif.open') }));
+    await screen.findByText('DEMO booking');
+    expect(post.mock.calls.map(([path]) => path)).toEqual(['/notifications/gift/read', '/notifications/booking/read']);
+    await act(async () => finish());
+    await waitFor(() => expect(container.querySelector('.topnav .unread-dot')).toBeNull());
+    expect(total).toBe(0);
+  });
+
   it('offers no bulk action if the account-wide unread count is zero', async () => {
     total = 0;
     const { container } = mount();
