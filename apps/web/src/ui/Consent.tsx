@@ -55,7 +55,15 @@ export function ConsentGate({ children }: { children: ReactNode }) {
     if (!open && !res.loading) introReady();
   }, [open, res.loading]);
   if (open) return <>{children}</>;
-  if (res.loading) return <Loading rows={2} />;
+  if (res.loading) return (
+    <section className="stack">
+      <Loading rows={2} />
+      <div className="row">
+        <Link className="btn ghost" to="/help">{t('help.title')}</Link>
+        <button className="btn ghost" onClick={res.reload}>{t('common.retry')}</button>
+      </div>
+    </section>
+  );
   if (res.error || !validConsentList(required)) return (
     <section className="stack">
       <ErrorState error={res.error ?? new ApiError(503, 'unavailable')} onRetry={res.reload} />

@@ -1031,6 +1031,31 @@ try {
       await g.close();
     }
   });
+  await step('Help and SOS stay available when the signed-in consent check stalls', async () => {
+    const consent = '**/api/v1/account/consents';
+    // Leave the request unanswered. Navigation to Help cancels it via the
+    // component's AbortController. A second abort here would race the browser.
+    const stall = () => {};
+    await cp.route(consent, stall);
+    try {
+      const pending = cp.waitForRequest(consent);
+      await cp.goto(`${WEB}/account`, { waitUntil: 'domcontentloaded' });
+      const request = await pending;
+      const help = cp.locator('main section a[href="/help"]');
+      await help.waitFor();
+      assert(await cp.locator('#pers-h, #my-photos-h').count() === 0, 'no private profile before consent');
+      await Promise.all([
+        cp.waitForEvent('requestfailed', { predicate: (r) => r === request }),
+        help.click(),
+      ]);
+      await cp.locator('main a[href="tel:112"]').waitFor();
+      await cp.getByRole('button', { name: /SOS: favqulodda/ }).click();
+      await cp.getByRole('dialog').waitFor();
+      await cp.keyboard.press('Escape');
+    } finally {
+      await cp.unroute(consent, stall);
+    }
+  });
   await step('support: customer sends a request in Help, admin replies, customer sees the reply', async () => {
     await cp.goto(`${WEB}/help`);
     await cp.getByLabel('Mavzu').selectOption('account');

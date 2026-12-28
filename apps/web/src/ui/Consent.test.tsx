@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { t } from '../i18n';
 import { ApiError } from '../api/client';
@@ -16,6 +16,27 @@ const mount = (path = '/') => render(
 );
 
 beforeEach(() => { get.mockReset(); logout.mockReset(); });
+
+it('keeps Help reachable without opening protected content when consent never resolves', async () => {
+  get.mockReturnValueOnce(new Promise(() => {}));
+  render(
+    <MemoryRouter initialEntries={['/account']}>
+      <ConsentGate>
+        <Routes>
+          <Route path="/account" element={<p>Private content</p>} />
+          <Route path="/help" element={<h1>Emergency help</h1>} />
+        </Routes>
+      </ConsentGate>
+    </MemoryRouter>,
+  );
+  expect(screen.queryByText('Private content')).toBeNull();
+  const link = screen.getByRole('link', { name: t('help.title') });
+  expect(link).toHaveAttribute('href', '/help');
+  await userEvent.click(link);
+  expect(await screen.findByRole('heading', { name: 'Emergency help' })).toBeVisible();
+  expect(screen.queryByText('Private content')).toBeNull();
+  expect(get).toHaveBeenCalledTimes(1);
+});
 
 it('does not mount protected content while checking consent or when the check fails', async () => {
   get.mockRejectedValueOnce(new ApiError(503, 'unavailable')).mockResolvedValueOnce({ required: [] });
