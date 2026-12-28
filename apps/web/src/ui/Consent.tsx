@@ -88,6 +88,7 @@ export function ConsentGate({ children }: { children: ReactNode }) {
       <ConsentCheck checked={agree} onChange={setAgree} error={touched && !agree ? t('legal.agreeRequired') : err} />
       <div className="row">
         <button className="btn" disabled={busy} onClick={() => void accept()}>{busy && <span className="spinner" aria-hidden="true" />}{t('legal.gate.accept')}</button>
+        <Link className="btn ghost" to="/help">{t('help.title')}</Link>
         <button className="btn ghost" onClick={() => void logout()}>{t('account.logout')}</button>
       </div>
     </section>

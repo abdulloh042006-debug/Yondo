@@ -42,6 +42,7 @@ for (const theme of themes) for (const width of sizes) {
       await go(p, '/account');
       const gear = p.locator('main .appbar a[href="/settings"]');
       await gear.waitFor();
+      assert.equal(await p.locator('a[href="/settings"]').count(), 1);
       assert.equal(await p.locator('#delete, #acc-h, main a[href="/studio"]').count(), 0);
       await shot(p, 'account');
       await shot(p, 'personal', { bottom: true });
@@ -158,6 +159,7 @@ for (const theme of themes) for (const width of sizes) {
       await settings(customer, false);
       await visit(customer, '/notifications', 'notices-initial');
       await visit(customer, '/admin', 'admin-denied');
+      await customer.getByText('Bu bölim siz uçun emas').waitFor();
       assert.equal(await customer.locator('.admin-layout').count(), 0);
     });
     await step('photos', async () => {
@@ -237,6 +239,7 @@ for (const theme of themes) for (const width of sizes) {
       await otpLogin(companion, demoNumber('MADINA'));
       await settings(companion, true);
       await visit(companion, '/admin', 'admin-denied');
+      await companion.getByText('Bu bölim siz uçun emas').waitFor();
       assert.equal(await companion.locator('.admin-layout').count(), 0);
       await go(companion, '/studio');
       for (const tab of ['status', 'application', 'profile', 'services', 'photos', 'availability']) {

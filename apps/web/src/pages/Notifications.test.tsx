@@ -54,6 +54,20 @@ const mount = () => act(async () => render(
 ));
 
 describe('Notifications', () => {
+  it('gives an empty inbox a booking shortcut without duplicating the signed-in footer', async () => {
+    get.mockImplementation(async (path: string) => {
+      if (path === '/notifications') return [];
+      if (path === '/notifications/unread-count') return { unread_count: 0 };
+      return { required: [] };
+    });
+    const { container } = await mount();
+    expect(screen.getByRole('heading', { name: t('notif.empty') })).toBeInTheDocument();
+    expect(screen.getByText(t('notif.emptyBody'))).toBeInTheDocument();
+    expect(container.querySelector('main .empty-list a')).toHaveAttribute('href', '/bookings');
+    expect(container.querySelector('.site-foot')).not.toBeInTheDocument();
+    expect(container.querySelector('.empty-mark')).toHaveAttribute('aria-hidden', 'true');
+  });
+
   it('can clear an unread notice outside the latest 50 and refreshes the navigation dot immediately', async () => {
     post.mockImplementation(async () => { total = 0; return { marked_count: 1 }; });
     const { container } = await mount();

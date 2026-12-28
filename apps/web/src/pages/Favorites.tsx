@@ -28,7 +28,7 @@ export function Favorites() {
     <div className="stack" style={{ gap: 20 }}>
       <h1 ref={heading} tabIndex={-1}>{t('nav.favorites')}</h1>
       {items.length === 0 ? (
-        <Empty title={t('favorites.empty')} action={<Link className="btn" to="/">{t('favorites.explore')}</Link>}>{t('favorites.emptyBody')}</Empty>
+        <Empty icon="heart" title={t('favorites.empty')} action={<Link className="btn" to="/">{t('favorites.explore')}</Link>}>{t('favorites.emptyBody')}</Empty>
       ) : (
         <div className="grid-cards" ref={list}>
           {items.map((c, i) => (

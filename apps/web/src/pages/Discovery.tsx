@@ -349,8 +349,9 @@ function Results({ params, view, resumeId, signedIn, hasFilters, onClear }: { pa
         <ErrorState error={first.error} onRetry={first.reload} />
       ) : items.length === 0 && !resumeId ? (
         <Empty
+          icon="search"
           title={hasFilters ? t('discovery.noMatch') : t('discovery.noneVisible')}
-          action={hasFilters ? <button className="btn ghost" onClick={onClear}>{t('discovery.clearFilters')}</button> : undefined}
+          action={hasFilters ? <button className="btn" onClick={onClear}>{t('discovery.clearFilters')}</button> : undefined}
         >
           {hasFilters ? t('discovery.tryChange') : t('discovery.visibleAfter')}
         </Empty>

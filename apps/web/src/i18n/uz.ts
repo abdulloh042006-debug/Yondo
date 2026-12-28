@@ -219,7 +219,7 @@ export const uz = {
   'favorites.customersOnly': 'Sevimlilar mijozlar uçun',
   'favorites.customersOnlyBody': 'Sevimlilar röyxati faqat mijoz roli bilan işlaydi.',
   'favorites.chooseCustomer': 'Mijoz rolini tanlaş',
-  'favorites.empty': 'Sevimlilar böş',
+  'favorites.empty': 'Hali sevimlilar yöq',
   'favorites.emptyBody': 'Yoqqan profillardagi yurakça tugmasini bosing.',
   'favorites.explore': 'Kaşf qiliş',
   // --- login, discovery
@@ -879,7 +879,8 @@ export const uz = {
   'push.offer.yes': 'Yoqiş',
   'push.offer.later': 'Keyinroq',
   'notif.unread': '{n} ta yangi',
-  'notif.empty': 'Bildirişnomalar yöq.',
+  'notif.empty': 'Hali bildirişnomalar yöq',
+  'notif.emptyBody': 'Bronlardagi özgarişlar va yangi xabarlar şu yerda körinadi.',
   'notif.read': 'Öqilgan deb belgilaş',
   'notif.readError': 'Bildirişnomani öqilgan deb belgilab bölmadi. Qayta urinib köring.',
   'notif.generic': 'Yangi bildirişnoma',

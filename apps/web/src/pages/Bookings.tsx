@@ -30,7 +30,7 @@ export function Bookings() {
     <div className="stack bookings-page">
       <h1 id="bookings-title" tabIndex={-1}>{t('bookings.title')}</h1>
       {res.loading ? <Loading /> : res.error ? <ErrorState error={res.error} onRetry={res.reload} /> : !res.data?.length ? (
-        <Empty title={t('bookings.empty')} action={offset ? undefined : <Link className="btn" to="/">{t('bookings.find')}</Link>}>
+        <Empty icon="cal" title={t('bookings.empty')} action={offset ? undefined : <Link className="btn" to="/">{t('bookings.find')}</Link>}>
           {!offset && t('bookings.emptyBody')}
         </Empty>
       ) : (

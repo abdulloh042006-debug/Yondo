@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { IntroHost, introReady } from './Intro';
 import { ErrorState } from './feedback';
+import { ICONS } from './icons';
 import { useAuth } from '../auth/AuthContext';
 import { t } from '../i18n';
 import { ConsentGate } from './Consent';
@@ -17,14 +18,6 @@ const Icon = ({ d }: { d: string }) => (
     <path d={d} />
   </svg>
 );
-const ICONS = {
-  home: 'M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
-  heart: 'M12 21s-7-4.4-9.3-9A5.4 5.4 0 0 1 12 6a5.4 5.4 0 0 1 9.3 6C19 16.6 12 21 12 21z',
-  cal: 'M7 3v3m10-3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z',
-  user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-8 9a8 8 0 0 1 16 0',
-  bell: 'M18 9a6 6 0 1 0-12 0c0 5-2 6-2 8h16c0-2-2-3-2-8M10 20a2.3 2.3 0 0 0 4 0',
-  shield: 'M12 3l8 3v6c0 4.5-3.2 8.2-8 9-4.8-.8-8-4.5-8-9V6z',
-};
 
 /** Carrot dot (graphic only, no text) on the Profil item while notifications are unread. */
 function UnreadDot() {
@@ -66,6 +59,9 @@ export function Layout() {
   }, [state.status]);
   const location = useLocation();
   const setup = needsAccountSetup(user);
+  // Signed-in navigation reaches Help and legal pages through Settings.
+  // Keep public and setup routes connected even if the account is gated.
+  const showFooter = !user || setup || ['/terms', '/privacy'].includes(location.pathname);
   const task = setup || /^\/(bookings|demo-pay|pay)\/[^/]+\/?$/.test(location.pathname);
   const previousPath = useRef(location.pathname);
   useLayoutEffect(() => {
@@ -149,12 +145,12 @@ export function Layout() {
             )}
           </PageTransition>
           {state.status === 'loading' && <span className="sr-only">{t('nav.sessionChecking')}</span>}
-          <footer className="site-foot">
+          {showFooter && <footer className="site-foot">
             <NavLink to="/help">{t('help.title')}</NavLink>
             {!setup && <NavLink to="/settings">{t('settings.title')}</NavLink>}
             <NavLink to="/terms">{t('legal.terms')}</NavLink>
             <NavLink to="/privacy">{t('legal.privacy')}</NavLink>
-          </footer>
+          </footer>}
         </main>
       </div>
       {!task && <ShockwaveDock

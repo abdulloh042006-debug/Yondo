@@ -654,6 +654,27 @@ textarea.input {
   gap: 10px;
   justify-items: center;
 }
+.empty-list {
+  min-height: clamp(320px, 100dvh - 270px, 680px);
+  align-content: center;
+  padding-inline: 12px;
+  text-wrap: balance;
+}
+.empty-mark {
+  display: grid;
+  place-items: center;
+  width: 112px;
+  height: 112px;
+  margin-bottom: 10px;
+  color: var(--c-glow, var(--c-primary));
+  background: var(--c-accent-soft);
+  border: 1.5px dashed currentColor;
+  border-radius: 50%;
+}
+.empty-list .muted { max-width: 42ch; }
+.empty-list .btn { min-width: min(200px, 100%); margin-top: 10px; }
+/* The discovery controls already occupy the first part of the viewport. */
+.discover .empty-list { min-height: clamp(300px, 100dvh - 440px, 500px); }
 .orb {
   width: 72px;
   height: 72px;
@@ -742,8 +763,9 @@ textarea.input {
   flex: none;
   display: grid;
   place-items: center;
-  width: 56px;
-  height: 56px;
+  width: 72px;
+  height: 72px;
+  border: 2px solid var(--c-glow, var(--c-primary));
   border-radius: 50%;
   background: var(--c-fg);
   color: var(--c-bg);

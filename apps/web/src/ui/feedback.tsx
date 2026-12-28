@@ -16,6 +16,7 @@ import { ApiError } from '../api/client';
 import { t } from '../i18n';
 import { hasMessage } from '../lib/messages';
 import { Orb } from './motion';
+import { ICONS } from './icons';
 
 /* ---------------- toasts: only ever created after the server confirmed the outcome ---------------- */
 interface Toast {
@@ -258,11 +259,23 @@ export function Loading({ rows = 3, label = t('common.loading') }: { rows?: numb
   );
 }
 
-export function Empty({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
+export function Empty({ title, children, action, icon }: {
+  title: string;
+  children?: ReactNode;
+  action?: ReactNode;
+  icon?: 'heart' | 'cal' | 'bell' | 'search';
+}) {
   return (
-    <div className="glass state">
-      <Orb />
-      <h3>{title}</h3>
+    <div className={icon ? 'state empty-list' : 'glass state'}>
+      {icon ? (
+        <span className="empty-mark" aria-hidden="true">
+          <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+            <path d={ICONS[icon]} />
+          </svg>
+        </span>
+      ) : <Orb />}
+      {icon ? <h2>{title}</h2> : <h3>{title}</h3>}
       {children && <p className="muted">{children}</p>}
       {action}
     </div>

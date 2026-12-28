@@ -72,7 +72,9 @@ export function Notifications() {
       ) : res.error ? (
         <ErrorState error={res.error} onRetry={res.reload} />
       ) : !res.data?.length ? (
-        <Empty title={t('notif.empty')} />
+        <Empty icon="bell" title={t('notif.empty')} action={!offset && <Link className="btn" to="/bookings">{t('nav.bookings')}</Link>}>
+          {!offset && t('notif.emptyBody')}
+        </Empty>
       ) : (
         <ul className="plain-list glass pad">
           {res.data.slice(0, PAGE_SIZE).map((n) => (
