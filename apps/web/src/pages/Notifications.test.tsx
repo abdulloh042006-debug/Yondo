@@ -38,7 +38,9 @@ beforeEach(() => {
   });
 });
 
-const mount = () => render(
+// Let the real consent gate, list and unread requests settle before querying the UI.
+// A role lookup on a 50-row list can otherwise starve the mocked microtasks on slow runners.
+const mount = () => act(async () => render(
   <MemoryRouter initialEntries={['/notifications']}>
     <ToastProvider>
       <Routes>
@@ -49,12 +51,12 @@ const mount = () => render(
       </Routes>
     </ToastProvider>
   </MemoryRouter>,
-);
+));
 
 describe('Notifications', () => {
   it('can clear an unread notice outside the latest 50 and refreshes the navigation dot immediately', async () => {
     post.mockImplementation(async () => { total = 0; return { marked_count: 1 }; });
-    const { container } = mount();
+    const { container } = await mount();
     await waitFor(() => expect(screen.getAllByText(t('notif.generic'))).toHaveLength(50));
     expect(container.querySelector('.topnav .unread-dot')).toBeInTheDocument();
     expect(screen.queryByText(t('notif.new'))).not.toBeInTheDocument();
@@ -74,7 +76,7 @@ describe('Notifications', () => {
       return { required: [] };
     });
     post.mockImplementation(async () => { total = 0; return { ...notice, read_at: when }; });
-    const { container } = mount();
+    const { container } = await mount();
     fireEvent.click(await screen.findByRole('link', { name: t('notif.open') }));
     await screen.findByText('DEMO booking');
     expect(post).toHaveBeenCalledExactlyOnceWith('/notifications/n1/read');
@@ -93,20 +95,20 @@ describe('Notifications', () => {
       return { required: [] };
     });
     post.mockRejectedValueOnce(new Error('offline')).mockImplementation(async () => { total = 0; return old; });
-    const { container } = mount();
+    const { container } = await mount();
     const more = await screen.findByRole('button', { name: t('common.next') });
     expect(screen.queryByText(t('notif.kind.gift_delivered'))).toBeNull();
-    fireEvent.click(more);
+    await act(async () => fireEvent.click(more));
     const button = await screen.findByRole('button', { name: t('notif.read') });
     expect(screen.queryByText(/private/)).toBeNull();
-    fireEvent.click(button);
+    await act(async () => fireEvent.click(button));
     await screen.findByText(t('notif.readError'));
     expect(button).toBeEnabled();
-    fireEvent.click(button);
+    await act(async () => fireEvent.click(button));
     await waitFor(() => expect(screen.queryByRole('button', { name: t('notif.read') })).toBeNull());
     expect(post).toHaveBeenLastCalledWith('/notifications/old/read');
     expect(container.querySelector('.topnav .unread-dot')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: t('common.prev') }));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: t('common.prev') })));
     await screen.findByRole('button', { name: t('common.next') });
   });
 
@@ -125,7 +127,7 @@ describe('Notifications', () => {
       if (path === '/notifications/gift/read') await pending;
       total--;
     });
-    const { container } = mount();
+    const { container } = await mount();
     fireEvent.click(await screen.findByRole('button', { name: t('notif.read') }));
     fireEvent.click(screen.getByRole('link', { name: t('notif.open') }));
     await screen.findByText('DEMO booking');
@@ -137,7 +139,7 @@ describe('Notifications', () => {
 
   it('offers no bulk action if the account-wide unread count is zero', async () => {
     total = 0;
-    const { container } = mount();
+    const { container } = await mount();
     await waitFor(() => expect(screen.getAllByText(t('notif.generic'))).toHaveLength(50));
     expect(container.querySelector('.topnav .unread-dot')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: t('notif.readAll') })).not.toBeInTheDocument();
@@ -145,7 +147,7 @@ describe('Notifications', () => {
 
   it('keeps the action available and does not clear the dot when the request fails', async () => {
     post.mockRejectedValue(new Error('fixture failure'));
-    const { container } = mount();
+    const { container } = await mount();
     const button = await screen.findByRole('button', { name: t('notif.readAll') });
     await act(async () => fireEvent.click(button));
     expect(screen.getByText(t('common.actionFailed'))).toBeInTheDocument();
