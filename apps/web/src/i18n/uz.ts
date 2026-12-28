@@ -1013,7 +1013,7 @@ export const uz = {
   'photos.removeTitle': 'Rasmni öçirasizmi?',
   'photos.removeBody': 'Rasm butunlay öçiriladi.',
   'photos.removed': 'Rasm öçirildi.',
-  'photos.privacyCustomer': 'Bu rasmlarni faqat siz, moderatorlar va siz bron sörovi yuborgan hamrohlar köradi. Bloklangan hamroh rasmlarni köra olmaydi. Rasmlar qidiruvda çiqmaydi.',
+  'photos.privacyCustomer': 'Bu rasmlarni faqat siz, moderatorlar va siz bron sörovi yuborgan hamrohlar köradi. Ular qidiruvda çiqmaydi. Bloklangan hamroh yangi havola ololmaydi. Eski havolalar 5 daqiqa içida amal qilişdan töxtaydi.',
   'photos.privacyCompanion': 'Ommaviy rasmlarni Sozlamalar → Hisob → Hamroh studiyasi bölimida alohida boşqaring.',
   'like.label': 'Yoqdi',
   'like.count': '{n} ta «Yoqdi»',

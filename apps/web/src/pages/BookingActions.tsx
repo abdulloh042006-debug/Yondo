@@ -5,7 +5,6 @@ import type { Resource } from '../lib/useResource';
 import { ConfirmDialog, ErrorState, Loading, useToast } from '../ui/feedback';
 import { HoldToConfirm } from '../ui/HoldToConfirm';
 import { ReportDialog } from '../ui/ReportDialog';
-import { SosButton } from '../ui/Sos';
 
 type Booking = Schemas['BookingResponse'];
 type Props = { booking: Booking; onChanged: (booking: Booking) => void };
@@ -54,10 +53,7 @@ export function BookingSafety({ booking, mine, blocks, onChanged }: Props & {
     <>
       <section className="glass pad stack" aria-labelledby="bd-safe-h">
         <h2 id="bd-safe-h">{t('bd.safety.title')}</h2>
-        <div className="row booking-safety">
-          <button className="btn ghost" onClick={() => setReporting(true)}>{t('reportForm.action')}</button>
-          <SosButton className="btn booking-sos" />
-        </div>
+        <button className="btn ghost" onClick={() => setReporting(true)}>{t('reportForm.action')}</button>
         {reporting && <ReportDialog bookingId={booking.id} aboutCompanion={mine} onClose={() => setReporting(false)} />}
       </section>
       {['pending', 'accepted', 'confirmed'].includes(booking.status) && (

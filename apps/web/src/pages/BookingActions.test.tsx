@@ -37,6 +37,20 @@ describe('participant booking actions', () => {
     get.mockImplementation(async (path: string) => path === '/bookings/one' ? data : []);
   });
 
+  it.each(['pending', 'accepted', 'confirmed', 'active', 'completed', 'cancelled'])(
+    'shows one SOS entry only for confirmed or active meetings (%s)', async (status) => {
+      get.mockImplementation(async (path: string) => {
+        if (path === '/bookings/one') return { ...data, status };
+        if (path === '/meetings/bookings/one') return { booking_status: status, arrived_count: 0 };
+        return [];
+      });
+      mount();
+      await screen.findByRole('button', { name: t('reportForm.action') });
+      const buttons = screen.queryAllByRole('button', { name: t('sos.buttonAria') });
+      expect(buttons).toHaveLength(['confirmed', 'active'].includes(status) ? 1 : 0);
+    },
+  );
+
   it('keeps a single link per card and makes history beyond the first page reachable', async () => {
     // Use Reveal's no-observer fallback. The jsdom observer never reports visibility.
     vi.stubGlobal('IntersectionObserver', undefined);

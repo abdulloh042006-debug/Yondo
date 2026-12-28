@@ -366,6 +366,8 @@ try {
       await otpLogin(a, PHONE, { setup: false });
       await a.getByRole('heading', { name: 'Login va parol yarating', level: 1 }).waitFor();
       await a.waitForTimeout(600); // let the page transition after sign-in finish
+      assert(await a.locator('.dock, .topnav, .discovery-bell').count() === 0, 'no blocked destinations on the setup screen');
+      await a.locator('footer a[href="/help"]').waitFor();
       const name = a.getByLabel('Login', { exact: true });
       assert((await name.getAttribute('autocomplete')) === 'username', 'username autocomplete');
       assert((await a.getByLabel('Yangi parol').getAttribute('autocomplete')) === 'new-password', 'new-password autocomplete');
@@ -1136,7 +1138,7 @@ try {
       await mp2.getByText('Davom etmoqda').first().waitFor();
       await cp.reload();
       await cp.getByText('Davom etmoqda').first().waitFor();
-      await cp.getByRole('main').getByRole('button', { name: /SOS: favqulodda/ }).first().click(); // the active booking's own SOS
+      await cp.getByRole('main').getByRole('button', { name: /SOS: favqulodda/ }).click(); // the active booking's own SOS
       const dlg = cp.getByRole('dialog', { name: 'SOS — favqulodda holat' });
       await dlg.getByRole('button', { name: /«Sayr» uçraşuvi böyiça signal yuboriş/ }).click();
       await dlg.getByText(/Signal qayd etildi\. Moderator uni qölda körib çiqadi/).waitFor();

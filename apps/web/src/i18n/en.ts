@@ -1014,7 +1014,7 @@ export const en: Record<Key, string> = {
   'photos.removeTitle': 'Delete this photo?',
   'photos.removeBody': 'The photo will be deleted.',
   'photos.removed': 'Photo deleted.',
-  'photos.privacyCustomer': 'Only you, moderators and companions you send booking requests to can see these photos. Blocking ends access for that companion. These photos never appear in search.',
+  'photos.privacyCustomer': 'Only you, moderators and companions you send booking requests to can see these photos. They stay out of search. A blocked companion cannot get new links. Existing links may work for up to 5 minutes.',
   'photos.privacyCompanion': 'Manage public photos separately in Settings → Account → Companion studio.',
   'like.label': 'Like',
   'like.count': '{n} likes',

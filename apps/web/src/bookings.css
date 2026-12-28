@@ -63,8 +63,6 @@
 .booking-detail .booking-steps p + p { border-top: 1px solid var(--c-line); padding-top: 8px; }
 .booking-detail .danger-zone p { margin: 0; font-size: .92rem; }
 .booking-decision > .btn { flex: 1 0 auto; }
-.booking-safety { gap: 8px; }
-.booking-safety .btn:first-child { flex: 1 1 150px; }
 .booking-detail .btn.booking-sos {
   background: var(--c-accent);
   color: var(--c-on-accent);
