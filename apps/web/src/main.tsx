@@ -15,6 +15,7 @@ import '@fontsource-variable/outfit';
 import '@fontsource-variable/space-grotesk';
 import './styles.css';
 import './discovery.css';
+import './bookings.css';
 
 applySavedTheme();
 await applySavedLang();

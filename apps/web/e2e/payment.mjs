@@ -1,6 +1,6 @@
 // Two real accounts and a simulated bill, settled by the real verified webhook path.
 import assert from 'node:assert/strict';
-import { demoLogin } from './login.mjs';
+import { demoLogin, demoNumber } from './login.mjs';
 import { localBrowser, demoPage } from './local.mjs';
 
 await localBrowser(async ({ browser, web }) => {
@@ -9,16 +9,20 @@ await localBrowser(async ({ browser, web }) => {
   const companion = await demoPage(browser, { width: 1440, theme: 'yondo-tun' });
   const errors = [];
   for (const page of [customer, companion]) page.on('pageerror', (e) => errors.push(e.message));
-  await otpLogin(companion, '+998901110011');
+  await otpLogin(companion, demoNumber('MADINA'));
   await companion.goto(`${web}/bookings`);
   const card = (page) => page.locator('article', { hasText: 'DEMO: Magic City kafesi' });
   const accept = { name: 'Qabul qiliş' };
-  await card(companion).getByRole('button', accept).click();
+  await card(companion).getByRole('link', { name: 'Batafsil' }).click();
+  await companion.getByRole('button', accept).click();
   await companion.getByRole('dialog').getByRole('button', accept).click();
   await companion.getByText('Bron qabul qilindi.').waitFor();
-  await otpLogin(customer, '+998901110003');
+  await otpLogin(customer, demoNumber('CUSTOMER'));
   await customer.goto(`${web}/bookings`);
   await card(customer).getByRole('link', { name: 'Batafsil' }).click();
+  await customer.getByRole('heading', { name: 'Bron tafsilotlari' }).waitFor();
+  assert.equal(await customer.evaluate(() => window.scrollY), 0);
+  assert.equal(await customer.locator('.dock').count(), 0);
   const create = async (name) => {
     const reply = customer.waitForResponse((r) => r.url().includes('/payments/bookings/') && r.request().method() === 'POST');
     await customer.getByRole('button', { name }).click();

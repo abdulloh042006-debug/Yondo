@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { IntroHost, introReady } from './Intro';
 import { ErrorState } from './feedback';
@@ -64,6 +64,19 @@ export function Layout() {
     if (state.status === 'unavailable') introReady();
   }, [state.status]);
   const location = useLocation();
+  const task = /^\/(bookings|demo-pay|pay)\/[^/]+\/?$/.test(location.pathname);
+  const previousPath = useRef(location.pathname);
+  useLayoutEffect(() => {
+    if (previousPath.current === location.pathname) return;
+    previousPath.current = location.pathname;
+    if (location.hash) return;
+    // A route opened at the bottom of a list should start at its own heading.
+    // Keep query changes (e.g. discovery filters) and focused fields undisturbed.
+    if (window.scrollY) window.scrollTo({ top: 0, behavior: 'instant' });
+    if (!document.activeElement?.matches('input, textarea, select, [contenteditable]')) {
+      document.getElementById('main')?.focus({ preventScroll: true });
+    }
+  }, [location.pathname, location.hash]);
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 16);
@@ -118,7 +131,7 @@ export function Layout() {
           {/* Owner, 2026-11-15: the header is the logo and the navigation only. Language is chosen on Kirish and in
               Settings; SOS lives on Help and on confirmed/active bookings (CLAUDE.md S25). */}
         </header>
-        <main id="main" className="page" tabIndex={-1}>
+        <main id="main" className={task ? 'page full-task' : 'page'} tabIndex={-1}>
           <PageTransition key={location.pathname.split('/').slice(0, 2).join('/')}>
             {state.status === 'unavailable' && !['/terms', '/privacy', '/help'].includes(location.pathname) ? (
               <div className="stack">
@@ -142,10 +155,10 @@ export function Layout() {
           </footer>
         </main>
       </div>
-      <ShockwaveDock
+      {!task && <ShockwaveDock
         label={t('nav.mobile')}
         items={items.map((i) => ({ to: i.to, label: i.label, end: i.end, icon: <Icon d={i.icon} />, extra: 'dot' in i && i.dot ? <UnreadDot /> : null }))}
-      />
+      />}
     </>
   );
 }

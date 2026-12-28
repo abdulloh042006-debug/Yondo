@@ -715,7 +715,8 @@ try {
     await cp.getByRole('button', { name: 'E2E Ona kontaktini öçiriş' }).click();
     await cp.getByText('Kontakt öçirildi.').waitFor();
     await cp.goto(`${WEB}/bookings`);
-    await cp.getByRole('button', { name: 'Muammo haqida xabar beriş' }).first().click();
+    await cp.locator('article').first().getByRole('link', { name: 'Batafsil' }).click();
+    await cp.getByRole('button', { name: 'Muammo haqida xabar beriş' }).click();
     await cp.getByText('Şikoyat şu brondagi hamroh haqida yuboriladi.').waitFor();
     await cp.getByRole('button', { name: 'Şikoyatni yuboriş' }).click();
     await cp.getByText('Qisqaça tavsif yozing.').waitFor();
@@ -1069,9 +1070,16 @@ try {
   });
   await step('block the other participant via a booking, then unblock (no user id in the UI)', async () => {
     await cp.goto(`${WEB}/bookings`);
-    await cp.getByRole('button', { name: 'Bloklaş', exact: true }).first().click();
+    await cp.locator('article').first().getByRole('link', { name: 'Batafsil' }).click();
     await cp.getByText(/Mavjud bronlar özgarmaydi/).waitFor();
-    await cp.getByRole('dialog').getByRole('button', { name: 'Bloklaş', exact: true }).click();
+    await cp.getByRole('button', { name: 'Bloklaş', exact: true }).focus();
+    await cp.keyboard.down('Space');
+    try {
+      await cp.getByRole('button', { name: 'Blokdan çiqariş' }).waitFor();
+    } finally {
+      await cp.keyboard.up('Space');
+    }
+    assert(await cp.getByLabel('Xabar', { exact: true }).count() === 0, 'composer hidden after blocking');
     await cp.getByText('Foydalanuvçi bloklandi.').waitFor();
     await cp.getByText('Bloklangan', { exact: true }).first().waitFor();
     await cp.getByRole('button', { name: 'Blokdan çiqariş' }).first().click();
@@ -1085,7 +1093,8 @@ try {
       await otpLogin(mp2, '+998901110011');
       await mp2.goto(`${WEB}/bookings`);
       const card = mp2.locator('article', { hasText: 'DEMO: Magic City kafesi' });
-      await card.getByRole('button', { name: 'Qabul qiliş' }).click();
+      await card.getByRole('link', { name: 'Batafsil' }).click();
+      await mp2.getByRole('button', { name: 'Qabul qiliş' }).click();
       await mp2.getByRole('dialog').getByRole('button', { name: 'Qabul qiliş' }).click();
       await mp2.getByText('Bron qabul qilindi.').waitFor();
     } finally {

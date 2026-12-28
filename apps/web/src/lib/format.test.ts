@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dedupePhonePrefix, formatInstant, formatMoney, prettyPhone, toMinor } from './format';
+import { dedupePhonePrefix, formatInstant, formatInterval, formatMoney, prettyPhone, toMinor } from './format';
 
 describe('money is integer tiyin', () => {
   it('formats Uzbek dates by hand in Tashkent time (browsers lack Uzbek month names)', () => {
@@ -31,5 +31,13 @@ describe('money is integer tiyin', () => {
   it('prettifies Uzbek phones for display only', () => {
     expect(prettyPhone('+998901110003')).toBe('+998 90 111 00 03');
     expect(prettyPhone('123')).toBe('123');
+  });
+});
+
+describe('Tashkent booking times', () => {
+  it('keeps one local date across UTC midnight and repeats it across local midnight', () => {
+    expect(formatInterval('2026-12-31T23:30Z', '2027-01-01T00:30Z')).toBe('1-yanvar 2027, 04:30–05:30');
+    expect(formatInterval('2026-12-31T18:30Z', '2026-12-31T19:30Z')).toBe('31-dekabr 2026, 23:30 – 1-yanvar 2027, 00:30');
+    expect(formatInterval('invalid', '2026-12-31T19:30Z')).toBe('—');
   });
 });

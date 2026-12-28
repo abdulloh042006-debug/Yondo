@@ -54,7 +54,8 @@ await localBrowser(async ({ web, browser, relay }) => {
     await otpLogin(companion, demoNumber('MADINA'));
     await companion.goto(web + '/bookings');
     const card = companion.locator('article', { hasText: 'DEMO: Magic City kafesi' });
-    await card.getByRole('button', { name: 'Qabul qiliş' }).click();
+    await card.getByRole('link', { name: 'Batafsil' }).click();
+    await companion.getByRole('button', { name: 'Qabul qiliş' }).click();
     const accepted = companion.waitForResponse((r) => r.url().endsWith('/accept') && r.request().method() === 'POST');
     const delivered = once(relay, 'ack', { signal: AbortSignal.timeout(60000) });
     const [result] = await Promise.all([

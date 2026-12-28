@@ -42,6 +42,20 @@ export function formatInstant(iso: string | null | undefined): string {
   return `${Number(p.day)}-${UZ_MONTHS[Number(p.month) - 1]} ${p.year}, ${p.hour}:${p.minute}`;
 }
 
+/** Repeat the date only when the interval crosses midnight in Tashkent. */
+export function formatInterval(start: string, end: string): string {
+  const first = new Date(start);
+  const last = new Date(end);
+  if (!Number.isFinite(first.getTime()) || !Number.isFinite(last.getTime())) return '—';
+  const parts = (date: Date) => Object.fromEntries(
+    dtf('en-GB', 'numeric').formatToParts(date).map((p) => [p.type, p.value]),
+  );
+  const a = parts(first);
+  const b = parts(last);
+  const sameDay = a.year === b.year && a.month === b.month && a.day === b.day;
+  return sameDay ? `${formatInstant(start)}–${b.hour}:${b.minute}` : `${formatInstant(start)} – ${formatInstant(end)}`;
+}
+
 export function shortId(id: string): string {
   return id.slice(0, 8);
 }

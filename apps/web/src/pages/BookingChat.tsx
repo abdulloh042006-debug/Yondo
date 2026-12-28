@@ -17,8 +17,8 @@ function systemText(code: string | null | undefined): string {
   return hasKey(key) ? t(key) : t('bd.chat.system');
 }
 
-export function BookingChat({ booking, userId, blocked = false }: {
-  booking: Booking; userId: string; blocked?: boolean;
+export function BookingChat({ booking, userId, blocked = false, blockPending = false }: {
+  booking: Booking; userId: string; blocked?: boolean; blockPending?: boolean;
 }) {
   const [pages, setPages] = useState<Cursor[]>([]);
   const cursor = pages.at(-1);
@@ -29,7 +29,7 @@ export function BookingChat({ booking, userId, blocked = false }: {
   const toast = useToast();
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
-  const writable = !blocked && CHAT_OPEN.includes(booking.status);
+  const writable = !blockPending && !blocked && CHAT_OPEN.includes(booking.status);
   const reload = res.reload;
   const list = useRef<HTMLUListElement>(null);
   const messages = res.data?.slice(-PAGE) ?? [];
@@ -118,7 +118,7 @@ export function BookingChat({ booking, userId, blocked = false }: {
           </button>}
         </div>
       )}
-      {!cursor && (writable ? (
+      {!cursor && !blockPending && (writable ? (
         <form className="stack" onSubmit={send} noValidate>
           <TextArea label={t('bd.chat.label')} rows={2} maxLength={4000} value={text} onChange={(e) => setText(e.target.value)} hint={t('bd.chat.note')} />
           <div><button className="btn" disabled={busy || !text.trim()}>{t('bd.chat.send')}</button></div>

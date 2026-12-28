@@ -1,3 +1,4 @@
+import { BookingSafety, CompanionDecision } from './BookingActions';
 import { BookingChat } from './BookingChat';
 import { AppBar } from '../ui/AppBar';
 import { useEffect, useId, useState, type FormEvent } from 'react';
@@ -5,14 +6,14 @@ import { Link, useParams } from 'react-router-dom';
 import { api, ApiError, type Schemas } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { t, type Key } from '../i18n';
-import { formatInstant, formatMoney } from '../lib/format';
+import { formatInterval, formatMoney } from '../lib/format';
 import { BOOKING_STATUS, roleLabel, serviceLabel } from '../lib/labels';
 import { paymentAction, withPayment } from '../lib/payment';
 import { useResource } from '../lib/useResource';
 import { Empty, ErrorState, Loading, StatusTag, useToast } from '../ui/feedback';
 import { TextArea } from '../ui/form';
 import { Reveal } from '../ui/motion';
-import { ReportDialog } from '../ui/ReportDialog';
+import { ServiceIcon } from '../ui/ServiceIcon';
 import { SosButton } from '../ui/Sos';
 
 type Booking = Schemas['BookingResponse'];
@@ -27,8 +28,10 @@ const PAYMENT_STATUS = ['creating', 'pending', 'succeeded', 'failed'];
 export function BookingDetail() {
   const { id = '' } = useParams();
   const { user } = useAuth();
-  const res = useResource((signal) => api.get<Booking>(`/bookings/${id}`, { signal }), [id]);
-  const [reporting, setReporting] = useState(false);
+  const res = useResource((signal) => api.get<Booking>(`/bookings/${id}`, { signal }), [id, user?.id]);
+  const blocks = useResource((signal) => api.get<string[]>('/safety/blocked-bookings', {
+    query: { booking_id: id }, signal,
+  }), [id, user?.id]);
 
   if (res.loading && !res.data) return <Loading />;
   if (res.error) {
@@ -43,34 +46,45 @@ export function BookingDetail() {
   const mine = b.customer_id === user.id;
 
   return (
-    <div className="stack" style={{ gap: 20, maxWidth: 820, margin: '0 auto', width: '100%' }}>
-      <AppBar back="/bookings" title={t('bd.title')} />
+    <div key={b.id} className="stack booking-detail">
+      <AppBar back="/bookings" title={t('bd.title')}
+        actions={MEETING_STEP.includes(b.status) ? <SosButton className="btn sm booking-sos" /> : undefined} />
       <Reveal>
         <section className="glass pad stack" aria-labelledby="bd-h">
           <div className="spread">
-            <h2 id="bd-h" style={{ margin: 0 }}>{serviceLabel(b.service_code)}</h2>
+            <h2 id="bd-h" className="booking-service">
+              <span><ServiceIcon code={b.service_code} size={20} /></span>{serviceLabel(b.service_code)}
+            </h2>
             <StatusTag map={BOOKING_STATUS} value={b.status} />
           </div>
           <dl className="kv">
-            <dt>{t('common.time')}</dt><dd>{formatInstant(b.starts_at)} — {formatInstant(b.ends_at)}</dd>
+            <dt>{t('common.time')}</dt><dd>{formatInterval(b.starts_at, b.ends_at)}</dd>
             <dt>{t('common.place')}</dt><dd>{b.meeting_place}</dd>
             <dt>{t('common.price')}</dt><dd>{formatMoney(b.price_minor, b.currency)}</dd>
             <dt>{t('bookings.yourRole')}</dt><dd>{roleLabel(mine ? 'customer' : 'companion')}</dd>
           </dl>
+          {!mine && user.roles?.includes('companion') && b.status === 'pending' && (
+            <CompanionDecision booking={b} onChanged={res.setData} />
+          )}
         </section>
       </Reveal>
-      <PaymentSection key={b.id} booking={b} isCustomer={mine} onChanged={res.reload} />
-      <MeetingSection booking={b} onChanged={res.reload} />
-      <BookingChat key={b.id} booking={b} userId={user.id} />
-      <ReviewSection booking={b} userId={user.id} />
-      <section className="glass pad stack" aria-labelledby="bd-safe-h">
-        <h2 id="bd-safe-h">{t('bd.safety.title')}</h2>
-        <div className="row">
-          <button className="btn ghost" onClick={() => setReporting(true)}>{t('reportForm.action')}</button>
-          <SosButton className="btn danger" />
-        </div>
-      </section>
-      {reporting && <ReportDialog bookingId={b.id} aboutCompanion={mine} onClose={() => setReporting(false)} />}
+      {b.status === 'pending' ? (
+        <p className="booking-note">{t('bd.pay.notNow')}</p>
+      ) : (
+        <PaymentSection booking={b} isCustomer={mine} onChanged={res.reload} />
+      )}
+      {MEETING_STEP.includes(b.status) && <MeetingSection booking={b} onChanged={res.reload} />}
+      <BookingChat booking={b} userId={user.id} blocked={blocks.data?.includes(b.id)}
+        blockPending={blocks.loading || !!blocks.error} />
+      {b.status === 'completed' ? <ReviewSection booking={b} userId={user.id} /> : (
+        ['pending', 'accepted', 'confirmed', 'active'].includes(b.status) && (
+          <div className="glass pad stack booking-steps">
+            {!MEETING_STEP.includes(b.status) && <p>{t('bd.meet.notYet')}</p>}
+            <p>{t('bd.review.afterMeeting')}</p>
+          </div>
+        )
+      )}
+      <BookingSafety booking={b} mine={mine} blocks={blocks} onChanged={res.setData} />
     </div>
   );
 }
@@ -139,10 +153,9 @@ function PaymentSection({ booking, isCustomer, onChanged }: { booking: Booking; 
 }
 
 function MeetingSection({ booking, onChanged }: { booking: Booking; onChanged: () => void }) {
-  const open = MEETING_STEP.includes(booking.status);
   const state = useResource(
-    (signal) => (open ? api.get<Meeting>(`/meetings/bookings/${booking.id}`, { signal }) : Promise.resolve(undefined)),
-    [booking.id, booking.status, open],
+    (signal) => api.get<Meeting>(`/meetings/bookings/${booking.id}`, { signal }),
+    [booking.id, booking.status],
   );
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -162,16 +175,12 @@ function MeetingSection({ booking, onChanged }: { booking: Booking; onChanged: (
   const m = state.data;
   const status = m?.booking_status ?? booking.status;
   useEffect(() => {
-    if (open && !state.loading && !state.error && status !== booking.status) onChanged();
-  }, [booking.status, onChanged, open, state.error, state.loading, status]);
+    if (!state.loading && !state.error && status !== booking.status) onChanged();
+  }, [booking.status, onChanged, state.error, state.loading, status]);
   return (
     <section className="glass pad stack" aria-labelledby="bd-meet-h">
       <h2 id="bd-meet-h">{t('bd.meet.title')}</h2>
-      {booking.status === 'completed' ? (
-        <p>{t('bd.meet.done')}</p>
-      ) : !open ? (
-        <p className="muted">{t('bd.meet.notYet')}</p>
-      ) : state.error && !state.loading ? (
+      {state.error && !state.loading ? (
         <ErrorState error={state.error} onRetry={state.reload} />
       ) : !m || state.error ? (
         <Loading rows={1} />
@@ -201,10 +210,9 @@ function MeetingSection({ booking, onChanged }: { booking: Booking; onChanged: (
 }
 
 function ReviewSection({ booking, userId }: { booking: Booking; userId: string }) {
-  const done = booking.status === 'completed';
   const res = useResource(
-    (signal) => (done ? api.get<Review[]>(`/reviews/bookings/${booking.id}`, { signal }) : Promise.resolve([] as Review[])),
-    [booking.id, done],
+    (signal) => api.get<Review[]>(`/reviews/bookings/${booking.id}`, { signal }),
+    [booking.id],
   );
   const toast = useToast();
   const ratingName = useId();
@@ -233,8 +241,8 @@ function ReviewSection({ booking, userId }: { booking: Booking; userId: string }
   return (
     <section className="glass pad stack" aria-labelledby="bd-rev-h">
       <h2 id="bd-rev-h">{t('bd.review.title')}</h2>
-      {!done ? (
-        <p className="muted">{t('bd.review.afterMeeting')}</p>
+      {res.loading ? <Loading rows={1} /> : res.error ? (
+        <ErrorState error={res.error} onRetry={res.reload} />
       ) : mine ? (
         <p>{t('bd.review.yours', { n: mine.stars })}</p>
       ) : (
