@@ -13,7 +13,7 @@ from yondo_api.models.user import AccountStatus, User
 from yondo_api.safety.models import TrustedContact
 
 from .conftest import login
-from .test_bookings import booking_payload, setup_bookable_companion
+from .test_bookings import BOOKING_DAY, booking_payload, setup_bookable_companion
 
 DELETION = '/api/v1/account/deletion'
 CONFIRM = {'confirm': True}
@@ -61,7 +61,7 @@ async def test_account_deletion_request_hide_cancel_and_erase(prepared):
     refused = await client.post(
         '/api/v1/bookings',
         headers=e['customer'],
-        json=booking_payload(service['id'], start='2027-01-10T07:00:00Z'),
+        json=booking_payload(service['id'], start=f'{BOOKING_DAY}T07:00:00Z'),
     )
     assert refused.status_code == 404
 

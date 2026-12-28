@@ -1,4 +1,3 @@
-from datetime import UTC, datetime
 from uuid import UUID
 
 import pytest
@@ -13,7 +12,7 @@ from yondo_api.reviews.models import BookingReview
 from yondo_api.safety.models import SafetyReport
 
 from .gift_helpers import approved_shop
-from .test_bookings import booking_payload, setup_bookable_companion
+from .test_bookings import BOOKING_DAY, MeetingClock, booking_payload, setup_bookable_companion
 from .test_payments import FakePaymentProvider, accepted_booking
 
 
@@ -52,12 +51,7 @@ async def test_meeting_two_person_checkin_start_end_and_review(prepared, monkeyp
     assert too_early.status_code == 409
     assert too_early.json()['code'] == 'meeting_too_early'
 
-    class TestMeetingClock(datetime):
-        @classmethod
-        def now(cls, tz=None):
-            return datetime(2027, 1, 10, 7, 0, tzinfo=UTC)
-
-    monkeypatch.setattr(meeting_module, 'datetime', TestMeetingClock)
+    monkeypatch.setattr(meeting_module, 'datetime', MeetingClock)
     started = await client.post(root + '/start', headers=e['owner'])
     assert started.status_code == 200, started.text
     assert started.json()['booking_status'] == 'active'
@@ -350,8 +344,8 @@ async def test_discovery_excludes_reserved_time_and_preserves_adjacent_slot(prep
     occupied = await client.get(
         '/api/v1/discovery/companions',
         params={
-            'available_from': '2027-01-10T06:00:00Z',
-            'available_until': '2027-01-10T06:30:00Z',
+            'available_from': f'{BOOKING_DAY}T06:00:00Z',
+            'available_until': f'{BOOKING_DAY}T06:30:00Z',
         },
     )
     assert occupied.status_code == 200, occupied.text
@@ -359,8 +353,8 @@ async def test_discovery_excludes_reserved_time_and_preserves_adjacent_slot(prep
     adjacent = await client.get(
         '/api/v1/discovery/companions',
         params={
-            'available_from': '2027-01-10T07:00:00Z',
-            'available_until': '2027-01-10T07:30:00Z',
+            'available_from': f'{BOOKING_DAY}T07:00:00Z',
+            'available_until': f'{BOOKING_DAY}T07:30:00Z',
         },
     )
     assert adjacent.status_code == 200, adjacent.text

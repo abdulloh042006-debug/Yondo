@@ -1,4 +1,3 @@
-from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 import pytest
@@ -7,7 +6,7 @@ from sqlalchemy import select
 from yondo_api.meetings import router as meeting_module
 from yondo_api.safety.models import SafetyAcknowledgement, SafetyReport
 
-from .test_bookings import booking_payload, setup_bookable_companion
+from .test_bookings import MeetingClock, booking_payload, setup_bookable_companion
 from .test_phases11_15 import confirmed_booking
 
 
@@ -88,12 +87,7 @@ async def test_sos_is_admin_visible_but_never_marked_as_dispatched(prepared, mon
     assert (await client.post(base + '/check-in', headers=e['customer'])).status_code == 200
     assert (await client.post(base + '/check-in', headers=e['owner'])).status_code == 200
 
-    class TestMeetingClock(datetime):
-        @classmethod
-        def now(cls, tz=None):
-            return datetime(2027, 1, 10, 7, 0, tzinfo=UTC)
-
-    monkeypatch.setattr(meeting_module, 'datetime', TestMeetingClock)
+    monkeypatch.setattr(meeting_module, 'datetime', MeetingClock)
     assert (await client.post(base + '/start', headers=e['owner'])).status_code == 200
     for role in ['owner', 'customer']:
         active = await client.get('/api/v1/bookings?status=active', headers=e[role])

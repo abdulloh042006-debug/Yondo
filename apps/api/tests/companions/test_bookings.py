@@ -1,3 +1,4 @@
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import pytest
@@ -6,6 +7,16 @@ from yondo_api.companions.integrations import IdentityStatus
 from yondo_api.models.user import User
 
 from .conftest import approve
+
+# One shared future date per test run keeps availability, booking and
+# discovery windows aligned, even when a run crosses UTC midnight.
+BOOKING_DAY = (datetime.now(UTC).date() + timedelta(days=30)).isoformat()
+
+
+class MeetingClock(datetime):
+    @classmethod
+    def now(cls, tz=None):
+        return datetime.fromisoformat(f'{BOOKING_DAY}T07:00:00Z')
 
 
 async def setup_bookable_companion(e):
@@ -26,8 +37,8 @@ async def setup_bookable_companion(e):
         '/api/v1/companions/me/availability',
         headers=e['owner'],
         json={
-            'starts_at': '2027-01-10T10:00:00+05:00',
-            'ends_at': '2027-01-10T13:00:00+05:00',
+            'starts_at': f'{BOOKING_DAY}T10:00:00+05:00',
+            'ends_at': f'{BOOKING_DAY}T13:00:00+05:00',
             'timezone': 'Asia/Tashkent',
         },
     )
@@ -43,7 +54,7 @@ async def setup_bookable_companion(e):
     return service.json()
 
 
-def booking_payload(service_id, start='2027-01-10T06:00:00Z', duration=60):
+def booking_payload(service_id, start=f'{BOOKING_DAY}T06:00:00Z', duration=60):
     return {
         'service_id': service_id,
         'starts_at': start,
@@ -89,7 +100,7 @@ async def test_booking_validates_availability_overlap_and_pricing_units(prepared
     url = '/api/v1/bookings'
     headers = e['customer']
     outside = await client.post(
-        url, headers=headers, json=booking_payload(service['id'], '2027-01-10T08:00:00Z')
+        url, headers=headers, json=booking_payload(service['id'], f'{BOOKING_DAY}T08:00:00Z')
     )
     assert outside.status_code == 409
     fractional = await client.post(
@@ -101,13 +112,13 @@ async def test_booking_validates_availability_overlap_and_pricing_units(prepared
     adjacent = await client.post(
         url,
         headers=headers,
-        json=booking_payload(service['id'], start='2027-01-10T07:00:00Z'),
+        json=booking_payload(service['id'], start=f'{BOOKING_DAY}T07:00:00Z'),
     )
     assert adjacent.status_code == 201, adjacent.text
     overlap = await client.post(
         url,
         headers=headers,
-        json=booking_payload(service['id'], start='2027-01-10T06:30:00Z'),
+        json=booking_payload(service['id'], start=f'{BOOKING_DAY}T06:30:00Z'),
     )
     assert overlap.status_code == 409
 
@@ -131,7 +142,7 @@ async def test_booking_decline_cancel_and_role_checks(prepared):
     second = await client.post(
         '/api/v1/bookings',
         headers=e['customer'],
-        json=booking_payload(service['id'], start='2027-01-10T07:00:00Z'),
+        json=booking_payload(service['id'], start=f'{BOOKING_DAY}T07:00:00Z'),
     )
     # SOS needs live meetings even when newer bookings fill the first page.
     for status, expected in [

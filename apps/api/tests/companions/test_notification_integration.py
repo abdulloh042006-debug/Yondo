@@ -1,6 +1,5 @@
 """End-to-end in-app inbox integration for gift demo and completed meetings."""
 
-from datetime import UTC, datetime
 from uuid import UUID
 
 import pytest
@@ -9,6 +8,7 @@ from pydantic import SecretStr
 from yondo_api.meetings import router as meeting_module
 from yondo_api.models.user import AccountStatus, User
 
+from .test_bookings import MeetingClock
 from .test_manual_gifts_click_test import (
     SECRET,
     SERVICE,
@@ -162,12 +162,7 @@ async def test_completed_meeting_prompts_both_to_review_and_keeps_bookings_priva
     assert (await e['client'].post(root + '/check-in', headers=e['customer'])).status_code == 200
     assert (await e['client'].post(root + '/check-in', headers=e['owner'])).status_code == 200
 
-    class FutureClock(datetime):
-        @classmethod
-        def now(cls, tz=None):
-            return datetime(2027, 1, 10, 7, 0, tzinfo=UTC)
-
-    monkeypatch.setattr(meeting_module, 'datetime', FutureClock)
+    monkeypatch.setattr(meeting_module, 'datetime', MeetingClock)
     assert (await e['client'].post(root + '/start', headers=e['owner'])).status_code == 200
     assert (await e['client'].post(root + '/end', headers=e['customer'])).status_code == 200
     assert (await e['client'].post(root + '/end', headers=e['owner'])).status_code == 200

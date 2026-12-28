@@ -8,6 +8,7 @@ from yondo_api.companions.models import CompanionProfile
 from yondo_api.models.user import User
 
 from .conftest import approve
+from .test_bookings import BOOKING_DAY
 
 
 @pytest.mark.asyncio
@@ -28,8 +29,8 @@ async def test_discovery_filters_and_public_profile_hide_private_fields(prepared
         '/api/v1/companions/me/availability',
         headers=e['owner'],
         json={
-            'starts_at': '2027-01-10T10:00:00+05:00',
-            'ends_at': '2027-01-10T13:00:00+05:00',
+            'starts_at': f'{BOOKING_DAY}T10:00:00+05:00',
+            'ends_at': f'{BOOKING_DAY}T13:00:00+05:00',
             'timezone': 'Asia/Tashkent',
         },
     )
@@ -53,8 +54,8 @@ async def test_discovery_filters_and_public_profile_hide_private_fields(prepared
             'language': 'UZ',
             'interest': 'reading',
             'price_max_minor': 60000,
-            'available_from': '2027-01-10T06:00:00Z',
-            'available_until': '2027-01-10T07:00:00Z',
+            'available_from': f'{BOOKING_DAY}T06:00:00Z',
+            'available_until': f'{BOOKING_DAY}T07:00:00Z',
         },
     )
     assert response.status_code == 200, response.text
@@ -151,7 +152,7 @@ async def test_discovery_rejects_invalid_filter_combinations(prepared):
     assert age.status_code == 422
     interval = await client.get(
         '/api/v1/discovery/companions',
-        params={'available_from': '2027-01-10T10:00:00Z'},
+        params={'available_from': f'{BOOKING_DAY}T10:00:00Z'},
     )
     assert interval.status_code == 422
     bounds = await client.get(

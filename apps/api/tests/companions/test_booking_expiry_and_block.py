@@ -6,7 +6,7 @@ import pytest
 from yondo_api.bookings.expiry import expire_stale_bookings
 from yondo_api.bookings.models import Booking, BookingStatus
 
-from .test_bookings import booking_payload, setup_bookable_companion
+from .test_bookings import BOOKING_DAY, booking_payload, setup_bookable_companion
 
 
 async def _move_to_past(e, booking_id):
@@ -48,7 +48,7 @@ async def test_overdue_bookings_expire_release_the_slot_and_cannot_be_accepted_o
     second = await client.post(
         '/api/v1/bookings',
         headers=e['customer'],
-        json=booking_payload(service['id'], start='2027-01-10T07:00:00Z'),
+        json=booking_payload(service['id'], start=f'{BOOKING_DAY}T07:00:00Z'),
     )
     assert second.status_code == 201, second.text
     accepted = await client.post(
@@ -67,13 +67,13 @@ async def test_overdue_bookings_expire_release_the_slot_and_cannot_be_accepted_o
     third = await client.post(
         '/api/v1/bookings',
         headers=e['customer'],
-        json=booking_payload(service['id'], start='2027-01-10T06:00:00Z'),
+        json=booking_payload(service['id'], start=f'{BOOKING_DAY}T06:00:00Z'),
     )
     assert third.status_code == 201, third.text
     stale = await client.post(
         '/api/v1/bookings',
         headers=e['customer'],
-        json=booking_payload(service['id'], start='2027-01-10T05:00:00Z'),
+        json=booking_payload(service['id'], start=f'{BOOKING_DAY}T05:00:00Z'),
     )
     await _move_to_past(e, stale.json()['id'])
     async with e['app'].state.db_session_factory() as session:
@@ -89,7 +89,7 @@ async def test_overdue_bookings_expire_release_the_slot_and_cannot_be_accepted_o
     rebook = await client.post(
         '/api/v1/bookings',
         headers=e['customer'],
-        json=booking_payload(service['id'], start='2027-01-10T06:00:00Z'),
+        json=booking_payload(service['id'], start=f'{BOOKING_DAY}T06:00:00Z'),
     )
     assert rebook.status_code == 201, rebook.text
 
@@ -129,7 +129,7 @@ async def test_block_the_other_participant_via_booking(prepared):
     again = await client.post(
         '/api/v1/bookings',
         headers=e['customer'],
-        json=booking_payload(service['id'], start='2027-01-10T07:00:00Z'),
+        json=booking_payload(service['id'], start=f'{BOOKING_DAY}T07:00:00Z'),
     )
     assert again.json()['code'] == 'booking_blocked'
     unblocked = await client.delete(
@@ -204,8 +204,8 @@ async def test_blocked_booking_rejected_before_checking_reservations(prepared, w
     block = f'/api/v1/safety/bookings/{created.json()["id"]}/block'
     assert (await client.put(block, headers=e[who])).status_code == 204
 
-    for start in ['2027-01-10T06:00:00Z', '2027-01-10T07:00:00Z', '2027-01-10T08:00:00Z']:
-        request = booking_payload(service['id'], start=start)
+    for hour in (6, 7, 8):
+        request = booking_payload(service['id'], start=f'{BOOKING_DAY}T{hour:02}:00:00Z')
         result = await client.post(url, headers=e['customer'], json=request)
         assert result.status_code == 403
         assert result.json()['code'] == 'booking_blocked'
