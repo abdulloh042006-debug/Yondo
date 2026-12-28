@@ -26,7 +26,7 @@ from yondo_api.bookings.models import Booking, BookingStatus
 from yondo_api.bookings.router import _participant
 from yondo_api.companions.dependencies import Principal
 from yondo_api.payments.models import Payment, PaymentStatus
-from yondo_api.payments.provider import CheckoutSession, PaymentEvent
+from yondo_api.payments.provider import CheckoutSession, PaymentEvent, demo_reference
 
 OUTCOMES = {'succeed': 'succeeded', 'fail': 'failed'}
 
@@ -42,7 +42,7 @@ class DemoPaymentProvider:
         return hmac.new(self._key, body, hashlib.sha256).hexdigest()
 
     async def create_checkout(self, *, idempotency_key: str, amount_minor: int, currency: str, description: str) -> CheckoutSession:
-        reference = f'demo-{UUID(idempotency_key).hex}'
+        reference = demo_reference(UUID(idempotency_key))
         return CheckoutSession(provider_reference=reference, checkout_url=f'{self.public_url}/demo-pay/{reference}')
 
     async def verify_event(self, body: bytes, headers: dict[str, str]) -> PaymentEvent:
@@ -60,7 +60,7 @@ def install_demo_payment_routes(app: FastAPI, provider: DemoPaymentProvider) -> 
         async with app.state.db_session_factory() as session:
             payment = await session.scalar(select(Payment).where(
                 Payment.provider_reference == reference, Payment.customer_id == principal.user.id))
-            if payment is None:
+            if payment is None or reference != demo_reference(payment.id):
                 raise ApplicationError('payment_not_found', 'Payment not found', 404)
             booking = await session.get(Booking, payment.booking_id)
             if booking is None:

@@ -28,6 +28,10 @@ class PaymentResponse(BaseModel):
     currency: str
     checkout_url: str | None
     refund_required: bool
+    is_demo: bool = Field(
+        default=False,
+        description='Yondo checkout simulation. No money was charged or refunded.',
+    )
     created_at: datetime
 
     @field_validator('created_at')

@@ -4427,6 +4427,12 @@ export interface components {
              */
             id: string;
             /**
+             * Is Demo
+             * @description Yondo checkout simulation. No money was charged or refunded.
+             * @default false
+             */
+            is_demo: boolean;
+            /**
              * Platform Fee Minor
              * @description Platform commission in minor units. It is deducted from the companion's payout and is NOT charged to the customer.
              */

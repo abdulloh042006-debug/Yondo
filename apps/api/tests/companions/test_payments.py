@@ -202,6 +202,9 @@ async def test_confirmed_cancellation_flags_paid_booking_for_manual_refund(prepa
     )
     assert cancelled.status_code == 200, cancelled.text
     assert cancelled.json()['status'] == 'cancelled'
+    history = await client.get(f'/api/v1/payments/bookings/{booking_id}', headers=e['customer'])
+    assert history.json()[0]['is_demo'] is False
+    assert history.json()[0]['refund_required'] is True
     async with e['app'].state.db_session_factory() as session:
         payment = await session.get(Payment, UUID(checkout.json()['id']))
         assert payment.status == PaymentStatus.SUCCEEDED

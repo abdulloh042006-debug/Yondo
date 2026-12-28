@@ -14,7 +14,10 @@ export function paymentAction(booking: Booking, customer: boolean, history?: Pay
   const url = payable && latest?.status === 'pending' ? checkoutUrl(latest.checkout_url) : undefined;
   // Keep the simulator on our own authenticated session. Never copy a bearer token to a link.
   const demo = url?.match(/^https:\/\/[^/?#]+\/demo-pay\/(demo-[0-9a-f]{32})$/)?.[1];
-  return { latest, key, url, demo };
+  const flagged = history?.filter((row) => row.refund_required);
+  const review = !flagged?.length ? undefined
+    : flagged.every((row) => row.is_demo) ? 'demoPay.review' as const : 'bd.pay.review' as const;
+  return { latest, key, url, demo, review };
 }
 
 function checkoutUrl(raw: string | null) {

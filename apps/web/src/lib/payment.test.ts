@@ -9,6 +9,16 @@ const bill = { id: 'bill-1', status: 'pending', checkout_url: url } as Schemas['
 const failed = { ...bill, status: 'failed' } as const;
 
 describe('paymentAction', () => {
+  it('only describes simulation when every flagged attempt is explicitly a DEMO payment', () => {
+    const cancelled = { ...booking, status: 'cancelled' } as const;
+    const simulated = { ...bill, status: 'succeeded', is_demo: true, refund_required: true } as const;
+    const unknown = { ...failed, refund_required: true };
+    expect(paymentAction(cancelled, true, [simulated]).review).toBe('demoPay.review');
+    expect(paymentAction(cancelled, false, [simulated]).review).toBe('demoPay.review');
+    expect(paymentAction(cancelled, true, [simulated, unknown]).review).toBe('bd.pay.review');
+    expect(paymentAction(cancelled, true, [failed]).review).toBeUndefined();
+  });
+
   it('does not allow checkout before history loads, on expired bookings, or for the companion', () => {
     expect(paymentAction(booking, true).key).toBeUndefined();
     for (const action of [

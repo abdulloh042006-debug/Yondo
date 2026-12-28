@@ -1,5 +1,11 @@
 from dataclasses import dataclass
 from typing import Protocol
+from uuid import UUID
+
+
+def demo_reference(payment_id: UUID) -> str:
+    """Reserved identifier used only by Yondo's own local checkout simulator."""
+    return f'demo-{payment_id.hex}'
 
 
 @dataclass(frozen=True, slots=True)

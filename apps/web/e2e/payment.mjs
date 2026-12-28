@@ -30,6 +30,8 @@ await localBrowser(async ({ browser, web }) => {
     assert.equal(res.status(), 201);
     const bill = await res.json();
     assert.equal(bill.status, 'pending');
+    assert.equal(bill.is_demo, true);
+    assert.equal('provider_reference' in bill, false);
     assert.equal(bill.amount_minor, bill.subtotal_minor);
     assert.equal(bill.platform_fee_minor, Math.floor((bill.subtotal_minor * 500 + 5000) / 10000));
     await customer.getByRole('link', { name: 'Tölov sahifasini oçiş' }).click();
@@ -50,15 +52,34 @@ await localBrowser(async ({ browser, web }) => {
   assert.notEqual(first.id, second.id);
   await customer.getByRole('button', { name: 'Tölovni tasdiqlaş (DEMO)' }).click();
   await customer.waitForURL(`${web}/bookings/${first.booking_id}`);
+  const receipt = (page) => page.locator('section[aria-labelledby="bd-pay-h"]');
+  const paid = 'Tölov holati: Tölangan';
+  await receipt(customer).getByText(paid, { exact: true }).waitFor();
+  assert.equal(await customer.getByText(paid, { exact: true }).count(), 1);
+  assert.equal(await customer.locator('.toast', { hasText: 'Amalga oşmadi' }).count(), 0);
   for (const page of [customer, companion]) {
     await page.reload();
-    await page.getByText('Tölov holati: Tölangan', { exact: true }).first().waitFor();
+    await receipt(page).getByText(paid, { exact: true }).waitFor();
+    await receipt(page).getByText('DEMO', { exact: true }).waitFor();
     await page.getByText('Tasdiqlangan', { exact: true }).first().waitFor();
     assert.equal(await page.getByRole('button', { name: 'Tölovga qayta uriniş' }).count(), 0);
+  }
+  const cancel = 'Bronni bekor qiliş';
+  await customer.getByRole('button', { name: cancel, exact: true }).evaluate((el) => el.click());
+  await customer.getByRole('group', { name: cancel, exact: true })
+    .getByRole('button', { name: 'Ha, bronni bekor qiliş' }).click();
+  await customer.getByText('Bekor qilingan', { exact: true }).first().waitFor();
+  await companion.reload();
+  for (const page of [customer, companion]) {
+    await page.getByText('Bekor qilingan', { exact: true }).first().waitFor();
+    await receipt(page).getByText(/Haqiqiy pul yeçilmadi va qaytarilmadi/).waitFor();
+    await receipt(page).getByText(paid, { exact: true }).waitFor();
+    await receipt(page).getByText('DEMO', { exact: true }).waitFor();
+    assert.equal(await receipt(page).getByRole('link').count(), 0);
   }
   await customer.goto(firstUrl);
   await customer.getByRole('link', { name: 'Bronga qaytiş' }).waitFor();
   assert.equal(await customer.getByRole('button', { name: /DEMO/ }).count(), 0);
   assert.deepEqual(errors, []);
-  console.log('PASS  customer + companion, accept → DEMO failure → reload → separate retry → confirmed on both, 5% and no old link reuse');
+  console.log('PASS  customer + companion, accept → DEMO failure → reload → separate retry → confirmed → cancelled on both, 5%, simulation label, no charge, refund or old link reuse');
 });

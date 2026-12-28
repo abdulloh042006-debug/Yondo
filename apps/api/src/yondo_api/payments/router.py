@@ -15,7 +15,7 @@ from yondo_api.companions.dependencies import Principal, Session
 from yondo_api.models.auth import AuthSession
 from yondo_api.notifications.service import enqueue_booking_notice
 from yondo_api.payments.models import Payment, PaymentEventReceipt, PaymentStatus
-from yondo_api.payments.provider import PaymentEvent
+from yondo_api.payments.provider import PaymentEvent, demo_reference
 from yondo_api.payments.schemas import PaymentResponse
 from yondo_api.payments.service import apply_payment_event, platform_fee
 
@@ -26,6 +26,9 @@ MANUAL_REFERENCE_PREFIX = 'YND-'
 
 def _read_payment(payment: Payment, can_pay: bool) -> PaymentResponse:
     result = PaymentResponse.model_validate(payment)
+    # The checkout URL is cleared on settlement. Match the entire reserved
+    # reference to this attempt without exposing it to either participant.
+    result.is_demo = payment.provider_reference == demo_reference(payment.id)
     if not can_pay or result.status != PaymentStatus.PENDING:
         result.checkout_url = None
     return result

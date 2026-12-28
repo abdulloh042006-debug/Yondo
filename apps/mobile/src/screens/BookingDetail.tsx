@@ -107,7 +107,7 @@ function PaymentSection({ booking, isCustomer, onChanged }: { booking: Booking; 
   const payments = useResource(() => api.get<Payment[]>(`/payments/bookings/${booking.id}`), [booking.id, booking.status]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<ApiError>();
-  const { latest, key, url, demo } = paymentAction(booking, isCustomer, payments.data);
+  const { latest, key, url, demo, review } = paymentAction(booking, isCustomer, payments.data);
   const [simulating, setSimulating] = useState(false);
   const refresh = () => { setErr(undefined); payments.reload(); onChanged(); };
   const decide = async (outcome: 'succeed' | 'fail') => {
@@ -151,10 +151,11 @@ function PaymentSection({ booking, isCustomer, onChanged }: { booking: Booking; 
         </>
       ) : (
         <>
+          {latest?.is_demo && <P muted>{t('demoPay.badge')}</P>}
           {latest && PAYMENT_STATUS.includes(latest.status) && (
             <P>{t('bd.pay.status', { status: t(`payment.status.${latest.status}` as Key) })}</P>
           )}
-          {payments.data?.some((row) => row.refund_required) && <Banner text={t('bd.pay.review')} />}
+          {review && <Banner text={t(review)} />}
           {booking.status === 'accepted' && (
             <>
               {!isCustomer && <P muted>{t('bd.pay.customerOnly')}</P>}

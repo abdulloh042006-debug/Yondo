@@ -800,6 +800,7 @@ export const uz = {
   'bd.pay.customerOnly': 'Tölovni mijoz amalga oşiradi.',
   'bd.pay.notNow': 'Hamroh bronni qabul qilgaç, sinov tölovi oçiladi.',
   'demoPay.badge': 'DEMO',
+  'demoPay.review': 'Sinov tölovi qölda tekşiriş uçun belgilandi. Haqiqiy pul yeçilmadi va qaytarilmadi.',
   'demoPay.title': 'Sinov tölov sahifasi',
   'demoPay.note': 'Bu haqiqiy tölov emas. Hech qanday pul yeçilmaydi. Haqiqiy tölov provayderi (Click yoki boşqasi) keyinroq ulanadi.',
   'demoPay.amount': 'Summa: {amount}',

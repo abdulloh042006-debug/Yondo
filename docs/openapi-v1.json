@@ -3106,6 +3106,12 @@
             "title": "Id",
             "type": "string"
           },
+          "is_demo": {
+            "default": false,
+            "description": "Yondo checkout simulation. No money was charged or refunded.",
+            "title": "Is Demo",
+            "type": "boolean"
+          },
           "platform_fee_minor": {
             "description": "Platform commission in minor units. It is deducted from the companion's payout and is NOT charged to the customer.",
             "title": "Platform Fee Minor",

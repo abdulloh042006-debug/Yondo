@@ -109,6 +109,15 @@ async def run_checks(client, companion_phone='+998901110011', customer_phone='+9
     await client.post(f'{PREFIX}/demo-pay/{ref3}/succeed', headers=customer)
     check('only the new attempt succeeds', await booking_status(booking2) == 'confirmed'
           and await payments(booking2) == ['succeeded', 'failed'])
+    stopped = await client.post(f'{PREFIX}/bookings/{booking2}/cancel', headers=customer, json={})
+    check('the paid DEMO booking can be cancelled', stopped.status_code == 200
+          and await booking_status(booking2) == 'cancelled')
+    for role, headers in [('customer', customer), ('companion', companion)]:
+        history = (await client.get(f'{PREFIX}/payments/bookings/{booking2}', headers=headers)).json()
+        check(f'{role} sees test reconciliation without a new charge, refund or provider data',
+              [(r['status'], r['refund_required']) for r in history] == [('succeeded', True), ('failed', False)]
+              and all(r.get('is_demo') is True and r['checkout_url'] is None and 'provider_reference' not in r
+                      for r in history))
     check('unknown reference is 404', (await client.get(f'{PREFIX}/demo-pay/demo-nope', headers=customer)).status_code == 404)
     return failures, passed
 

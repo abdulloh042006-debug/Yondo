@@ -801,6 +801,7 @@ export const en: Record<Key, string> = {
   'bd.pay.customerOnly': 'The customer pays.',
   'bd.pay.notNow': 'Test payment opens once the companion accepts the booking.',
   'demoPay.badge': 'DEMO',
+  'demoPay.review': 'This test payment was flagged for manual review. No money was charged or refunded.',
   'demoPay.title': 'Test payment page',
   'demoPay.note': 'This is not a real payment. No money is charged. The real payment provider (Click or another) will be connected later.',
   'demoPay.amount': 'Amount: {amount}',

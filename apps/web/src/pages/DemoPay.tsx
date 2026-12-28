@@ -39,7 +39,8 @@ export function DemoPay() {
     setBusy(true);
     try {
       const done = await api.post<DemoPayment>(`/demo-pay/${reference}/${outcome}`);
-      toast.push('ok', t('bd.pay.status', { status: t(`payment.status.${done.status}` as Key) }));
+      // The booking owns the current receipt. An earlier failed attempt must
+      // never linger in a success toast after the next attempt settles.
       navigate(`/bookings/${done.booking_id}`, { replace: true });
     } catch (error) {
       toast.push('bad', error instanceof ApiError ? error.message : t('common.actionFailed'));

@@ -93,7 +93,7 @@ function PaymentSection({ booking, isCustomer, onChanged }: { booking: Booking; 
   const payments = useResource((signal) => api.get<Payment[]>(`/payments/bookings/${booking.id}`, { signal }), [booking.id, booking.status]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<ApiError>();
-  const { latest, key, url, demo } = paymentAction(booking, isCustomer, payments.data);
+  const { latest, key, url, demo, review } = paymentAction(booking, isCustomer, payments.data);
   const refresh = () => { setErr(undefined); payments.reload(); onChanged(); };
   const pay = async () => {
     if (!key || busy) return;
@@ -113,15 +113,18 @@ function PaymentSection({ booking, isCustomer, onChanged }: { booking: Booking; 
   if (!payments.loading && !payments.error && !latest && ['cancelled', 'expired'].includes(booking.status)) return null;
   return (
     <section className="glass pad stack" aria-labelledby="bd-pay-h">
-      <h2 id="bd-pay-h">{t('bd.pay.title')}</h2>
+      <div className="spread">
+        <h2 id="bd-pay-h">{t('bd.pay.title')}</h2>
+        {latest?.is_demo && <span className="tag">{t('demoPay.badge')}</span>}
+      </div>
       {payments.loading ? <Loading /> : payments.error ? (
         <ErrorState error={payments.error} onRetry={payments.reload} />
       ) : (
         <>
           {latest && PAYMENT_STATUS.includes(latest.status) && (
-            <p>{t('bd.pay.status', { status: t(`payment.status.${latest.status}` as Key) })}</p>
+            <p role="status">{t('bd.pay.status', { status: t(`payment.status.${latest.status}` as Key) })}</p>
           )}
-          {payments.data?.some((row) => row.refund_required) && <p className="banner">{t('bd.pay.review')}</p>}
+          {review && <p className="banner">{t(review)}</p>}
           {booking.status === 'accepted' && (
             <>
               {!isCustomer ? <p className="muted">{t('bd.pay.customerOnly')}</p> : (
