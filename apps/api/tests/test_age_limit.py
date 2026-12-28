@@ -9,6 +9,7 @@ import pytest
 from sqlalchemy import delete, func, select, text, update
 
 from yondo_api.admin.models import AdminAuditEvent
+from yondo_api.api.errors import ApplicationError
 from yondo_api.auth.age import age_on, checked_age
 from yondo_api.auth.providers import DevelopmentOtpProvider
 from yondo_api.config import Settings
@@ -99,12 +100,29 @@ def test_age_arithmetic_and_bounds():
         assert caught.value.code == code
 
 
+def test_leap_day_birthdays_remain_restricted_until_march_in_a_common_year():
+    birthday = date(2008, 2, 29)
+    assert age_on(birthday, date(2026, 2, 28)) == 17
+    with pytest.raises(ApplicationError) as denied:
+        checked_age(birthday, date(2026, 2, 28))
+    assert denied.value.code == 'age_restricted'
+    assert checked_age(birthday, date(2026, 3, 1)) == 18
+    assert checked_age(date(2010, 2, 28), date(2028, 2, 29)) == 18
+    with pytest.raises(ApplicationError) as denied:
+        checked_age(date(2010, 3, 1), date(2028, 2, 29))
+    assert denied.value.code == 'age_restricted'
+
+
 @pytest.mark.asyncio
 async def test_adult_registration_stores_a_private_date_and_shows_the_age():
     async with client_for() as (client, _app):
         headers = bearer(await code_login(client, '+998901230001'))
         missing = await register(client, headers)
         assert missing.status_code == 422 and missing.json()['code'] == 'date_of_birth_required'
+        impossible = await register(client, headers, '2003-02-29')
+        assert impossible.status_code == 422
+        assert '2003-02-29' not in impossible.text and PASSWORD not in impossible.text
+        assert (await client.get(f'{A}/me', headers=headers)).json()['date_of_birth'] is None
         done = await register(client, headers, years_ago(30))
         assert done.status_code == 200, done.text
         me = done.json()

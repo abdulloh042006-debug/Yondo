@@ -11,7 +11,10 @@ export function ageOn(dobIso: string, todayIsoValue: string = todayIso()): numbe
 
 /** i18n key of the problem with a typed date of birth (YYYY-MM-DD), or null when it is fine. */
 export function dobProblem(dobIso: string, todayIsoValue: string = todayIso()): 'age.invalid' | 'age.under18' | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dobIso) || Number.isNaN(Date.parse(`${dobIso}T00:00:00Z`))) return 'age.invalid';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dobIso)) return 'age.invalid';
+  // Date.parse normalises impossible dates such as 31 April into the next month.
+  const parsed = new Date(`${dobIso}T00:00:00Z`);
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== dobIso) return 'age.invalid';
   if (dobIso > todayIsoValue || ageOn(dobIso, todayIsoValue) > 120) return 'age.invalid';
   return ageOn(dobIso, todayIsoValue) < ADULT_AGE ? 'age.under18' : null;
 }
@@ -19,5 +22,7 @@ export function dobProblem(dobIso: string, todayIsoValue: string = todayIso()): 
 /** The latest date of birth that is 18 today (for the date input's `max`). */
 export function latestAdultDob(todayIsoValue: string = todayIso()): string {
   const [y, m, d] = todayIsoValue.split('-');
-  return `${Number(y) - ADULT_AGE}-${m}-${d}`;
+  const year = Number(y) - ADULT_AGE;
+  const last = new Date(Date.UTC(year, Number(m), 0)).getUTCDate();
+  return `${year}-${m}-${String(Math.min(Number(d), last)).padStart(2, '0')}`;
 }
