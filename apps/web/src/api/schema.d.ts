@@ -5621,6 +5621,7 @@ export interface operations {
             query?: {
                 status?: "pending" | "succeeded";
                 limit?: number;
+                offset?: number;
             };
             header?: never;
             path?: never;
@@ -5890,6 +5891,8 @@ export interface operations {
         parameters: {
             query?: {
                 status?: ("open" | "answered" | "closed") | null;
+                limit?: number;
+                offset?: number;
             };
             header?: never;
             path?: never;

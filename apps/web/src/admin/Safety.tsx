@@ -22,11 +22,11 @@ export function Safety() {
   const toast = useToast();
 
   const reports = useResource(
-    (signal) => (tab === 'reports' ? api.get<Report[]>('/admin/safety/reports', { query: { status: onlyOpen ? 'open' : undefined, limit: PAGE_SIZE, offset }, signal }) : Promise.resolve([] as Report[])),
+    (signal) => (tab === 'reports' ? api.get<Report[]>('/admin/safety/reports', { query: { status: onlyOpen ? 'open' : undefined, limit: PAGE_SIZE + 1, offset }, signal }) : Promise.resolve([] as Report[])),
     [tab, onlyOpen, offset],
   );
   const alerts = useResource(
-    (signal) => (tab === 'sos' ? api.get<Alert[]>('/admin/safety/alerts', { query: { unacknowledged_only: onlyOpen, limit: PAGE_SIZE, offset }, signal }) : Promise.resolve([] as Alert[])),
+    (signal) => (tab === 'sos' ? api.get<Alert[]>('/admin/safety/alerts', { query: { unacknowledged_only: onlyOpen, limit: PAGE_SIZE + 1, offset }, signal }) : Promise.resolve([] as Alert[])),
     [tab, onlyOpen, offset],
   );
   const cur = tab === 'reports' ? reports : alerts;
@@ -54,7 +54,7 @@ export function Safety() {
         <Empty title={tab === 'reports' ? t('safety.noReports') : t('safety.noSos')}>{onlyOpen ? t('safety.noneUnreviewed') : t('safety.noneYet')}</Empty>
       ) : (
         <div className="stack">
-          {tab === 'reports' && reports.data!.map((r, i) => (
+          {tab === 'reports' && reports.data!.slice(0, PAGE_SIZE).map((r, i) => (
             <Item key={r.id} index={i % 8}>
               <article className="glass pad stack">
                 <div className="spread"><h3>{REPORT_CATEGORY[r.category] ?? r.category}</h3><span className={`tag ${r.acknowledged ? 'ok' : 'warn'}`}>{r.acknowledged ? t('safety.inReview') : t('safety.open')}</span></div>
@@ -69,7 +69,7 @@ export function Safety() {
               </article>
             </Item>
           ))}
-          {tab === 'sos' && alerts.data!.map((a, i) => (
+          {tab === 'sos' && alerts.data!.slice(0, PAGE_SIZE).map((a, i) => (
             <Item key={a.id} index={i % 8}>
               <article className="glass pad stack">
                 <div className="spread"><h3>{t('safety.sosTitle')}</h3><span className={`tag ${a.acknowledged ? 'ok' : 'bad'}`}>{a.acknowledged ? t('safety.sosReviewed') : t('safety.sosUnreviewed')}</span></div>
@@ -83,9 +83,9 @@ export function Safety() {
               </article>
             </Item>
           ))}
-          <Pager offset={offset} count={cur.data!.length} onChange={setOffset} />
         </div>
       )}
+      {cur.data && <Pager offset={offset} received={cur.data.length} onChange={setOffset} />}
       <ConfirmDialog
         open={!!target}
         title={t('safety.ackTitle')}

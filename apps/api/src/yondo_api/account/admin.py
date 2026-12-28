@@ -55,8 +55,15 @@ async def list_support_requests(
     admin: Admin,
     session: Session,
     status: Literal['open', 'answered', 'closed'] | None = Query(default=None),
+    limit: int = Query(default=200, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
 ):
-    query = select(SupportRequest).order_by(SupportRequest.created_at.desc()).limit(200)
+    query = (
+        select(SupportRequest)
+        .order_by(SupportRequest.created_at.desc(), SupportRequest.id.desc())
+        .offset(offset)
+        .limit(limit)
+    )
     if status is not None:
         query = query.where(SupportRequest.status == status)
     return list(await session.scalars(query))

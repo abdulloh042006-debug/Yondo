@@ -26,16 +26,25 @@ export function Applications() {
   const [params, setParams] = useSearchParams();
   const initial = params.get('content_status') ? 'content' : (params.get('status') ?? 'submitted');
   const active = FILTERS.find((f) => f.id === initial) ?? FILTERS[0];
-  const [offset, setOffset] = useState(0);
+  const start = Number(params.get('offset'));
+  const offset = Number.isSafeInteger(start) && start > 0 && start % PAGE_SIZE === 0 ? start : 0;
+  const setOffset = (next: number) => {
+    const query = new URLSearchParams(params);
+    if (next > 0) query.set('offset', String(next));
+    else query.delete('offset');
+    setParams(query, { replace: true });
+  };
   const res = useResource(
-    (signal) => api.get<Row[]>('/companions/admin/applications', { query: { ...active.q, limit: PAGE_SIZE, offset }, signal }),
+    (signal) => api.get<Row[]>('/companions/admin/applications', { query: { ...active.q, limit: PAGE_SIZE + 1, offset }, signal }),
     [active.id, offset],
   );
   return (
     <div className="stack" style={{ gap: 16 }}>
       <div className="tabs" role="group" aria-label={t('apps.filterAria')}>
         {FILTERS.map((f) => (
-          <button key={f.id} className="chip" aria-pressed={f.id === active.id} onClick={() => { setOffset(0); setParams(f.id === 'content' ? { content_status: 'pending' } : f.id === 'all' ? {} : { status: f.id }, { replace: true }); }}>
+          <button key={f.id} className="chip" aria-pressed={f.id === active.id} onClick={() => setParams(
+            f.id === 'content' ? { content_status: 'pending' } : { status: f.id }, { replace: true },
+          )}>
             {t(f.label)}
           </button>
         ))}
@@ -45,9 +54,9 @@ export function Applications() {
         <Empty title={t('apps.none')}>{t('apps.noneBody')}</Empty>
       ) : (
         <div className="stack">
-          {res.data.map((r, i) => (
+          {res.data.slice(0, PAGE_SIZE).map((r, i) => (
             <Item key={r.id} index={i % 8}>
-              <Link to={`/admin/applications/${r.id}`} className="glass pad tight spread" style={{ textDecoration: 'none' }}>
+              <Link to={{ pathname: `/admin/applications/${r.id}`, search: params.toString() }} className="glass pad tight spread" style={{ textDecoration: 'none' }}>
                 <div>
                   <h3>{r.display_name ?? t('apps.noProfile')}</h3>
                   <p className="hint">{t('apps.rowMeta', { date: formatInstant(r.submitted_at ?? r.created_at) })}<span className="mono">{r.user_id.slice(0, 8)}</span></p>
@@ -59,9 +68,9 @@ export function Applications() {
               </Link>
             </Item>
           ))}
-          <Pager offset={offset} count={res.data.length} onChange={setOffset} />
         </div>
       )}
+      {res.data && <Pager offset={offset} received={res.data.length} onChange={setOffset} />}
     </div>
   );
 }
@@ -70,6 +79,7 @@ type Decision = { target: 'application' | 'content'; decision: 'approve' | 'reje
 
 export function ApplicationDetail() {
   const { id = '' } = useParams();
+  const [params] = useSearchParams();
   const toast = useToast();
   const app = useResource((signal) => api.get<Application>(`/companions/admin/applications/${id}`, { signal }), [id]);
   const userId = app.data?.user_id;
@@ -85,9 +95,10 @@ export function ApplicationDetail() {
     },
     [userId],
   );
+  const [historyOffset, setHistoryOffset] = useState(0);
   const history = useResource(
-    async (signal) => (userId ? api.get<Audit[]>('/admin/audit-events', { query: { target_id: userId, limit: 50 }, signal }) : []),
-    [userId],
+    async (signal) => (userId ? api.get<Audit[]>('/admin/audit-events', { query: { target_id: userId, limit: PAGE_SIZE + 1, offset: historyOffset }, signal }) : []),
+    [userId, historyOffset],
   );
   const [decision, setDecision] = useState<Decision>();
 
@@ -112,7 +123,7 @@ export function ApplicationDetail() {
   return (
     <div className="stack" style={{ gap: 18 }}>
       <div className="row">
-        <Link to="/admin/applications" className="chip" style={{ textDecoration: 'none' }}>{t('apps.back')}</Link>
+        <Link to={{ pathname: '/admin/applications', search: params.toString() }} className="chip" style={{ textDecoration: 'none' }}>{t('apps.back')}</Link>
         <button className="chip" onClick={refresh}>{t('apps.refreshState')}</button>
       </div>
       <p className="banner">
@@ -173,11 +184,12 @@ export function ApplicationDetail() {
 
       <section className="glass pad stack" aria-labelledby="h-hist">
         <h2 id="h-hist">{t('apps.history')}</h2>
-        {history.error ? <ErrorState error={history.error} onRetry={history.reload} /> : !history.data?.length ? <p className="hint">{t('apps.historyNone')}</p> : (
+        {history.loading && !history.data ? <Loading /> : history.error ? <ErrorState error={history.error} onRetry={history.reload} /> : !history.data?.length ? <p className="hint">{t('apps.historyNone')}</p> : (
           <ul style={{ margin: 0, paddingLeft: 18 }}>
-            {history.data.map((h) => <li key={h.id}><span className="mono">{h.action}</span> — {formatInstant(h.created_at)} — “{h.reason}”</li>)}
+            {history.data.slice(0, PAGE_SIZE).map((h) => <li key={h.id}><span className="mono">{h.action}</span> — {formatInstant(h.created_at)} — “{h.reason}”</li>)}
           </ul>
         )}
+        {history.data && <Pager offset={historyOffset} received={history.data.length} onChange={setHistoryOffset} />}
       </section>
 
       <ConfirmDialog

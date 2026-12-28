@@ -14,24 +14,26 @@ type Filter = '' | Ticket['status'];
 /** In-app support queue: the only support channel (no e-mail, no phone). Every reply is audited server-side. */
 export function SupportQueue() {
   const [filter, setFilter] = useState<Filter>('open');
+  const [offset, setOffset] = useState(0);
   const res = useResource(
-    (signal) => api.get<Ticket[]>('/admin/support/requests', { query: { status: filter || undefined }, signal }),
-    [filter],
+    (signal) => api.get<Ticket[]>('/admin/support/requests', { query: { status: filter || undefined, limit: PAGE_SIZE + 1, offset }, signal }),
+    [filter, offset],
   );
   return (
     <div className="stack" style={{ gap: 16 }}>
       <p className="banner">{t('admin.support.banner')}</p>
       <div style={{ maxWidth: 280 }}>
-        <Select label={t('admin.col.status')} value={filter} onChange={(e) => setFilter(e.target.value as Filter)}>
+        <Select label={t('admin.col.status')} value={filter} onChange={(e) => { setOffset(0); setFilter(e.target.value as Filter); }}>
           <option value="">{t('discovery.all')}</option>
           {Object.entries(SUPPORT_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
         </Select>
       </div>
       {res.loading && !res.data ? <Loading /> : res.error ? <ErrorState error={res.error} onRetry={res.reload} /> : !res.data?.length ? <Empty title={t('admin.support.none')} /> : (
         <div className="stack">
-          {res.data.map((ticket) => <TicketCard key={ticket.id} ticket={ticket} onDone={res.reload} />)}
+          {res.data.slice(0, PAGE_SIZE).map((ticket) => <TicketCard key={ticket.id} ticket={ticket} onDone={res.reload} />)}
         </div>
       )}
+      {res.data && <Pager offset={offset} received={res.data.length} onChange={setOffset} />}
     </div>
   );
 }
@@ -121,9 +123,7 @@ export function Deletions() {
           })}</tbody>
         </AdminTable>
       )}
-      {res.data && !res.error && (offset > 0 || res.data.length > PAGE_SIZE) && (
-        <Pager offset={offset} count={rows.length} hasMore={res.data.length > PAGE_SIZE} onChange={setOffset} />
-      )}
+      {res.data && <Pager offset={offset} received={res.data.length} onChange={setOffset} />}
       <ConfirmDialog open={confirming} danger title={t('admin.deletions.runTitle')} body={t('admin.deletions.runBody')} confirmLabel={t('admin.deletions.run')} onConfirm={run} onClose={() => setConfirming(false)} />
     </div>
   );

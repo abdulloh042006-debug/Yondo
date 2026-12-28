@@ -22,7 +22,7 @@ export function Users() {
   const [offset, setOffset] = useState(0);
   const [target, setTarget] = useState<UserRow>();
   const res = useResource(
-    (signal) => api.get<UserRow[]>('/admin/users', { query: { account_status: status || undefined, phone: phone || undefined, limit: PAGE_SIZE, offset }, signal }),
+    (signal) => api.get<UserRow[]>('/admin/users', { query: { account_status: status || undefined, phone: phone || undefined, limit: PAGE_SIZE + 1, offset }, signal }),
     [status, phone, offset],
   );
   return (
@@ -50,7 +50,7 @@ export function Users() {
         <AdminTable label="admin.nav.users">
             <thead><tr><th>ID</th><th>{t('account.phone')}</th><th>{t('account.roles')}</th><th>{t('admin.col.status')}</th><th>{t('common.city')}</th><th>{t('users.registered')}</th><th><span className="sr-only">{t('admin.col.action')}</span></th></tr></thead>
             <tbody>
-              {res.data.map((u) => {
+              {res.data.slice(0, PAGE_SIZE).map((u) => {
                 const isAdmin = u.roles.includes('admin');
                 const self = u.id === me?.id;
                 return (
@@ -70,7 +70,7 @@ export function Users() {
             </tbody>
           </AdminTable>
       )}
-      {res.data && <Pager offset={offset} count={res.data.length} onChange={setOffset} />}
+      {res.data && <Pager offset={offset} received={res.data.length} onChange={setOffset} />}
       <p className="hint">{t('users.note')}</p>
       {target && <StatusDialog user={target} onClose={() => setTarget(undefined)} onDone={() => { setTarget(undefined); res.reload(); }} />}
     </div>

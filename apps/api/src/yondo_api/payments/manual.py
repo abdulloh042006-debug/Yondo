@@ -179,6 +179,7 @@ async def manual_queue(
     session: Session,
     status: Literal['pending', 'succeeded'] = 'pending',
     limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
 ):
     """Open manual transfers to look for in the bank; oldest first so nothing waits forever."""
     rows = await session.execute(
@@ -189,6 +190,7 @@ async def manual_queue(
             Payment.status == PaymentStatus(status),
         )
         .order_by(Payment.created_at, Payment.id)
+        .offset(offset)
         .limit(limit)
     )
     return [_admin_read(payment, booking_status) for payment, booking_status in rows]

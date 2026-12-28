@@ -866,6 +866,20 @@ try {
     assert(/Oçiq şikoyatlar/.test(t) && /Foydalanuvçilar/.test(t), 'tiles');
     await axeScan(ap, 'admin dashboard');
   });
+  await step('All applications survives reload and shows pending and approved profiles together', async () => {
+    await ap.goto(`${WEB}/admin/applications`);
+    await ap.getByText('DEMO Sevara').waitFor();
+    await ap.getByRole('button', { name: 'Hammasi', exact: true }).click();
+    await ap.getByText('DEMO Madina').waitFor();
+    await ap.reload();
+    await ap.getByRole('button', { name: 'Hammasi', exact: true, pressed: true }).waitFor();
+    await ap.getByText('DEMO Madina').waitFor();
+    await ap.getByText('DEMO Sevara').waitFor();
+    await ap.getByRole('link', { name: /DEMO Madina/ }).click();
+    await ap.getByRole('link', { name: '← Arizalar' }).click();
+    await ap.getByText('DEMO Sevara').waitFor();
+    await ap.getByText('DEMO Madina').waitFor();
+  });
   await step('applications queue shows pending applicants; detail has content + photo + history', async () => {
     await ap.goto(`${WEB}/admin/applications`);
     await ap.getByText('DEMO Sevara').waitFor();

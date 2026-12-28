@@ -4,7 +4,7 @@ import { motion } from 'motion/react';
 import { t, type Key } from '../i18n';
 import { shortId } from '../lib/format';
 
-export const PAGE_SIZE = 25;
+export { PAGE_SIZE, Pager } from '../ui/Pager';
 
 export function AdminLayout() {
   const links = [
@@ -37,18 +37,6 @@ export function AdminLayout() {
         ))}
       </nav>
       <Outlet />
-    </div>
-  );
-}
-
-export function Pager({ offset, count, hasMore = count >= PAGE_SIZE, onChange }: {
-  offset: number; count: number; hasMore?: boolean; onChange: (offset: number) => void;
-}) {
-  return (
-    <div className="row" style={{ justifyContent: 'space-between' }}>
-      <button className="btn sm ghost" disabled={offset === 0} onClick={() => onChange(Math.max(0, offset - PAGE_SIZE))}>{t('common.prev')}</button>
-      <span className="hint">{count === 0 ? '—' : `${offset + 1}–${offset + count}`}</span>
-      <button className="btn sm ghost" disabled={!hasMore} onClick={() => onChange(offset + PAGE_SIZE)}>{t('common.next')}</button>
     </div>
   );
 }

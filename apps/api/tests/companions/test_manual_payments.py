@@ -113,6 +113,14 @@ async def test_manual_transfer_is_confirmed_by_an_admin_and_confirms_the_booking
     ).status_code == 403
     queue = await client.get('/api/v1/admin/payments/manual', headers=e['admin'])
     assert [p['reference'] for p in queue.json()] == [reference]
+    next_page = await client.get(
+        '/api/v1/admin/payments/manual', params={'limit': 1, 'offset': 1}, headers=e['admin']
+    )
+    assert next_page.status_code == 200 and next_page.json() == []
+    invalid = await client.get(
+        '/api/v1/admin/payments/manual', params={'offset': -1}, headers=e['admin']
+    )
+    assert invalid.status_code == 422
     denied = await client.post(
         f'/api/v1/admin/payments/manual/{reference}/received', headers=e['owner']
     )

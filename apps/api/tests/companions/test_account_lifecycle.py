@@ -163,6 +163,14 @@ async def test_support_requests_and_admin_reply(prepared):
         '/api/v1/admin/support/requests', headers=e['admin'], params={'status': 'open'}
     )
     assert [r['id'] for r in queue.json()] == [created.json()['id']]
+    next_page = await client.get(
+        '/api/v1/admin/support/requests', params={'limit': 1, 'offset': 1}, headers=e['admin']
+    )
+    assert next_page.status_code == 200 and next_page.json() == []
+    invalid = await client.get(
+        '/api/v1/admin/support/requests', params={'offset': -1}, headers=e['admin']
+    )
+    assert invalid.status_code == 422
     replied = await client.post(
         f'/api/v1/admin/support/requests/{created.json()["id"]}/reply',
         headers=e['admin'],
