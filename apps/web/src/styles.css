@@ -683,7 +683,11 @@ textarea.input {
   place-items: end center;
   padding: 12px;
 }
-.dialog {
+.glass.dialog {
+  /* A sheet must not let the underlying labels compete with its own text. */
+  background: var(--c-surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   width: min(520px, 100%);
   max-height: 92dvh;
   overflow-y: auto;

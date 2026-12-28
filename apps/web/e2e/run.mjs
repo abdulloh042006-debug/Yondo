@@ -1300,6 +1300,14 @@ try {
         await dialog.waitFor();
         await p.waitForFunction(() => document.activeElement?.closest('[role=dialog]'));
         assert(await dialog.getByRole('button', { pressed: true }).count() === 1, id + ' current selection');
+        const alpha = await dialog.evaluate((el) => {
+          // Themes may use rgb, color-mix or oklab. Read alpha in the browser's color space.
+          const ctx = document.createElement('canvas').getContext('2d');
+          ctx.fillStyle = getComputedStyle(el).backgroundColor;
+          ctx.fillRect(0, 0, 1, 1);
+          return ctx.getImageData(0, 0, 1, 1).data[3];
+        });
+        assert(alpha === 255, id + ' must have an opaque surface over the previous page');
         await p.keyboard.press('Shift+Tab');
         assert(await dialog.getByRole('button', { name: 'Bekor qiliş' }).evaluate((el) => el === document.activeElement), id + ' backwards wrap');
         await p.keyboard.press('Tab');
