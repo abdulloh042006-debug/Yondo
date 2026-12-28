@@ -1191,7 +1191,42 @@ table.data td {
   z-index: -1;
 }
 
-/* Settings: theme choice */
+/* Settings choices show their current values before the sheet is opened. */
+.preferences { display: grid; gap: 0; padding-block: 4px; }
+.preference-row {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  width: 100%;
+  min-height: 60px;
+  padding: 12px 0;
+  border: 0;
+  background: none;
+  color: var(--c-fg);
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.preference-row > span:nth-child(2) {
+  display: flex;
+  align-items: center;
+  margin-inline-start: auto;
+  gap: 8px;
+  font-size: .92rem;
+  color: var(--muted-ink);
+}
+.preference-row .theme-dot { width: 22px; height: 22px; }
+.preference-row:hover b { text-decoration: underline; }
+.preference-alphabet { padding-block: 14px; border-block: 1px solid var(--c-line); }
+.preference-alphabet h2 { margin: 0 0 10px; font: 700 1rem/1.3 var(--f-sans); }
+.preferences .alphabet-picker { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.preferences .theme-opt { padding: 7px; min-height: 52px; justify-content: center; line-height: 1.25; font-size: .9rem; }
+.preferences .theme-opt .stack { gap: 2px; }
+.preferences .theme-opt[aria-pressed='true'] { background: var(--c-primary); color: var(--c-on-primary); }
+.dialog .theme-picker { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.dialog .theme-opt[aria-pressed='true']::after { content: '✓' / ''; margin-left: auto; font-weight: 750; }
+
 .theme-picker {
   display: grid;
   gap: 12px;

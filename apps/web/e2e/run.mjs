@@ -793,15 +793,18 @@ try {
     try {
       await cp.goto(`${WEB}/settings`); // the header has no language switch any more (owner, 2026-11-15)
       const saved = cp.waitForResponse((r) => r.url().endsWith('/api/v1/auth/profile') && r.request().method() === 'PUT');
+      await cp.locator('#lang-h').click();
       await cp.locator('.lang-picker').getByRole('button', { name: /Русский/ }).click();
       assert((await (await saved).json()).ui_locale === 'ru', 'PUT /auth/profile should store ru');
       await otpLogin(op, '+998901110003'); // fresh device, Uzbek by default
       await op.getByRole('link', { name: 'Профиль' }).first().waitFor();
       assert((await op.evaluate(() => document.documentElement.lang)) === 'ru', 'second device should switch to ru');
     } finally {
+      const restored = cp.waitForResponse((r) => r.url().endsWith('/api/v1/auth/profile') && r.request().method() === 'PUT');
+      await cp.locator('#lang-h').click();
       await cp.locator('.lang-picker').getByRole('button', { name: /Özbekça|O‘zbekcha/ }).click();
       await cp.getByRole('heading', { name: 'Sozlamalar', level: 1 }).waitFor();
-      await cp.waitForTimeout(500); // let the PUT back to uz-Latn-2026 land
+      assert((await (await restored).json()).ui_locale === 'uz-Latn-2026', 'PUT must restore the original spelling');
       await other.close();
     }
   });
@@ -1287,13 +1290,46 @@ try {
     const small = await mp.evaluate(() => [...document.querySelectorAll('button, a.btn, .dock a, input, select')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height && (r.height < 43.5 || r.width < 43.5) && getComputedStyle(e).visibility !== 'hidden' && !e.classList.contains('sr-only'); }).map((e) => `${e.tagName}.${e.className}:${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}`));
     assert(small.length === 0, `targets < 44px: ${small.slice(0, 5).join(', ')}`);
   });
+  await step('Settings sheets keep keyboard focus, Escape and focus return at 360 px', async () => {
+    const phone = await ctx({ viewport: { width: 360, height: 800 } });
+    const p = await phone.newPage();
+    watch(p, 'settings-keyboard');
+    try {
+      await p.goto(`${WEB}/settings`);
+      for (const id of ['lang-h', 'look-h']) {
+        const trigger = p.locator('#' + id);
+        await trigger.focus();
+        await p.keyboard.press('Enter');
+        const dialog = p.getByRole('dialog');
+        await dialog.waitFor();
+        await p.waitForFunction(() => document.activeElement?.closest('[role=dialog]'));
+        assert(await dialog.getByRole('button', { pressed: true }).count() === 1, id + ' current selection');
+        await p.keyboard.press('Shift+Tab');
+        assert(await dialog.getByRole('button', { name: 'Bekor qiliş' }).evaluate((el) => el === document.activeElement), id + ' backwards wrap');
+        await p.keyboard.press('Tab');
+        assert(await dialog.getByRole('button').first().evaluate((el) => el === document.activeElement), id + ' forward wrap');
+        await axeScan(p, id + ' sheet');
+        await p.keyboard.press('Escape');
+        await dialog.waitFor({ state: 'detached' });
+        assert(await trigger.evaluate((el) => el === document.activeElement), id + ' focus return');
+      }
+      assert(await p.evaluate(() => !localStorage.getItem('yondo.lang') && !localStorage.getItem('yondo.theme')), 'Escape must preserve defaults');
+    } finally {
+      await phone.close();
+    }
+  });
   for (const theme of ['gul', 'rausch', 'stone', 'yondo', 'yondo-tun']) {
     await step(`theme ${theme}: switch persists and screenshots captured`, async () => {
       await mp.goto(`${WEB}/settings`);
       await mp.getByRole('heading', { name: 'Sozlamalar', level: 1 }).waitFor();
-      await mp.getByRole('button', { name: new RegExp(`${theme === 'rausch' ? 'Jurnal' : theme === 'gul' ? 'Gul' : theme === 'yondo' ? 'Yondo kunduzgi' : theme === 'yondo-tun' ? 'Yondo tungi' : 'Stone'} mavzusi`) }).click();
+      await mp.locator('#look-h').click();
+      const label = { rausch: 'Jurnal', gul: 'Gul', yondo: 'Yondo kunduzgi', 'yondo-tun': 'Yondo tungi', stone: 'Stone' }[theme];
+      await mp.getByRole('button', { name: label + ' mavzusi', exact: true }).click();
+      await mp.getByRole('dialog').waitFor({ state: 'detached' });
+      assert(await mp.locator('#look-h').evaluate((el) => el === document.activeElement), 'focus returns after selection');
       assert((await mp.evaluate(() => document.documentElement.dataset.theme)) === theme, 'data-theme');
       await mp.reload();
+      await mp.locator('#look-h').getByText(label, { exact: true }).waitFor();
       assert((await mp.evaluate(() => document.documentElement.dataset.theme)) === theme, 'theme must persist across reload');
       await mp.goto(WEB);
       assert((await mp.evaluate(() => document.documentElement.dataset.theme)) === theme, 'theme active on other pages');
@@ -1334,6 +1370,7 @@ try {
   await step('language: Settings switches uz → ru → en → uz, persists on reload, sets <html lang>, translates API-backed pages', async () => {
     try {
       await page.goto(`${WEB}/settings`);
+      await page.locator('#lang-h').click();
       await page.locator('.lang-picker').getByRole('button', { name: /Русский/ }).click();
       await page.getByRole('heading', { name: 'Настройки', level: 1 }).waitFor();
       assert((await page.evaluate(() => document.documentElement.lang)) === 'ru', '<html lang> should be ru');
@@ -1351,6 +1388,7 @@ try {
       await page.getByRole('button', { name: 'Отправить код' }).click();
       await page.getByText('Неверный номер телефона').first().waitFor(); // chosen from the error code, in Russian
       await page.goto(`${WEB}/settings`);
+      await page.locator('#lang-h').click();
       await page.locator('.lang-picker').getByRole('button', { name: /English/ }).click();
       await page.getByRole('heading', { name: 'Settings', level: 1 }).waitFor();
       await page.goto(WEB);
@@ -1359,6 +1397,7 @@ try {
       assert(en.includes('Find a companion'), 'English hero expected');
       assert(en.includes('Identity verified'), 'verified badge should be English');
       await page.goto(`${WEB}/settings`);
+      await page.locator('#lang-h').click();
       await page.locator('.lang-picker').getByRole('button', { name: /Özbekça/ }).click();
       await page.getByRole('heading', { name: 'Sozlamalar', level: 1 }).waitFor();
       assert((await page.evaluate(() => document.documentElement.lang)) === 'uz', '<html lang> should be uz again');
@@ -1387,7 +1426,10 @@ try {
       assert(first.includes(want), `default alphabet should show “${want}”`);
       await fp.goto(`${WEB}/settings`);
       await fp.locator('.alphabet-picker').getByRole('button', { name: /Özbekça/ }).click();
-      await fp.getByRole('heading', { name: 'Köriniş', level: 2 }).waitFor();
+      await fp.getByRole('button', { name: /Köriniş Yondo kunduzgi/ }).waitFor();
+      await fp.reload();
+      await fp.locator('#lang-h').getByText('Özbekça', { exact: true }).waitFor();
+      await fp.locator('.alphabet-picker').getByRole('button', { name: /2026/, pressed: true }).waitFor();
       await fp.goto(WEB);
       await fp.getByText('DEMO Madina').first().waitFor();
       assert((await fp.locator('main').innerText()).includes('Şaxsi tasdiqlangan'), '2026 spelling after the switch');
@@ -1397,7 +1439,10 @@ try {
       await fp.waitForFunction(() => { const t = document.body.innerText; return t.includes('DEMO Madina') && !t.includes('DEMO Jasur'); });
       await fp.goto(`${WEB}/settings`);
       await fp.locator('.alphabet-picker').getByRole('button', { name: /O‘zbekcha/ }).click();
-      await fp.getByRole('heading', { name: 'Ko‘rinish', level: 2 }).waitFor();
+      await fp.getByRole('button', { name: /Ko‘rinish Yondo kunduzgi/ }).waitFor();
+      await fp.reload();
+      await fp.locator('#lang-h').getByText('O‘zbekcha', { exact: true }).waitFor();
+      await fp.locator('.alphabet-picker').getByRole('button', { name: /1995/, pressed: true }).waitFor();
     } finally {
       await fresh.close();
     }

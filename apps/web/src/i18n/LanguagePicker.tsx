@@ -1,7 +1,7 @@
-import { getUzAlphabet, LANGS, setLang, setUzAlphabet, t, UZ_ALPHABETS, useLang } from './index';
+import { getUzAlphabet, type Lang, LANGS, setUzAlphabet, t, UZ_ALPHABETS, useLang } from './index';
 
 /** Language choice with full names. Lives on the Settings page next to the theme picker. */
-export function LanguagePicker() {
+export function LanguagePicker({ onSelect }: { onSelect: (id: Lang) => void }) {
   const lang = useLang();
   return (
     <div role="group" aria-label={t('settings.languageGroup')} className="theme-picker lang-picker">
@@ -12,14 +12,10 @@ export function LanguagePicker() {
           className="theme-opt"
           lang={l.id}
           aria-pressed={lang === l.id}
-          onClick={() => {
-            setLang(l.id).catch(() => {
-              /* the language chunk could not be loaded: stay in the current language */
-            });
-          }}
+          onClick={() => onSelect(l.id)}
         >
           <span className="stack" style={{ gap: 0, textAlign: 'left' }}>
-            <b>{l.label}</b>
+            <b>{l.label}</b>{' '}
             <span className="hint">{l.short}</span>
           </span>
         </button>
@@ -35,10 +31,10 @@ export function AlphabetPicker() {
   return (
     <div role="group" aria-label={t('settings.alphabet')} className="theme-picker alphabet-picker">
       {UZ_ALPHABETS.map((a) => (
-        <button key={a.id} type="button" className="theme-opt" lang="uz" aria-pressed={value === a.id} onClick={() => setUzAlphabet(a.id)}>
-          <span className="stack" style={{ gap: 0, textAlign: 'left' }}>
-            <b>{a.label} · {a.letters}</b>
-            <span className="hint">{t(a.id === '1995' ? 'settings.alphabet.1995' : 'settings.alphabet.2026')}</span>
+        <button key={a.id} type="button" className="theme-opt" lang="uz" aria-label={[a.label, a.id, a.letters].join(' ')} aria-pressed={value === a.id} onClick={() => setUzAlphabet(a.id)}>
+          <span className="stack">
+            <b>{a.letters}</b>
+            <span>{a.id}</span>
           </span>
         </button>
       ))}

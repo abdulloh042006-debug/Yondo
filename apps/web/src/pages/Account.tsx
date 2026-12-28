@@ -5,7 +5,6 @@ import { useAuth, type User } from '../auth/AuthContext';
 import { t } from '../i18n';
 import { AppBar, GEAR } from '../ui/AppBar';
 import { prettyPhone } from '../lib/format';
-import { roleLabel } from '../lib/labels';
 import { useToast } from '../ui/feedback';
 import { Field } from '../ui/form';
 import { useResource } from '../lib/useResource';
@@ -94,7 +93,6 @@ function AccountView({ user }: { user: User }) {
             </span>
             <div className="stack" style={{ gap: 2 }}>
               <h2 style={{ margin: 0 }}>{pub?.display_name || prettyPhone(user.phone_number)}</h2>
-              <span className="muted">{user.roles.map(roleLabel).join(', ') || '—'}</span>
             </div>
           </div>
           {pub?.bio && (

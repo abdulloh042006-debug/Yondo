@@ -97,7 +97,7 @@ describe('language switching', () => {
     render(
       <>
         <Probe />
-        <LanguagePicker />
+        <LanguagePicker onSelect={setLang} />
       </>,
     );
     expect(screen.getByTestId('probe')).toHaveTextContent('Kiriş');

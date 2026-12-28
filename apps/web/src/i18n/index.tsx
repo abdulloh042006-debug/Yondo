@@ -93,9 +93,11 @@ export async function applySavedLang() {
 }
 
 /** Resolves once the new language is active. Rejects (and keeps the old language) if its chunk cannot be fetched. */
-export async function setLang(next: Lang) {
+export async function setLang(next: Lang, signal?: AbortSignal) {
   if (next === current) return;
   await load(next);
+  // A dismissed language sheet must not change the screen when a slow chunk arrives.
+  if (signal?.aborted) return;
   current = next;
   try {
     localStorage.setItem(STORAGE_KEY, next);

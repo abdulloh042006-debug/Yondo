@@ -4,13 +4,12 @@ import { api, ApiError, type Schemas } from '../api/client';
 import { useAuth, type User } from '../auth/AuthContext';
 import { t } from '../i18n';
 import { AppBar } from '../ui/AppBar';
-import { AlphabetPicker, LanguagePicker } from '../i18n/LanguagePicker';
+import { DisplayPreferences } from './DisplayPreferences';
 import { Reveal } from '../ui/motion';
 import { roleLabel } from '../lib/labels';
 import { useResource } from '../lib/useResource';
 import { playNotifySound, setSoundEnabled, soundEnabled } from '../lib/notifySound';
 import { useToast } from '../ui/feedback';
-import { ThemePicker } from '../ui/theme';
 import { PushToggle } from '../ui/PushToggle';
 import { LinkedAccounts } from '../auth/LinkedAccounts';
 import { ChangePassword } from './ChangePassword';
@@ -105,24 +104,7 @@ export function Settings() {
   return (
     <div className="stack" style={{ gap: 20, maxWidth: 760, margin: '0 auto', width: '100%' }}>
       <AppBar back="/account" title={t('settings.title')} />
-      <Reveal>
-        <section className="glass pad stack" aria-labelledby="lang-h">
-          <h2 id="lang-h">{t('settings.language')}</h2>
-          <p className="muted">{t('settings.languageHint')}</p>
-          <LanguagePicker />
-          <p className="hint">{t('settings.languageNote')}</p>
-          <h3 id="alpha-h" style={{ marginTop: 8 }}>{t('settings.alphabet')}</h3>
-          <p className="muted">{t('settings.alphabetHint')}</p>
-          <AlphabetPicker />
-        </section>
-      </Reveal>
-      <Reveal delay={0.03}>
-        <section className="glass pad stack" aria-labelledby="look-h">
-          <h2 id="look-h">{t('settings.look')}</h2>
-          <p className="muted">{t('settings.lookHint')}</p>
-          <ThemePicker />
-        </section>
-      </Reveal>
+      <Reveal><DisplayPreferences /></Reveal>
       <Reveal delay={0.035}>
         <SoundSettings />
       </Reveal>

@@ -69,7 +69,7 @@ function setTheme(id: ThemeId) {
 }
 
 /** Theme choice. Lives only on the Settings page. */
-export function ThemePicker() {
+export function ThemePicker({ onSelected }: { onSelected?: () => void }) {
   const [theme, set] = useState<ThemeId>(() => (document.documentElement.dataset.theme as ThemeId) || saved());
   return (
     <div role="group" aria-label={t('settings.themeGroup')} className="theme-picker">
@@ -83,6 +83,7 @@ export function ThemePicker() {
           onClick={() => {
             setTheme(th.id);
             set(th.id);
+            onSelected?.();
           }}
         >
           <span className="theme-dot" style={{ background: th.swatch }} aria-hidden="true" />
