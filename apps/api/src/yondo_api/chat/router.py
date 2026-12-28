@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import secrets
 from datetime import datetime, timedelta
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Query, Request, WebSocket, WebSocketDisconnect
@@ -44,11 +45,16 @@ async def list_messages(
     principal: Principal,
     session: Session,
     before: str | None = Query(default=None, max_length=64),
+    before_id: Annotated[
+        UUID | None, Query(description="ID of the earliest displayed message at 'before'.")
+    ] = None,
     limit: int = Query(default=50, ge=1, le=100),
 ):
     await _booking(session, booking_id, principal.user.id)
     query = select(ChatMessage).where(ChatMessage.booking_id == booking_id)
-    if before:
+    if before_id is not None and not before:
+        raise ApplicationError('invalid_chat_cursor', 'Message cursor must include time', 422)
+    if before is not None:
         try:
             before_at = datetime.fromisoformat(before.replace('Z', '+00:00'))
         except ValueError as exc:
@@ -57,7 +63,14 @@ async def list_messages(
             raise ApplicationError(
                 'invalid_chat_cursor', 'Message cursor must include timezone', 422
             )
-        query = query.where(ChatMessage.created_at < before_at)
+        # The list is ordered by both columns. A timestamp alone loses messages
+        # when the page starts halfway through a group of equal timestamps.
+        earlier = ChatMessage.created_at < before_at
+        if before_id is not None:
+            earlier = or_(
+                earlier, (ChatMessage.created_at == before_at) & (ChatMessage.id < before_id)
+            )
+        query = query.where(earlier)
     query = query.order_by(ChatMessage.created_at.desc(), ChatMessage.id.desc()).limit(limit)
     messages = list(await session.scalars(query))
     return [

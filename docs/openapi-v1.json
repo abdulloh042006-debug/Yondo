@@ -8977,6 +8977,25 @@
             }
           },
           {
+            "description": "ID of the earliest displayed message at 'before'.",
+            "in": "query",
+            "name": "before_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "ID of the earliest displayed message at 'before'.",
+              "title": "Before Id"
+            }
+          },
+          {
             "in": "query",
             "name": "limit",
             "required": false,

@@ -110,3 +110,32 @@ async def test_companion_messages_and_booking_detail_do_not_expose_account_ids(p
     received = incoming.json()[-1]
     assert received['sender_id'] is None and received['kind'] == 'text'
     assert received['body'] == text
+
+
+async def test_chat_pages_include_messages_created_at_the_same_instant(prepared):
+    from datetime import UTC, datetime
+
+    e, client = prepared, prepared['client']
+    service = await setup_bookable_companion(e)
+    booking = await client.post(
+        '/api/v1/bookings', headers=e['customer'], json=booking_payload(service['id'])
+    )
+    bid = booking.json()['id']
+    url = f'/api/v1/chat/bookings/{bid}/messages'
+    async with e['app'].state.db_session_factory() as session:
+        dt = datetime(2099, 1, 1, tzinfo=UTC)
+        for n in range(1, 6):
+            session.add(ChatMessage(
+                booking_id=UUID(bid), sender_id=UUID(e['owner_id']), id=UUID(int=n),
+                kind='text', body=f'DEMO {n}', created_at=dt,
+            ))
+        await session.commit()
+    page = (await client.get(url, params={'limit': 2}, headers=e['customer'])).json()
+    assert [m['body'] for m in page] == ['DEMO 4', 'DEMO 5']
+    params = {'before': page[0]['created_at'], 'before_id': page[0]['id'], 'limit': 2}
+    previous = (await client.get(url, params=params, headers=e['customer'])).json()
+    assert [m['body'] for m in previous] == ['DEMO 2', 'DEMO 3']
+    assert all(m['sender_id'] is None for m in page + previous)
+    del params['before']
+    invalid = await client.get(url, params=params, headers=e['customer'])
+    assert invalid.status_code == 422 and invalid.json()['code'] == 'invalid_chat_cursor'

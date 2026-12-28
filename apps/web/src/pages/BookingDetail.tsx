@@ -1,9 +1,10 @@
+import { BookingChat } from './BookingChat';
 import { AppBar } from '../ui/AppBar';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, ApiError, type Schemas } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
-import { hasKey, t, type Key } from '../i18n';
+import { t, type Key } from '../i18n';
 import { formatInstant, formatMoney } from '../lib/format';
 import { BOOKING_STATUS, roleLabel, serviceLabel } from '../lib/labels';
 import { paymentAction, withPayment } from '../lib/payment';
@@ -17,10 +18,8 @@ import { SosButton } from '../ui/Sos';
 type Booking = Schemas['BookingResponse'];
 type Payment = Schemas['PaymentResponse'];
 type Meeting = Schemas['MeetingState'];
-type Message = Schemas['ChatMessageResponse'];
 type Review = Schemas['ReviewRead'];
 
-const CHAT_OPEN = ['pending', 'accepted', 'confirmed', 'active'];
 const MEETING_STEP = ['confirmed', 'active'];
 const PAYMENT_STATUS = ['creating', 'pending', 'succeeded', 'failed'];
 
@@ -62,7 +61,7 @@ export function BookingDetail() {
       </Reveal>
       <PaymentSection key={b.id} booking={b} isCustomer={mine} onChanged={res.reload} />
       <MeetingSection booking={b} onChanged={res.reload} />
-      <ChatSection booking={b} userId={user.id} />
+      <BookingChat key={b.id} booking={b} userId={user.id} />
       <ReviewSection booking={b} userId={user.id} />
       <section className="glass pad stack" aria-labelledby="bd-safe-h">
         <h2 id="bd-safe-h">{t('bd.safety.title')}</h2>
@@ -196,88 +195,6 @@ function MeetingSection({ booking, onChanged }: { booking: Booking; onChanged: (
           </div>
           {ended && <p className="hint">{t('bd.meet.ended')}</p>}
         </>
-      )}
-    </section>
-  );
-}
-
-function systemText(code: string | null | undefined): string {
-  const key = `sys.${code ?? ''}`;
-  return hasKey(key) ? t(key) : t('bd.chat.system');
-}
-
-function ChatSection({ booking, userId }: { booking: Booking; userId: string }) {
-  const res = useResource((signal) => api.get<Message[]>(`/chat/bookings/${booking.id}/messages`, { query: { limit: 50 }, signal }), [booking.id]);
-  const toast = useToast();
-  const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
-  const writable = CHAT_OPEN.includes(booking.status);
-  const reload = res.reload;
-  const endRef = useRef<HTMLLIElement>(null);
-  const count = res.data?.length ?? 0;
-
-  // Light polling while the page is open (the realtime socket is not wired into the web client).
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') reload();
-    }, 8000);
-    return () => window.clearInterval(timer);
-  }, [reload]);
-  useEffect(() => {
-    if (count) {
-      void api.post(`/chat/bookings/${booking.id}/read`).catch(() => {});
-      endRef.current?.scrollIntoView?.({ block: 'nearest' });
-    }
-  }, [booking.id, count]);
-
-  const send = async (e: FormEvent) => {
-    e.preventDefault();
-    const body = text.trim();
-    if (!body) return;
-    setBusy(true);
-    try {
-      const m = await api.post<Message>(`/chat/bookings/${booking.id}/messages`, { body, kind: 'text' });
-      res.setData([...(res.data ?? []), m]);
-      setText('');
-    } catch (error) {
-      toast.push('bad', error instanceof ApiError ? error.message : t('common.actionFailed'));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <section className="glass pad stack" aria-labelledby="bd-chat-h">
-      <h2 id="bd-chat-h">{t('bd.chat.title')}</h2>
-      {res.loading && !res.data ? (
-        <Loading rows={2} />
-      ) : res.error ? (
-        <ErrorState error={res.error} onRetry={res.reload} />
-      ) : !res.data?.length ? (
-        <p className="muted">{t('bd.chat.empty')}</p>
-      ) : (
-        <ul className="chat" aria-live="polite">
-          {res.data.map((m) => {
-            const who = m.kind === 'system' ? 'system' : m.sender_id === userId ? 'me' : 'them';
-            return (
-              <li key={m.id} className={`chat-msg ${who}`}>
-                <span className="hint">
-                  {who === 'system' ? t('bd.chat.system') : who === 'me' ? t('bd.chat.you') : t('bd.chat.them')} · {formatInstant(m.created_at)}
-                </span>
-                <span>{who === 'system' ? systemText(m.system_code) : m.body}</span>
-              </li>
-            );
-          })}
-          <li ref={endRef} aria-hidden="true" />
-        </ul>
-      )}
-      {writable ? (
-        <form className="stack" onSubmit={send} noValidate>
-          <TextArea label={t('bd.chat.label')} rows={2} maxLength={4000} value={text} onChange={(e) => setText(e.target.value)} hint={t('bd.chat.note')} />
-          <div><button className="btn" disabled={busy || !text.trim()}>{t('bd.chat.send')}</button></div>
-        </form>
-      ) : (
-        <p className="hint">{t('bd.chat.readOnly')}</p>
       )}
     </section>
   );

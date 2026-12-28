@@ -7488,6 +7488,8 @@ export interface operations {
         parameters: {
             query?: {
                 before?: string | null;
+                /** @description ID of the earliest displayed message at 'before'. */
+                before_id?: string | null;
                 limit?: number;
             };
             header?: never;
