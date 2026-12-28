@@ -15,7 +15,7 @@ from uuid import UUID
 
 import httpx
 from cryptography.hazmat.primitives.asymmetric import ec
-from sqlalchemy import event, select
+from sqlalchemy import event, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -152,8 +152,9 @@ class PushDispatcher:
     async def deliver(self, notification_ids: list[UUID]) -> None:
         try:
             await self._deliver(notification_ids)
-        except Exception:  # never let a push failure escape the background task
-            logger.exception('push: delivery failed')
+        except Exception as exc:
+            # Provider and SQL errors can carry device addresses or tokens.
+            logger.error('push: delivery failed (%s)', type(exc).__name__)
 
     async def _deliver(self, notification_ids: list[UUID]) -> None:
         async with self.session_factory() as session:
@@ -163,6 +164,7 @@ class PushDispatcher:
                 .where(
                     UserNotification.id.in_(notification_ids),
                     User.account_status == AccountStatus.ACTIVE,
+                    User.age_restricted_at.is_(None),
                 )
             )).all()
             if not rows:
@@ -178,34 +180,53 @@ class PushDispatcher:
             ))
             if not devices:
                 return
-            by_user: dict[UUID, list[PushDevice]] = {}
+
+        # Release the read transaction before waiting for VAPID or a provider.
+        # A provider can be slow and another tab may register the same device meanwhile.
+        by_user: dict[UUID, list[PushDevice]] = {}
+        for device in devices:
+            by_user.setdefault(device.user_id, []).append(device)
+        jobs = []
+        timeout = httpx.Timeout(self.settings.push_send_timeout_seconds)
+        async with httpx.AsyncClient(timeout=timeout, transport=self.transport) as client:
+            for notification, locale in rows:
+                title, body = push_text(notification.kind, locale)
+                data = {
+                    'notification_id': str(notification.id),
+                    'kind': notification.kind,
+                    'url': deep_link(notification),
+                }
+                for device in by_user.get(notification.recipient_id, []):
+                    jobs.append(self._send(client, device, title, body, data))
+            results = await asyncio.gather(*jobs, return_exceptions=True)
+        for result in results:
+            if isinstance(result, BaseException):
+                logger.error('push: send crashed (%s)', type(result).__name__)
+        invalid = {r for r in results if isinstance(r, UUID)}
+        if not invalid:
+            return
+        async with self.session_factory() as session:
+            now = datetime.now(UTC)
+            disabled = 0
             for device in devices:
-                by_user.setdefault(device.user_id, []).append(device)
-            jobs = []
-            timeout = httpx.Timeout(self.settings.push_send_timeout_seconds)
-            async with httpx.AsyncClient(timeout=timeout, transport=self.transport) as client:
-                for notification, locale in rows:
-                    title, body = push_text(notification.kind, locale)
-                    data = {
-                        'notification_id': str(notification.id),
-                        'kind': notification.kind,
-                        'url': deep_link(notification),
-                    }
-                    for device in by_user.get(notification.recipient_id, []):
-                        jobs.append(self._send(client, device, title, body, data))
-                results = await asyncio.gather(*jobs, return_exceptions=True)
-            for result in results:
-                if isinstance(result, BaseException):  # a bug, not a provider answer: say so
-                    logger.error('push: send crashed', exc_info=result)
-            invalid = {r for r in results if isinstance(r, UUID)}
-            if invalid:
-                now = datetime.now(UTC)
-                for device in devices:
-                    if device.id in invalid:
-                        device.disabled_at = now
-                await session.commit()
-                logger.info('push: disabled %d device(s) the provider reported invalid',
-                            len(invalid))
+                if device.id not in invalid:
+                    continue
+                # Disable only the registration we actually attempted. Both the
+                # owning account and the registration timestamp must still match.
+                changed = await session.scalar(
+                    update(PushDevice)
+                    .where(
+                        PushDevice.id == device.id,
+                        PushDevice.user_id == device.user_id,
+                        PushDevice.last_seen_at == device.last_seen_at,
+                        PushDevice.disabled_at.is_(None),
+                    )
+                    .values(disabled_at=now)
+                    .returning(PushDevice.id)
+                )
+                disabled += int(changed is not None)
+            await session.commit()
+            logger.info('push: disabled %d expired device(s)', disabled)
 
     async def _send(self, client, device: PushDevice, title: str, body: str, data: dict):
         """Returns the device id when the provider says the target is gone."""

@@ -181,6 +181,8 @@ async def test_register_requires_auth_validates_and_is_unique(prepared):
             ).status_code == 404
 
 
+# The request and the after-commit dispatcher require independent connections.
+@pytest.mark.parametrize('env', ['worker'], indirect=True)
 @pytest.mark.asyncio
 async def test_notification_triggers_push_to_web_and_android(prepared):
     e, client = prepared, prepared['client']
@@ -294,6 +296,8 @@ async def test_concurrent_first_use_yields_one_key_pair(prepared):
         assert await session.scalar(select(func.count()).select_from(PushVapidKey)) == 1
 
 
+# The request and the after-commit dispatcher require independent connections.
+@pytest.mark.parametrize('env', ['worker'], indirect=True)
 @pytest.mark.asyncio
 async def test_invalid_tokens_are_pruned_and_failures_never_break_requests(prepared):
     e, client = prepared, prepared['client']
@@ -442,3 +446,36 @@ async def test_postgres_parallel_initial_push_registration_is_idempotent(prepare
     path = f"{target}/{calls[0].json()['id']}"
     assert (await client.get(path, headers=e['customer'])).status_code == 404
     assert (await client.delete(path, headers=e['customer'])).status_code == 204
+
+
+@pytest.mark.parametrize('env', ['worker'], indirect=True)
+@pytest.mark.parametrize('new_owner', ['owner', 'customer'])
+async def test_late_provider_failure_cannot_disable_a_new_registration(prepared, new_owner):
+    e, client = prepared, prepared['client']
+    _, push = install(e, android=False)
+    await push.vapid()
+    started, released = asyncio.Event(), asyncio.Event()
+
+    async def delayed_gone(_request):
+        started.set()
+        await asyncio.wait_for(released.wait(), 15)
+        return httpx.Response(410)
+
+    push.transport = httpx.MockTransport(delayed_gone)
+    _, _, sub = browser_subscription()
+    initial = await client.put(f'{ROOT}/devices', headers=e['owner'], json=sub)
+    assert initial.status_code == 200
+    await booking_request(e)
+    await asyncio.wait_for(started.wait(), 15)
+    try:
+        # The same endpoint was refreshed, or moved to a new account, while
+        # delivery of the old subscription was still in flight.
+        _, _, replacement = browser_subscription()
+        renewed = await client.put(f'{ROOT}/devices', headers=e[new_owner], json=replacement)
+        assert renewed.status_code == 200
+        assert renewed.json()['id'] == initial.json()['id']
+    finally:
+        released.set()
+        await push.drain()
+    current = await client.get(f"{ROOT}/devices/{initial.json()['id']}", headers=e[new_owner])
+    assert current.status_code == 200
