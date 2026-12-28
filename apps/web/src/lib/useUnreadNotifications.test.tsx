@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const auth = vi.hoisted(() => ({ user: { id: 'u1' } as { id: string } | null }));
+const auth = vi.hoisted(() => ({ user: null as { id: string; date_of_birth?: string | null } | null }));
 const get = vi.hoisted(() => vi.fn());
 const play = vi.hoisted(() => vi.fn());
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ user: auth.user }) }));
@@ -17,13 +17,26 @@ const tick = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync
 
 beforeEach(() => {
   vi.useFakeTimers();
-  auth.user = { id: 'u1' };
+  auth.user = { id: 'u1', date_of_birth: '1996-01-02' };
   get.mockReset();
   play.mockReset();
 });
 afterEach(() => vi.useRealTimers());
 
 describe('useUnreadNotifications', () => {
+  it('begins polling only when setup finishes in this session', async () => {
+    auth.user = { id: 'u1', date_of_birth: null };
+    get.mockResolvedValue({ unread_count: 3 });
+    const { result, rerender } = renderHook(() => useUnreadNotifications());
+    await tick(POLL_MS);
+    expect(get).not.toHaveBeenCalled();
+    auth.user = { id: 'u1', date_of_birth: '1996-01-02' };
+    rerender();
+    await tick(0);
+    expect(result.current.count).toBe(3);
+    expect(play).not.toHaveBeenCalled();
+  });
+
   it('no sound on the first load, one sound when the count rises, none when it falls', async () => {
     get.mockResolvedValue({ unread_count: 3 });
     const { result } = renderHook(() => useUnreadNotifications());

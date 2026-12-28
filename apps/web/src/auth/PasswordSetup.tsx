@@ -7,6 +7,7 @@ import { normalizeUsername, passwordProblem, usernameValid } from '../lib/creden
 import { DeleteAccount } from '../pages/DeleteAccount';
 import { introReady } from '../ui/Intro';
 import { Field, ShowPassword } from '../ui/form';
+import { needsAccountSetup } from '../lib/accountSetup';
 import { useAuth } from './AuthContext';
 
 /** Pages that stay open without a password: the documents and Help (SOS must never be behind a form). */
@@ -32,8 +33,7 @@ export function PasswordSetupGate({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const location = useLocation();
   const needsDob = !!user && !user.password_setup_required && !user.age_restricted && !user.date_of_birth;
-  const open =
-    !user || OPEN_PATHS.includes(location.pathname) || (!user.password_setup_required && !user.age_restricted && !needsDob);
+  const open = OPEN_PATHS.includes(location.pathname) || !needsAccountSetup(user);
   useEffect(() => {
     if (!open) introReady();
   }, [open]);

@@ -23,6 +23,7 @@ export {
   type UzAlphabet,
 } from '../../web/src/i18n';
 export { dedupePhonePrefix, formatInstant, formatMoney, initial, prettyPhone } from '../../web/src/lib/format';
+export { needsAccountSetup } from '../../web/src/lib/accountSetup';
 export { messageFor } from '../../web/src/lib/messages';
 export { normalizeUsername, passwordProblem, usernameValid } from '../../web/src/lib/credentials';
 export { dobProblem } from '../../web/src/lib/age';

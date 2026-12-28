@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
+import { needsAccountSetup } from './accountSetup';
 import { playNotifySound } from './notifySound';
 
 export const POLL_MS = 30_000;
@@ -17,8 +18,7 @@ export interface UnreadNotifications {
 export function useUnreadNotifications(): UnreadNotifications {
   const { user } = useAuth();
   // A setup-time 403 stops the poller, so start only when this account can enter the app.
-  const userId = user?.password_setup_required || user?.age_restricted || user?.date_of_birth === null
-    ? null : user?.id ?? null;
+  const userId = needsAccountSetup(user) ? null : user?.id ?? null;
   const [state, setState] = useState<{ id: string; n: number } | null>(null);
   const currentPoll = useRef<{ id: string; run: () => Promise<void> } | null>(null);
   const refresh = useCallback(async () => {

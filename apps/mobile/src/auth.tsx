@@ -3,7 +3,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { forgetPushDevice } from './push';
 
 import { ApiError, api, onSessionExpired, tokens, type Schemas } from './api';
-import { LEGAL_VERSIONS, applyLocaleTag, getLocaleTag, onLocaleChange, type LegalDoc } from './shared';
+import { useAccountLocale } from '../../web/src/i18n/useAccountLocale';
+import { LEGAL_VERSIONS, type LegalDoc } from './shared';
 
 export type User = Schemas['UserResponse'];
 type State = { status: 'loading' } | { status: 'anon' } | { status: 'unavailable'; error: ApiError } | { status: 'authed'; user: User };
@@ -70,27 +71,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [resolve]);
 
-  // The interface language follows the account across devices (users.ui_locale), as on the web.
-  const authedUser = state.status === 'authed' ? state.user : null;
-  useEffect(() => {
-    if (!authedUser) return;
-    const save = () => {
-      const tag = getLocaleTag();
-      if (tag === authedUser.ui_locale) return;
-      api
-        .put<User>('/auth/profile', { ui_locale: tag })
-        .then((user) => setState((s) => (s.status === 'authed' && s.user.id === user.id ? { status: 'authed', user } : s)))
-        .catch(() => {
-          /* not critical: the choice is still stored on this device */
-        });
-    };
-    if (authedUser.ui_locale && authedUser.ui_locale !== getLocaleTag()) {
-      applyLocaleTag(authedUser.ui_locale).catch(() => {});
-    } else if (!authedUser.ui_locale) {
-      save();
-    }
-    return onLocaleChange(save);
-  }, [authedUser]);
+  useAccountLocale(state.status === 'authed' ? state.user : null, api.put, tokens.version);
 
   const value = useMemo<AuthApi>(
     () => ({

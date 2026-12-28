@@ -113,13 +113,14 @@ export type UiLocale = 'uz-Latn-1995' | 'uz-Latn-2026' | 'ru' | 'en';
 export const getLocaleTag = (): UiLocale => (current === 'uz' ? `uz-Latn-${alphabet}` : current);
 
 /** Apply a tag saved on the server (another device). One notification, so listeners never see a half state. */
-export async function applyLocaleTag(tag: string | null | undefined) {
+export async function applyLocaleTag(tag: string | null | undefined, stillCurrent: () => boolean = () => true) {
   const m = /^uz-Latn-(1995|2026)$/.exec(tag ?? '');
   const nextLang: Lang | null = m ? 'uz' : tag === 'ru' || tag === 'en' ? tag : null;
   if (!nextLang) return;
   const nextAlphabet: UzAlphabet = m ? (m[1] as UzAlphabet) : alphabet;
   if (nextLang === current && nextAlphabet === alphabet) return;
   await load(nextLang);
+  if (!stillCurrent()) return;
   current = nextLang;
   alphabet = nextAlphabet;
   try {

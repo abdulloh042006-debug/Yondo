@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { tokens } from '../api/client';
-import { t } from '../i18n';
+import { getLocaleTag, setUzAlphabet, t } from '../i18n';
 import { AuthProvider, useAuth } from './AuthContext';
 import { RequireAuth } from './guards';
 
@@ -22,6 +22,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   tokens.clear();
+  setUzAlphabet('2026');
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -48,4 +49,51 @@ it('signs out locally even if the server hangs and ignores a late profile respon
   await act(async () => { resolve(active()); });
   expect(screen.getByText('anon')).toBeVisible();
   expect(screen.queryByText('Admin content')).toBeNull();
+});
+
+const profile = { id: 'owner', roles: ['admin'], date_of_birth: '1996-01-02', ui_locale: 'uz-Latn-2026' };
+
+it.each([{ password_setup_required: true }, { age_restricted: true }, { date_of_birth: null }])(
+  'does not write preferences during setup %j', async (gate) => {
+    const requests = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(Response.json({ ...profile, ...gate, ui_locale: null }));
+    mount();
+    await screen.findByText('authed');
+    act(() => setUzAlphabet('1995'));
+    expect(requests).toHaveBeenCalledTimes(1);
+  },
+);
+
+it('keeps the last spelling after a slow save, without applying a stale profile', async () => {
+  let finish!: (response: Response) => void;
+  const slow = new Promise<Response>((resolve) => { finish = resolve; });
+  const requests = vi.spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(Response.json(profile))
+    .mockImplementationOnce(() => slow)
+    .mockResolvedValueOnce(Response.json(profile));
+  mount();
+  await screen.findByText('Admin content');
+  act(() => setUzAlphabet('1995'));
+  act(() => setUzAlphabet('2026'));
+  expect(requests).toHaveBeenCalledTimes(2);
+  await act(async () => { finish(Response.json({ ...profile, roles: [], ui_locale: 'uz-Latn-1995' })); });
+  expect(getLocaleTag()).toBe('uz-Latn-2026');
+  expect(screen.getByText('Admin content')).toBeVisible();
+  expect(requests).toHaveBeenCalledTimes(3);
+  expect(JSON.parse(String(requests.mock.calls[2][1]?.body))).toEqual({ ui_locale: 'uz-Latn-2026' });
+});
+
+it('does not send queued locale changes after a session ends', async () => {
+  let finish!: (response: Response) => void;
+  const slow = new Promise<Response>((resolve) => { finish = resolve; });
+  const requests = vi.spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(Response.json(profile))
+    .mockImplementationOnce(() => slow);
+  mount();
+  await screen.findByText('Admin content');
+  act(() => setUzAlphabet('1995'));
+  act(() => setUzAlphabet('2026'));
+  tokens.clear();
+  await act(async () => { finish(Response.json({ ...profile, ui_locale: 'uz-Latn-1995' })); });
+  expect(getLocaleTag()).toBe('uz-Latn-2026');
+  expect(requests).toHaveBeenCalledTimes(2);
 });

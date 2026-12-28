@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { ApiError, api } from './api';
 import { useAuth } from './auth';
 import { loadSoundPref, playNotifySound } from './notifySound';
+import { needsAccountSetup } from './shared';
 
 export const POLL_MS = 30_000;
 
@@ -10,8 +11,7 @@ export const POLL_MS = 30_000;
 export function useUnreadNotifications(): number {
   const { user } = useAuth();
   // A setup-time 403 stops the poller, so start only when this account can enter the app.
-  const userId = user?.password_setup_required || user?.age_restricted || user?.date_of_birth === null
-    ? null : user?.id ?? null;
+  const userId = needsAccountSetup(user) ? null : user?.id ?? null;
   const [state, setState] = useState<{ id: string; n: number } | null>(null);
   useEffect(() => {
     if (!userId) return;

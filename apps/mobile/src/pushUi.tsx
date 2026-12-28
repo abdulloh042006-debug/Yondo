@@ -13,7 +13,7 @@ import {
   shouldOffer,
   type PushState,
 } from './push';
-import { t, type Key } from './shared';
+import { needsAccountSetup, t, type Key } from './shared';
 import { FONT, useTheme } from './theme';
 import { Button, ErrorText, P, Row, Sheet } from './ui';
 
@@ -104,7 +104,7 @@ export function PushOffer() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
-    if (!user || user.password_setup_required) return;
+    if (!user || needsAccountSetup(user)) return;
     let live = true;
     shouldOffer().then((yes) => live && yes && setOpen(true), () => undefined);
     return () => {
@@ -162,7 +162,7 @@ export function pushPath(response: Response | null | undefined): string | null {
 export function usePushRouting() {
   const { user } = useAuth();
   const nav = useNav();
-  const signedIn = !!user && !user.password_setup_required;
+  const signedIn = !!user && !needsAccountSetup(user);
   const { push } = nav;
   useEffect(() => {
     if (Platform.OS !== 'android' || !signedIn) return;

@@ -7,6 +7,7 @@ import { useAuth } from '../auth/AuthContext';
 import { t } from '../i18n';
 import { ConsentGate } from './Consent';
 import { PasswordSetupGate } from '../auth/PasswordSetup';
+import { needsAccountSetup } from '../lib/accountSetup';
 import { PageTransition } from './motion';
 import { ShockwaveDock } from './ShockwaveDock';
 import { useUnreadNotifications } from '../lib/useUnreadNotifications';
@@ -64,7 +65,8 @@ export function Layout() {
     if (state.status === 'unavailable') introReady();
   }, [state.status]);
   const location = useLocation();
-  const task = /^\/(bookings|demo-pay|pay)\/[^/]+\/?$/.test(location.pathname);
+  const setup = needsAccountSetup(user);
+  const task = setup || /^\/(bookings|demo-pay|pay)\/[^/]+\/?$/.test(location.pathname);
   const previousPath = useRef(location.pathname);
   useLayoutEffect(() => {
     if (previousPath.current === location.pathname) return;
@@ -108,14 +110,14 @@ export function Layout() {
             <BrandMark />
             Yondo
           </NavLink>
-          {user && location.pathname === '/' && (
+          {user && !setup && location.pathname === '/' && (
             <NavLink to="/notifications" className="discovery-bell">
               <Icon d={ICONS.bell} />
               <span className="sr-only">{t('nav.notifications')}</span>
               {(unread.count ?? 0) > 0 && <UnreadDot />}
             </NavLink>
           )}
-          <nav className="topnav" aria-label={t('nav.main')}>
+          {!setup && <nav className="topnav" aria-label={t('nav.main')}>
             {items.map((i) => (
               <NavLink key={i.to} to={i.to} end={i.end}>
                 {({ isActive }) => (
@@ -127,7 +129,7 @@ export function Layout() {
                 )}
               </NavLink>
             ))}
-          </nav>
+          </nav>}
           {/* Owner, 2026-11-15: the header is the logo and the navigation only. Language is chosen on Kirish and in
               Settings; SOS lives on Help and on confirmed/active bookings (CLAUDE.md S25). */}
         </header>
@@ -149,7 +151,7 @@ export function Layout() {
           {state.status === 'loading' && <span className="sr-only">{t('nav.sessionChecking')}</span>}
           <footer className="site-foot">
             <NavLink to="/help">{t('help.title')}</NavLink>
-            <NavLink to="/settings">{t('settings.title')}</NavLink>
+            {!setup && <NavLink to="/settings">{t('settings.title')}</NavLink>}
             <NavLink to="/terms">{t('legal.terms')}</NavLink>
             <NavLink to="/privacy">{t('legal.privacy')}</NavLink>
           </footer>
