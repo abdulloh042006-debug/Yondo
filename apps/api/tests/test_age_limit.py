@@ -18,7 +18,14 @@ from yondo_api.models.user import AccountStatus, User, UserRole, UserRoleType
 
 A = '/api/v1/auth'
 PASSWORD = 'tog-yonida-choy-7'
-TODAY = datetime.now(UTC).date()
+TODAY = date(2026, 12, 27)
+
+
+@pytest.fixture(autouse=True)
+def registration_calendar(monkeypatch):
+    # Collection and registration can straddle midnight UTC. Keep the two birthday
+    # calculations on the same civil day without freezing OTP or cooldown clocks.
+    monkeypatch.setattr('yondo_api.auth.age.today_utc', lambda: TODAY)
 
 
 def years_ago(n: int, days: int = 0) -> str:
@@ -111,6 +118,15 @@ async def test_adult_registration_stores_a_private_date_and_shows_the_age():
             f'{A}/date-of-birth', headers=headers, json={'date_of_birth': years_ago(40)}
         )
         assert again.status_code == 409 and again.json()['code'] == 'date_of_birth_already_set'
+
+
+@pytest.mark.asyncio
+async def test_registration_opens_on_the_eighteenth_birthday():
+    async with client_for() as (client, _app):
+        headers = bearer(await code_login(client, '901000003'))
+        result = await register(client, headers, years_ago(18))
+        assert result.status_code == 200
+        assert result.json()['age'] == 18 and not result.json()['age_restricted']
 
 
 @pytest.mark.asyncio
