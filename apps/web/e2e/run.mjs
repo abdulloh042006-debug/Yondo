@@ -316,7 +316,8 @@ try {
     await cp.goto(`${WEB}/account`);
     await cp.getByRole('heading', { name: 'Profil', level: 1 }).waitFor();
     await cp.reload();
-    await cp.getByText('+998 90 111 00 03').waitFor();
+    await cp.getByText('+998 90 ••• •• 03').waitFor();
+    assert(await cp.getByText('+998 90 111 00 03').count() === 0, 'Profile must mask the phone');
   });
   await step('guest Help sign-in returns to Help without creating a support request', async () => {
     const guest = await ctx();
@@ -700,6 +701,7 @@ try {
     await cp.goto(`${WEB}/account`);
     await cp.getByRole('link', { name: /Sozlamalar/ }).first().click(); // Profil → Sozlamalar → Yordam (owner, 2026-11-14)
     await cp.getByRole('heading', { name: 'Sozlamalar', level: 1 }).waitFor();
+    await cp.getByText('+998 90 111 00 03', { exact: true }).waitFor();
     await cp.getByRole('main').getByRole('link', { name: 'Yordam va xavfsizlik' }).first().click();
     await cp.getByRole('heading', { name: 'Yordam va xavfsizlik', level: 1 }).waitFor();
     assert((await cp.getByRole('link', { name: /112/ }).getAttribute('href')) === 'tel:112', 'emergency number link');

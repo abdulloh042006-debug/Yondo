@@ -6,7 +6,7 @@ import { WEB_URL, api, errorText, type Schemas } from '../api';
 import { useAuth, type User } from '../auth';
 import { ICONS, Icon } from '../brand';
 import { useNav } from '../nav';
-import { prettyPhone, t } from '../shared';
+import { maskedPhone, t } from '../shared';
 import { FONT, useTheme } from '../theme';
 import { Banner, Button, Card, ErrorText, Field, H1, H2, MenuRow, P, Row, Screen, AppBar, GEAR, IconAction } from '../ui';
 import { useResource } from '../useResource';
@@ -79,7 +79,7 @@ function AccountView({ user }: { user: User }) {
             <Icon d={ICONS.user} size={28} color={palette.fg} />
           </View>
           <View style={{ flex: 1, gap: 2 }}>
-            <H2>{pub?.display_name || prettyPhone(user.phone_number)}</H2>
+            <H2>{pub?.display_name || maskedPhone(user.phone_number)}</H2>
           </View>
         </View>
         {!!pub?.bio && (
@@ -117,11 +117,9 @@ function AccountView({ user }: { user: User }) {
         <Card style={{ gap: 8 }}>
           <H2>{t('account.personal')}</H2>
           <View>
-            {/* The phone is the heading when there is no public name; listed here only when a name replaces it. */}
-            {pub?.display_name ? kv(t('account.phone'), prettyPhone(user.phone_number)) : null}
-            {kv(t('account.age'), user.age?.toString() ?? '—')}
-            {kv(t('account.gender'), user.gender || '—')}
-            {kv(t('common.city'), user.city || '—')}
+            {kv(t('account.age'), user.age?.toString() ?? t('profile.notSpecified'))}
+            {kv(t('account.gender'), user.gender || t('profile.notSpecified'))}
+            {kv(t('common.city'), user.city || t('profile.notSpecified'))}
           </View>
           <Row>
             <Button label={t('common.edit')} onPress={() => { setNotice(undefined); setErr(undefined); draft.start(); }} />

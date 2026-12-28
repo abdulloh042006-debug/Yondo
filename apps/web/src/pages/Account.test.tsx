@@ -24,11 +24,20 @@ const view = () => <MemoryRouter><ToastProvider><Account /></ToastProvider></Mem
 beforeEach(() => {
   owner.id = 'owner';
   owner.city = 'Toshkent';
+  owner.phone_number = '+998 90 111 00 03';
   put.mockReset();
   reload.mockReset();
 });
 
 describe('Profile editor', () => {
+  it('keeps the full phone and role controls off Profile and offers a single Settings link', async () => {
+    await act(async () => { render(view()); });
+    expect(screen.getByRole('heading', { name: '+998 90 ••• •• 03' })).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(owner.phone_number);
+    expect(screen.queryByText(t('account.whoAmI'))).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: t('settings.title') })).toHaveAttribute('href', '/settings');
+    expect(document.querySelectorAll('a[href="/settings"]')).toHaveLength(1);
+  });
   it('reopens the saved value, keeps a failed draft and discards it on Cancel', async () => {
     reload.mockImplementationOnce(() => { owner.city = 'Samarqand'; });
     await act(async () => { render(view()); });

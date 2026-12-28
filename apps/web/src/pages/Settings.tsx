@@ -7,6 +7,7 @@ import { AppBar } from '../ui/AppBar';
 import { DisplayPreferences } from './DisplayPreferences';
 import { Reveal } from '../ui/motion';
 import { roleLabel } from '../lib/labels';
+import { prettyPhone } from '../lib/format';
 import { useResource } from '../lib/useResource';
 import { playNotifySound, setSoundEnabled, soundEnabled } from '../lib/notifySound';
 import { useToast } from '../ui/feedback';
@@ -43,6 +44,7 @@ function AccountGroup({ user }: { user: User }) {
   };
   return (
     <>
+      <dl className="kv"><dt>{t('account.phone')}</dt><dd>{prettyPhone(user.phone_number)}</dd></dl>
       <h3 style={{ margin: 0 }}>{t('account.whoAmI')}</h3>
       <p className="muted">{t('account.whoAmIHint')}</p>
       <div className="row">

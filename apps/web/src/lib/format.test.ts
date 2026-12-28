@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dedupePhonePrefix, formatInstant, formatInterval, formatMoney, prettyPhone, toMinor } from './format';
+import { dedupePhonePrefix, formatInstant, formatInterval, formatMoney, maskedPhone, prettyPhone, toMinor } from './format';
 
 describe('money is integer tiyin', () => {
   it('formats Uzbek dates by hand in Tashkent time (browsers lack Uzbek month names)', () => {
@@ -31,6 +31,12 @@ describe('money is integer tiyin', () => {
   it('prettifies Uzbek phones for display only', () => {
     expect(prettyPhone('+998901110003')).toBe('+998 90 111 00 03');
     expect(prettyPhone('123')).toBe('123');
+  });
+  it('never falls back to the full phone in a profile heading', () => {
+    expect(maskedPhone('+998 90 111 00 03')).toBe('+998 90 ••• •• 03');
+    expect(maskedPhone('998901110003')).toBe('+998 90 ••• •• 03');
+    expect(maskedPhone('+1 (202) 555-0104')).toBe('••• •• 04');
+    expect(maskedPhone('123')).toBe('•••');
   });
 });
 

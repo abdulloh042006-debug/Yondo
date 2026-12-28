@@ -75,3 +75,11 @@ export function prettyPhone(phone: string): string {
   const m = /^\+?998(\d{2})(\d{3})(\d{2})(\d{2})$/.exec(phone.replace(/\s/g, ''));
   return m ? `+998 ${m[1]} ${m[2]} ${m[3]} ${m[4]}` : phone;
 }
+
+/** Profile is opened frequently. Keep the complete account number in Settings. */
+export function maskedPhone(phone: string): string {
+  const digits = phone.replace(/\D/g, '');
+  if (digits.length < 7) return '•••';
+  const prefix = /^998\d{9}$/.test(digits) ? `+998 ${digits.slice(3, 5)} ` : '';
+  return `${prefix}••• •• ${digits.slice(-2)}`;
+}

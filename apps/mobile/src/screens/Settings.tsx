@@ -6,7 +6,7 @@ import { View } from 'react-native';
 import { WEB_URL, api, errorText, type Schemas } from '../api';
 import { useAuth, type User } from '../auth';
 import { useNav } from '../nav';
-import { LANGS, UZ_ALPHABETS, formatInstant, getLang, getUzAlphabet, roleLabel, setLang, setUzAlphabet, t, useLang } from '../shared';
+import { LANGS, UZ_ALPHABETS, formatInstant, getLang, getUzAlphabet, prettyPhone, roleLabel, setLang, setUzAlphabet, t, useLang } from '../shared';
 import { playNotifySound, setSoundEnabled, soundEnabled, loadSoundPref } from '../notifySound';
 import { FONT, useTheme, type ThemeChoice } from '../theme';
 import { Banner, Button, Card, Chip, ChipGroup, ErrorText, H1, H2, Loading, MenuRow, P, Row, Screen, AppBar } from '../ui';
@@ -154,6 +154,7 @@ function AccountGroup({ user }: { user: User }) {
   };
   return (
     <>
+      <P>{t('account.phone')} · {prettyPhone(user.phone_number)}</P>
       <P style={{ fontFamily: FONT.bold }}>{t('account.whoAmI')}</P>
       <P muted>{t('account.whoAmIHint')}</P>
       {notice && <Banner text={notice} />}

@@ -5,7 +5,7 @@ import { api, ApiError, type Schemas } from '../api/client';
 import { useAuth, type User } from '../auth/AuthContext';
 import { t } from '../i18n';
 import { AppBar, GEAR } from '../ui/AppBar';
-import { prettyPhone } from '../lib/format';
+import { maskedPhone } from '../lib/format';
 import { useToast } from '../ui/feedback';
 import { Field } from '../ui/form';
 import { useResource } from '../lib/useResource';
@@ -20,20 +20,6 @@ export function Account() {
   return <AccountView key={user.id} user={user} />;
 }
 
-function MenuLink({ to, title, hint, badge }: { to: string; title: string; hint: string; badge?: string }) {
-  return (
-    <li>
-      <Link to={to} className="menu-item">
-        <span className="stack" style={{ gap: 2 }}>
-          <b>{title} {badge && <span className="tag warn">{badge}</span>}</b>
-          <span className="hint">{hint}</span>
-        </span>
-        <span aria-hidden="true" className="menu-chevron">›</span>
-      </Link>
-    </li>
-  );
-}
-
 function AccountView({ user }: { user: User }) {
   const { reload } = useAuth();
   const toast = useToast();
@@ -41,12 +27,13 @@ function AccountView({ user }: { user: User }) {
   const { editing, age, setAge, gender, setGender, city, setCity } = draft;
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<ApiError>();
-  // A companion's public profile gives the name, "about" text; a customer has none, so the phone number stands in.
+  // A customer may have no public name. Their private sign-in name stays in Settings.
   const companion = useResource(
     (signal) => (user.roles.includes('companion') ? api.get<CompanionProfile>('/companions/me/profile', { signal }) : Promise.resolve(null)),
     [user.id, user.roles.join(',')],
   );
   const pub = companion.data ?? null;
+  const missing = <span className="tag">{t('profile.notSpecified')}</span>;
 
   const ageError = draft.ageInvalid ? t('account.ageRange') : err?.fields.age;
 
@@ -90,7 +77,7 @@ function AccountView({ user }: { user: User }) {
               </svg>
             </span>
             <div className="stack" style={{ gap: 2 }}>
-              <h2 style={{ margin: 0 }}>{pub?.display_name || prettyPhone(user.phone_number)}</h2>
+              <h2 style={{ margin: 0 }}>{pub?.display_name || maskedPhone(user.phone_number)}</h2>
             </div>
           </div>
           {pub?.bio && (
@@ -131,21 +118,13 @@ function AccountView({ user }: { user: User }) {
           <section className="glass pad stack" aria-labelledby="pers-h">
             <h2 id="pers-h">{t('account.personal')}</h2>
             <dl className="kv">
-              {pub?.display_name && (<><dt>{t('account.phone')}</dt><dd>{prettyPhone(user.phone_number)}</dd></>)}
-              <dt>{t('account.age')}</dt><dd>{user.age ?? '—'}</dd>
-              <dt>{t('account.gender')}</dt><dd>{user.gender || '—'}</dd>
-              <dt>{t('common.city')}</dt><dd>{user.city || '—'}</dd>
+              <dt>{t('account.age')}</dt><dd>{user.age ?? missing}</dd>
+              <dt>{t('account.gender')}</dt><dd>{user.gender || missing}</dd>
+              <dt>{t('common.city')}</dt><dd>{user.city || missing}</dd>
             </dl>
             <div><button className="btn" onClick={() => { setErr(undefined); draft.start(); }}>{t('common.edit')}</button></div>
           </section>
         )}
-      </Reveal>
-      <Reveal delay={0.05}>
-        <nav className="glass pad" aria-label={t('account.menu')}>
-          <ul className="menu-list">
-            <MenuLink to="/settings" title={t('settings.title')} hint={t('account.menu.settingsHint')} />
-          </ul>
-        </nav>
       </Reveal>
     </div>
   );
