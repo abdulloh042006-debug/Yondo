@@ -109,12 +109,16 @@ def vapid_authorization(
 
 def endpoint_allowed(endpoint: str, allowed_hosts: tuple[str, ...]) -> bool:
     """Only https endpoints of known push services: the server POSTs to this URL (no SSRF)."""
+    # Reject controls and spaces before urlsplit silently strips some of them.
+    if any(ord(ch) <= 32 or ord(ch) == 127 for ch in endpoint):
+        return False
     try:
         parts = urlsplit(endpoint)
+        port = parts.port  # validated lazily by urllib
     except ValueError:
         return False
     host = (parts.hostname or '').lower()
-    if parts.scheme != 'https' or not host or parts.port not in (None, 443) or parts.username:
+    if parts.scheme != 'https' or not host or port not in (None, 443) or parts.username is not None:
         return False
     return any(host == allowed or host.endswith('.' + allowed) for allowed in allowed_hosts)
 

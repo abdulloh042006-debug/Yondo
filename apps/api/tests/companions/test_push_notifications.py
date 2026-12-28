@@ -144,6 +144,16 @@ async def test_register_requires_auth_validates_and_is_unique(prepared):
     bad_host = {**sub, 'endpoint': 'https://169.254.169.254/latest'}
     refused = await client.put(f'{ROOT}/devices', headers=e['customer'], json=bad_host)
     assert refused.status_code == 422 and refused.json()['code'] == 'push_endpoint_not_allowed'
+    for address in (
+        'https://fcm.googleapis.com:invalid/x',
+        'https://fcm.googleapis.com:70000/x',
+        'https://@fcm.googleapis.com/x',
+        'https://fcm.googleapis.com/x\n',
+    ):
+        refused = await client.put(
+            f'{ROOT}/devices', headers=e['customer'], json={**sub, 'endpoint': address}
+        )
+        assert refused.status_code == 422 and refused.json()['code'] == 'push_endpoint_not_allowed'
     bad_keys = {**sub, 'p256dh': 'A' * 87}
     refused = await client.put(f'{ROOT}/devices', headers=e['customer'], json=bad_keys)
     assert refused.json()['code'] == 'push_keys_invalid'
