@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { demoLogin } from './login.mjs';
+import { profileEditor } from './profile.mjs';
 import { chromium } from 'playwright-core';
 
 const require = createRequire(import.meta.url);
@@ -693,15 +694,8 @@ try {
     });
     assert(status === 403, `got ${status}`);
   });
-  await step('account profile: the age follows the date of birth (18+, read-only) and the profile saves via server', async () => {
-    await cp.goto(`${WEB}/account`);
-    await cp.getByRole('button', { name: 'Tahrirlaş' }).click(); // Profil shows the data; the form opens on "Tahrirlash"
-    // The seeded DEMO customer has a date of birth (2026-11-19): the age is shown, not edited.
-    assert((await cp.getByLabel('Yoş').getAttribute('readonly')) !== null, 'age is read-only once a date of birth exists');
-    await cp.getByText('Yoş tuğilgan sanadan hisoblanadi.').waitFor();
-    await cp.getByRole('button', { name: 'Saqlaş' }).click();
-    await cp.getByText('Profil saqlandi.').waitFor();
-  });
+  await step('account profile: read-only age, cancel without a write, save once, reopen and reload',
+    () => profileEditor(cp, WEB));
   await step('profile hub → help: trusted contact add/remove, report a booking (server derives the companion), my reports', async () => {
     await cp.goto(`${WEB}/account`);
     await cp.getByRole('link', { name: /Sozlamalar/ }).first().click(); // Profil → Sozlamalar → Yordam (owner, 2026-11-14)

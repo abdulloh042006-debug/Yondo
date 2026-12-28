@@ -1,3 +1,4 @@
+import { useProfileDraft } from '../lib/profileDraft';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { api, ApiError, type Schemas } from '../api/client';
@@ -16,8 +17,7 @@ type CompanionProfile = Schemas['ProfileResponse'];
 export function Account() {
   const { user } = useAuth();
   if (!user) return null;
-  // Remount when the server-side profile changes so the form always starts from saved values.
-  return <AccountView key={`${user.age}|${user.gender}|${user.city}`} user={user} />;
+  return <AccountView key={user.id} user={user} />;
 }
 
 function MenuLink({ to, title, hint, badge }: { to: string; title: string; hint: string; badge?: string }) {
@@ -37,10 +37,8 @@ function MenuLink({ to, title, hint, badge }: { to: string; title: string; hint:
 function AccountView({ user }: { user: User }) {
   const { reload } = useAuth();
   const toast = useToast();
-  const [editing, setEditing] = useState(false);
-  const [age, setAge] = useState(user.age?.toString() ?? '');
-  const [gender, setGender] = useState(user.gender ?? '');
-  const [city, setCity] = useState(user.city ?? '');
+  const draft = useProfileDraft(user);
+  const { editing, age, setAge, gender, setGender, city, setCity } = draft;
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<ApiError>();
   // A companion's public profile gives the name, "about" text; a customer has none, so the phone number stands in.
@@ -50,17 +48,17 @@ function AccountView({ user }: { user: User }) {
   );
   const pub = companion.data ?? null;
 
-  const ageNum = age.trim() === '' ? null : Number(age);
-  const ageError = ageNum !== null && (!Number.isInteger(ageNum) || ageNum < 18 || ageNum > 120) ? t('account.ageRange') : err?.fields.age;
+  const ageError = draft.ageInvalid ? t('account.ageRange') : err?.fields.age;
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    if (ageError) return;
+    if (draft.ageInvalid || busy) return;
     setBusy(true);
     setErr(undefined);
     try {
-      await api.put('/auth/profile', { age: ageNum, gender: gender.trim() || null, city: city.trim() || null });
+      await api.put('/auth/profile', draft.payload);
       await reload();
+      draft.close();
       toast.push('ok', t('account.saved'));
     } catch (error) {
       setErr(error instanceof ApiError ? error : new ApiError(0, 'network_error'));
@@ -125,8 +123,8 @@ function AccountView({ user }: { user: User }) {
             </div>
             {err && !Object.keys(err.fields).length && <p className="err" role="alert">{err.message}</p>}
             <div className="row">
-              <button className="btn" disabled={busy || !!ageError}>{busy && <span className="spinner" aria-hidden="true" />}{t('common.save')}</button>
-              <button type="button" className="btn ghost" disabled={busy} onClick={() => setEditing(false)}>{t('common.cancel')}</button>
+              <button className="btn" disabled={busy || draft.ageInvalid}>{busy && <span className="spinner" aria-hidden="true" />}{t('common.save')}</button>
+              <button type="button" className="btn ghost" disabled={busy} onClick={draft.close}>{t('common.cancel')}</button>
             </div>
           </form>
         ) : (
@@ -138,7 +136,7 @@ function AccountView({ user }: { user: User }) {
               <dt>{t('account.gender')}</dt><dd>{user.gender || '—'}</dd>
               <dt>{t('common.city')}</dt><dd>{user.city || '—'}</dd>
             </dl>
-            <div><button className="btn" onClick={() => setEditing(true)}>{t('common.edit')}</button></div>
+            <div><button className="btn" onClick={() => { setErr(undefined); draft.start(); }}>{t('common.edit')}</button></div>
           </section>
         )}
       </Reveal>

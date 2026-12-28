@@ -1,3 +1,4 @@
+import { useProfileDraft } from '../../../web/src/lib/profileDraft';
 import { useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 
@@ -22,18 +23,15 @@ export const openWeb = (path: string) => void Linking.openURL(`${WEB_URL}${path}
 export function AccountScreen() {
   const { user } = useAuth();
   if (!user) return null;
-  // Remount when the server-side profile changes so the form always starts from saved values (as on the web).
-  return <AccountView key={`${user.age}|${user.gender}|${user.city}`} user={user} />;
+  return <AccountView key={user.id} user={user} />;
 }
 
 function AccountView({ user }: { user: User }) {
   const nav = useNav();
   const { palette } = useTheme();
   const { reload } = useAuth();
-  const [editing, setEditing] = useState(false);
-  const [age, setAge] = useState(user.age?.toString() ?? '');
-  const [gender, setGender] = useState(user.gender ?? '');
-  const [city, setCity] = useState(user.city ?? '');
+  const draft = useProfileDraft(user);
+  const { editing, age, setAge, gender, setGender, city, setCity } = draft;
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string>();
   const [notice, setNotice] = useState<string>();
@@ -45,17 +43,17 @@ function AccountView({ user }: { user: User }) {
   );
   const pub = companion.data ?? null;
 
-  const ageNum = age.trim() === '' ? null : Number(age);
-  const ageError = ageNum !== null && (!Number.isInteger(ageNum) || ageNum < 18 || ageNum > 120) ? t('account.ageRange') : undefined;
+  const ageError = draft.ageInvalid ? t('account.ageRange') : undefined;
 
   const save = async () => {
-    if (ageError) return;
+    if (draft.ageInvalid || busy) return;
     setBusy(true);
     setErr(undefined);
     setNotice(undefined);
     try {
-      await api.put('/auth/profile', { age: ageNum, gender: gender.trim() || null, city: city.trim() || null });
+      await api.put('/auth/profile', draft.payload);
       await reload();
+      draft.close();
       setNotice(t('account.saved'));
     } catch (e) {
       setErr(errorText(e));
@@ -112,7 +110,7 @@ function AccountView({ user }: { user: User }) {
           {err && <ErrorText text={err} />}
           <Row>
             <Button label={t('common.save')} busy={busy} disabled={!!ageError} onPress={() => void save()} />
-            <Button kind="ghost" label={t('common.cancel')} disabled={busy} onPress={() => setEditing(false)} />
+            <Button kind="ghost" label={t('common.cancel')} disabled={busy} onPress={draft.close} />
           </Row>
         </Card>
       ) : (
@@ -126,7 +124,7 @@ function AccountView({ user }: { user: User }) {
             {kv(t('common.city'), user.city || '—')}
           </View>
           <Row>
-            <Button label={t('common.edit')} onPress={() => setEditing(true)} />
+            <Button label={t('common.edit')} onPress={() => { setNotice(undefined); setErr(undefined); draft.start(); }} />
           </Row>
         </Card>
       )}
