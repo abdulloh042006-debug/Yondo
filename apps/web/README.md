@@ -25,6 +25,20 @@ to the API on the same origin with your reverse proxy.
 | `npm run gen:api` | regenerates `src/api/schema.d.ts` from `docs/openapi-v1.json` (CI fails if stale) |
 | `npm run lint` / `typecheck` / `test` / `build` | quality gates |
 | `npm run e2e` | Playwright (Chromium) against the **real FastAPI app** on SQLite — see `e2e/server.py` |
+| `npm run e2e:payment` | Two DEMO accounts, test-only refusal, retry and settlement on a disposable local API |
+| `npm run e2e:push` | Native Firefox subscription, encrypted delivery with the site closed and unsubscribe through a loopback-only test relay |
+
+Run `npm run build` first. Set `YONDO_PY` to the API virtual environment's Python and
+`CHROME` to the Chromium executable. For example, in PowerShell set
+`$env:YONDO_PY = '..\api\.venv\Scripts\python.exe'`. For the push test install
+Firefox with `npx playwright-core install firefox`. It needs a graphical session
+able to show desktop notifications. On Linux CI, an isolated Xvfb display with
+a private D-Bus session and a notification daemon such as dunst works.
+
+The Firefox profile and SQLite database are temporary. The local relay passes the
+API's encrypted body to Firefox without decrypting it. The test reads the exact
+private-safe message and booking link from Firefox's notification list. This check
+does not contact or certify delivery through a public push service.
 
 ## Design system
 

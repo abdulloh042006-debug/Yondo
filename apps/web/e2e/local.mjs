@@ -1,14 +1,14 @@
 // A disposable, loopback-only deployment of the production build and real API.
 import { spawn } from 'node:child_process';
-import { once } from 'node:events';
-import { existsSync, mkdirSync } from 'node:fs';
+import { EventEmitter, once } from 'node:events';
+import { existsSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { resolve } from 'node:path';
+import { createInterface } from 'node:readline';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
 
-export async function localBrowser(run, { simulator = true, dist = 'dist' } = {}) {
-  mkdirSync('e2e/.tmp', { recursive: true });
+export async function localBrowser(run, { simulator = true, dist = 'dist', pushRelay = false } = {}) {
   if (!existsSync(resolve(dist, 'index.html'))) throw new Error('Build the app first');
   const listener = createServer().listen(0, '127.0.0.1');
   await once(listener, 'listening');
@@ -17,7 +17,8 @@ export async function localBrowser(run, { simulator = true, dist = 'dist' } = {}
   listener.close();
   await once(listener, 'close');
   const child = spawn(process.env.YONDO_PY ?? 'python', [
-    'e2e/server.py', String(port), `e2e/.tmp/run-${port}-${Date.now()}.db`, ...(simulator ? ['--simulator'] : []),
+    'e2e/server.py', String(port), '--temporary', ...(simulator ? ['--simulator'] : []),
+    ...(pushRelay ? ['--push-relay'] : []),
   ], {
     env: {
       ...process.env,
@@ -34,7 +35,11 @@ export async function localBrowser(run, { simulator = true, dist = 'dist' } = {}
   let error;
   child.on('error', (e) => { error = e; });
   child.stderr.on('data', (d) => { stderr = (stderr + d).slice(-500); });
-  child.stdout.on('data', (d) => { if (d.toString().includes('SEED_DONE')) ready = true; });
+  const relay = new EventEmitter();
+  createInterface({ input: child.stdout }).on('line', (line) => {
+    if (line === 'SEED_DONE') ready = true;
+    if (pushRelay && line === 'RELAY ack') relay.emit('ack');
+  });
   let browser;
   try {
     const until = Date.now() + 90000;
@@ -45,7 +50,7 @@ export async function localBrowser(run, { simulator = true, dist = 'dist' } = {}
       await delay(100);
     }
     browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
-    return await run({ browser, web });
+    return await run({ browser, web, relay });
   } finally {
     await browser?.close();
     child.kill();

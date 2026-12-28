@@ -1,3 +1,14 @@
+import { readFileSync } from 'node:fs';
+
+// Read only public seed constants from the checked-in fixture. Never use a local account.
+export function demoNumber(role) {
+  const seed = readFileSync(new URL('../../../infra/deploy/demo/demo_app.py', import.meta.url), 'utf8');
+  const numbers = new Map([...seed.matchAll(/^(WELL_KNOWN_ADMIN|CUSTOMER|MADINA|JASUR|SEVARA|VENDOR) = '(\+\d+)'$/gm)]
+    .map(([, key, number]) => [key, number]));
+  if (!numbers.has(role)) throw new Error('Missing DEMO account');
+  return numbers.get(role);
+}
+
 // Exercise the same phone, consent, code and credential screens as a new visitor.
 export function demoLogin(web) {
   /** Kirish opens on username/phone + password (2026-11-15); the code path is one tap away. */
