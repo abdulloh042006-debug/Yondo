@@ -27,7 +27,7 @@ export function failure(error) {
 export async function maskPrivate(page) {
   await page.evaluate(async () => {
     await document.fonts.ready;
-    const sensitive = /\+998|(?:smoke|e2e)\d{3,}|\b[0-9a-f]{8}(?:-[0-9a-f-]{27})?\b|\b\d{6,}\b|[^ ]+@[^ ]+\.[a-z]{2,}|(?:demo-|YND-)[a-z0-9]+/i;
+    const sensitive = /\+998|\bqa\.[\w.-]+|\b\d{4}-\d{2}-\d{2}\b|(?:smoke|e2e)\d{3,}|\b[0-9a-f]{8}(?:-[0-9a-f-]{27})?\b|\b\d{6,}\b|[^ ]+@[^ ]+\.[a-z]{2,}|(?:demo-|YND-)[a-z0-9]+/i;
     for (const el of document.querySelectorAll('[data-private]')) el.removeAttribute('data-private');
     for (const el of document.querySelectorAll('body *:not(script):not(style)')) {
       if (Array.from(el.childNodes).some(n => n.nodeType === Node.TEXT_NODE && sensitive.test(n.nodeValue))) {
