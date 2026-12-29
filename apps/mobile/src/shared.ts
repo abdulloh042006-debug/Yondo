@@ -22,12 +22,12 @@ export {
   type Lang,
   type UzAlphabet,
 } from '../../web/src/i18n';
-export { dedupePhonePrefix, formatInstant, formatMoney, initial, maskedPhone, prettyPhone } from '../../web/src/lib/format';
+export { toMinor, dedupePhonePrefix, formatInstant, formatMoney, initial, maskedPhone, prettyPhone } from '../../web/src/lib/format';
 export { needsAccountSetup } from '../../web/src/lib/accountSetup';
 export { messageFor } from '../../web/src/lib/messages';
 export { normalizeUsername, passwordProblem, usernameValid } from '../../web/src/lib/credentials';
 export { dobProblem } from '../../web/src/lib/age';
-export { BOOKING_STATUS, REPORT_CATEGORY, REPORT_STATUS, SUPPORT_STATUS, roleLabel, serviceLabel } from '../../web/src/lib/labels';
+export { SERVICE_LABELS, BOOKING_STATUS, REPORT_CATEGORY, REPORT_STATUS, SUPPORT_STATUS, roleLabel, serviceLabel } from '../../web/src/lib/labels';
 export { LEGAL_VERSIONS, validConsentList, type LegalDoc } from '../../web/src/legal/versions';
 import type { components } from '../../web/src/api/schema';
 

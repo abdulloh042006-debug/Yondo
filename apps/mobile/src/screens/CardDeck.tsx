@@ -19,6 +19,7 @@ export function CardDeck({
   items,
   canMore,
   loadingMore,
+  failed,
   loadMore,
   onOpen,
   onSignIn,
@@ -26,6 +27,7 @@ export function CardDeck({
   items: Card[];
   canMore: boolean;
   loadingMore: boolean;
+  failed: boolean;
   loadMore: () => Promise<void>;
   onOpen: (id: string) => void;
   onSignIn: () => void;
@@ -40,8 +42,8 @@ export function CardDeck({
   const card = items[index];
 
   useEffect(() => {
-    if (canMore && !loadingMore && index >= items.length - 2) void loadMore();
-  }, [index, items.length, canMore, loadingMore, loadMore]);
+    if (canMore && !loadingMore && !failed && index >= items.length - 2) void loadMore();
+  }, [index, items.length, canMore, loadingMore, failed, loadMore]);
   useEffect(() => {
     if (reduced) return slide.setValue(1);
     slide.setValue(0);
@@ -51,6 +53,7 @@ export function CardDeck({
   }, [index, reduced, slide]);
 
   if (!card) {
+    if (failed) return null;
     if (canMore || loadingMore) return <P muted>{t('common.loading')}…</P>;
     return (
       <View style={{ gap: 10 }}>

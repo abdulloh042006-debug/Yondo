@@ -27,6 +27,7 @@ let failed = 0;
 let total = 0;
 let markAttempts = 0;
 let allAttempts = 0;
+let deckLoads = 0;
 let release;
 const held = new Promise(resolve => { release = resolve; });
 let finishRead;
@@ -56,6 +57,11 @@ try {
     const start = Number(url.searchParams.get('offset'));
     const limit = Number(url.searchParams.get('limit'));
     const range = rows => route.fulfill({ json: rows.slice(start, start + limit) });
+    if (path.endsWith('/discovery/companions') && url.searchParams.get('q') === 'Madina') {
+      if (start && ++deckLoads === 1) return route.fulfill({ status: 503, json: {} });
+      const data = await (await route.fetch()).json();
+      return route.fulfill({ json: { ...data, has_more: !start } });
+    }
     if (path.endsWith('/discovery/companions') && !url.searchParams.get('q')) {
       const response = await route.fetch({ url: origin + path });
       const data = await response.json();
@@ -101,6 +107,16 @@ try {
     release();
     await page.waitForLoadState('networkidle');
     assert.equal(await page.getByText(/^Stale result/).count(), 0);
+  });
+  await check('a failed automatic card fetch waits for manual retry', async () => {
+    await page.getByRole('radio', { name: 'Cards', exact: true }).click();
+    await page.waitForLoadState('networkidle');
+    await button('Try again').waitFor({ timeout: 4000 });
+    assert.equal(deckLoads, 1);
+    await button('Try again').click();
+    await button('Try again').waitFor({ state: 'detached' });
+    await page.waitForLoadState('networkidle');
+    assert.equal(deckLoads, 2);
   });
   await check('booking 51 opens a real detail and Back restores the last page', async () => {
     await tab('Bookings');

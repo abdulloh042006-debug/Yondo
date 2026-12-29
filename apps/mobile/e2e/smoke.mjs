@@ -295,9 +295,9 @@ await step('Like: optimistic toggle with the count from the API, separate from f
 await step('filters sheet: category, minimum stars, sort; chips + clear all (real API)', async () => {
   await tab('Discover');
   await page.getByText('DEMO Madina').first().waitFor();
-  await page.getByRole('button', { name: 'Filters', exact: true }).click();
+  await button('Coffee').click();
+  await button('Filters (1)').click();
   const sheet = page.getByRole('dialog', { name: 'Filters' });
-  await sheet.getByRole('radio', { name: 'Coffee' }).click();
   await sheet.getByRole('radio', { name: '4+ ★' }).click();
   await sheet.getByRole('radio', { name: 'Most likes' }).click();
   const req = page.waitForRequest((r) => r.url().includes('/discovery/companions?') && r.url().includes('sort=likes') && r.url().includes('rating_min=4') && r.url().includes('service_code=coffee'));
@@ -308,7 +308,10 @@ await step('filters sheet: category, minimum stars, sort; chips + clear all (rea
   await axe('discover with filters');
   await button('Clear all').click();
   await page.getByRole('button', { name: 'Filters', exact: true }).waitFor();
-  await page.getByRole('radio', { name: 'Recommended' }).click();
+  await button('Sort, Most likes').click();
+  await sheet.getByRole('radio', { name: 'Recommended' }).click();
+  await button('Show results').click();
+  await button('Sort, Recommended').waitFor();
   await page.getByText('DEMO Madina').first().waitFor();
   await noSideScroll('discover filters');
 });
