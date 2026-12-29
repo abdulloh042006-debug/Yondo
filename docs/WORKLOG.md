@@ -8,7 +8,7 @@ Newest entry first. Template at the bottom. Labels: PASS / FAIL / BLOCKED / NOT 
 - The owner has **no money right now**: Oracle sign-up stalled at the card step, DigitalOcean unfunded, no Telegram balance for other users' numbers.
 
 ## Next steps (priority order)
-- **Cloud integration review, 2026-12-29.** Continue Phase 19 on `codex/yondo-integration-review-2026-12-27`. Address the Admin payment empty state and capture timing found in the matrix. Check mobile gates and navigation, then test Android against an isolated matching API. Keep both backup branches intact. No public demo update.
+- **Cloud integration review, 2026-12-29.** Continue Phase 19 on `codex/yondo-integration-review-2026-12-27`. Check mobile layouts, links, Profile and DEMO receipts in both themes. Test Android last against an isolated matching API. Keep both backup branches intact. No public demo update.
 000. **UI redesign (owner, 2026-11-18): phase 1 done** (S80): spec `docs/design/redesign-2026-11.md`, prototype `design-prototype/redesign/index.html`, brief `docs/tasks/2026-11-18-ui-redesign-brief.md` (owner answers override it). **Next: phase 2** = implement §8 of the spec in `apps/web` + `apps/mobile` after merging `origin/main` (with #44); verifier APPROVE, tests, 360 px screenshots, APK link per PR.
 000a. **S40 (2026-11-05): `main` now = this line.** A separate cloud session had built a second implementation from the old Phase 6 `main` and merged it as PR #8; at the owner's decision it was reverted and `design/prototype` merged into `main` (PR "Restore the owner-reviewed line"). Only the parts this line lacks are ported from the reverted PR #8, one small PR each, respecting CLAUDE.md §4: (1) ~~S3/MinIO photo adapter~~ done (S41, `YONDO_STORAGE_BACKEND=s3`), (2) ID + selfie verification, (3) gifts/vendor backend gaps (keep booking+gift checkout 503, no invented fees), (4) Expo mobile app on the brand tokens. The reverted code stays readable at commit `e6fb008`. `ccr-15294129-n60ucy` (S39 WIP) is still outside `main`, pending its verifier.
 00. ~~Set `YONDO_DEMO_ADMIN_PHONE` in Render~~ done 2026-10-29 (S38). **Owner:** sign in at the demo with that number (the code shows on screen) and open `/admin` to confirm.
@@ -35,6 +35,12 @@ Newest entry first. Template at the bottom. Labels: PASS / FAIL / BLOCKED / NOT 
 6. Housekeeping: decide on `ruff format` (50 files drift, not CI-enforced); keep screenshots/reports regenerated only when UI changes.
 
 ## Session log
+## Web matrix, mobile access and history — 2026-12-29
+
+**PASS.** The isolated Web and API build at `03d0c63` passed 83/83. All 444 masked screenshots matched dimensions, routes and hashes. Confirmed both desktop SOS queues settled and the Received tab has the correct empty state. The single OCR flag was a DEMO price. Review details are in [the integration audit](audits/2026-12-27-integration.md). The captures remain private. CI #199, #200 and #201 passed five jobs each.
+
+**Expo Web.** At `9f133f6` Help remained reachable across seven account and consent states. The next four list scenarios failed, including a late discovery response and an unreachable booking on page two. All four passed after `8a09a2c`. TypeScript, Expo export, 19 smoke, seven gate and five simulated push checks also passed. Captured eight masked authentication views. All sessions used fresh loopback DEMO data. No external notifications, real checkout, SOS submission or device tests were involved.
+
 ## Web and Expo browser review — 2026-12-29
 
 **PASS.** [CI #198](https://github.com/abdulloh042006-debug/Yondo/actions/runs/52412946275) completed all five jobs for `5b15e5a`. The built Web app and isolated API came from that exact tree. All 83 browser scenarios passed, including access to Help and SOS while consent was loading. The previous 625 PostgreSQL checks still cover the same API and migrations.

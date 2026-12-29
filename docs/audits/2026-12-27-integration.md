@@ -50,6 +50,23 @@ All browser writes used disposable loopback DEMO accounts. Database concurrency 
 - In `apps/web`, run `npm run build`, then `npm run e2e`, `npm run e2e:payment` and `npm run e2e:audit` as described in the Web README. The audit uses a fresh seeded local API per theme and width. It masks fields and saves route templates in a private manifest. Inspect the evidence before sharing. Keep test databases, OTPs, browser profiles, private captures and push data out of Git.
 - `npm run e2e:push` exercised Firefox's native subscription, encrypted loopback delivery to the service worker with the page closed, the notification text and link, and unsubscription. The public Chromium subscription timed out. The external Mozilla transfer was denied and was not attempted again. Public delivery and Android FCM remain unverified by the relay.
 
+## Web matrix and Expo Web, 29 December
+
+The exact source and isolated server for the Web matrix were `03d0c63dd6fe1505acf1c343ed35a00bd47ea473`. All 848 tracked file hashes matched that commit. The 83-scenario Chromium run passed. The Admin Received tab now says there have been no receipts instead of describing pending payments. The regression failed before the change and the focused suite passed 16/16 after it. The capture now awaits a settled SOS queue.
+
+| Theme | Viewport | Verified PNGs | Overflow |
+| --- | --- | ---: | ---: |
+| yondo | 360 × 800 | 111 | 0 |
+| yondo-tun | 360 × 800 | 111 | 0 |
+| yondo | 1440 × 900 | 111 | 0 |
+| yondo-tun | 1440 × 900 | 111 | 0 |
+
+Checked dimensions, route templates, roles, screenshot hashes and OCR for each private PNG. The 222 pairs had no document height difference above 35 px. Rechecked changed states visually, including both SOS queues and both payment tabs. The sole OCR alert was the 150 000 UZS price of a DEMO request. The review used disposable accounts and a synthetic photo. This screening cannot guarantee that arbitrary user content is safe to share.
+
+- [CI #199](https://github.com/abdulloh042006-debug/Yondo/actions/runs/52459414672), [#200](https://github.com/abdulloh042006-debug/Yondo/actions/runs/52459558812) and [#201](https://github.com/abdulloh042006-debug/Yondo/actions/runs/52460761421) each passed 5/5. API and migration sources are unchanged since the 625-test PostgreSQL run.
+- The initial Expo Web smoke run passed 17/19. Its payment and private photo wording assertions were obsolete. Another run exposed a startup race. The updated test waits for the account response, verifies that a pending booking has no checkout, retries the same unavailable payment with one key and exercises photo upload, the five-minute link warning, main-photo selection and deletion. All 19 passed on the isolated API with no payment provider.
+- At `9f133f6`, seven access scenarios passed. They cover waiting for the session, stalled, malformed and required consent, password setup, missing date of birth and the restricted account. Two account states use controlled responses. The test only opens the emergency dialog. Four additional list scenarios failed before `8a09a2c` and passed afterwards. They use a seeded login and booking detail with simulated longer lists, reordered requests and an interrupted read. The badge and inbox now refresh together. The 19 smoke, seven access and five fake push checks were green on the same Expo Web export.
+
 ## Scope
 
 [Issue #60](https://github.com/abdulloh042006-debug/Yondo/issues/60) tracks the browser and visual work. Intermediate passes above establish individual fixes. They do not establish launch readiness or a completed hardware test.
