@@ -18,10 +18,23 @@ export function demoOrigin(raw = 'http://127.0.0.1:8765') {
   return url.origin;
 }
 
+// Capture scripts can open new tabs. Keep their traffic inside the named
+// disposable apps and make account deletion impossible during a recording.
+export async function restrictCapture(ctx, ...sites) {
+  const allowed = new Set(sites.map(site => demoOrigin(site)));
+  await ctx.route('**/*', route => {
+    const req = route.request();
+    const target = new URL(req.url());
+    if (!allowed.has(target.origin)) return route.abort();
+    if (target.pathname.endsWith('/account/deletion') && req.method() !== 'GET') return route.abort();
+    return route.continue();
+  });
+}
+
 // Print the failing line, never a Playwright locator's value or the DOM around it.
 export function failure(error) {
-  const where = error.stack?.match(/\b([\w-]+\.mjs:\d+:\d+)\b/)?.[1] ?? 'unknown';
-  return (error.name ?? 'Error') + ' at ' + where;
+  const frames = error.stack?.match(/\b[\w-]+\.mjs:\d+:\d+\b/g) ?? [];
+  return (error.name ?? 'Error') + ' at ' + (frames.slice(0, 3).join(' ← ') || 'unknown');
 }
 
 export async function maskPrivate(page) {
@@ -35,5 +48,7 @@ export async function maskPrivate(page) {
       }
     }
   });
-  return { mask: [page.locator('[data-private], input, textarea, .mono')], maskColor: '#777572' };
+  // A screen-space rectangle on a blank search box or switch behind a modal
+  // would otherwise conceal the foreground title or the selected option.
+  return { mask: [page.locator('[data-private], input:not([type=checkbox]):not(:placeholder-shown), textarea, .mono')], maskColor: '#777572' };
 }

@@ -47,13 +47,26 @@ const tab = (name) => page.getByRole('tab', { name, exact: true }).click();
 const button = (name) => page.getByRole('button', { name, exact: true });
 async function axe(label) {
   assert(AXE_PATH, 'axe-core not found: run npm ci in apps/web (or apps/mobile) first');
-  await page.waitForTimeout(450); // let the 320 ms screen enter fade finish (a half-faded frame reads as low contrast)
+  // React Native animates the screen ancestor from opacity 0 to 1 in JS.
+  // A fixed 450 ms can still catch the first faded frame on a busy runner.
+  await page.waitForFunction(() => {
+    const screen = document.querySelector('#root [role="heading"]');
+    if (!screen) return false;
+    for (let el = screen; el; el = el.parentElement) {
+      if (Number(getComputedStyle(el).opacity) !== 1) return false;
+    }
+    return true;
+  }, undefined, { timeout: 6000 });
   await page.addScriptTag({ content: readFileSync(AXE_PATH, 'utf8') });
   const v = await page.evaluate(async () => {
     const r = await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'], resultTypes: ['violations'] });
     return r.violations.filter((x) => ['serious', 'critical'].includes(x.impact)).map((x) => `${x.id}(${x.nodes.length})`);
   });
-  assert(v.length === 0, `axe ${label}: ${v.join(', ')}`);
+  if (v.length) {
+    // Rule IDs and counts only, never the affected DOM or user input.
+    console.error('axe', label, v.join(', '));
+    throw new Error('Accessibility check failed');
+  }
 }
 async function noSideScroll(label) {
   const w = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

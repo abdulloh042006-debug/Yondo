@@ -122,6 +122,7 @@ async function profile(p) {
   await p.getByText(/Added to favourites/i).first().waitFor();
   await tab(p, 'Favourites');
   await capture(p, 'customer-favourites', button(p, 'Open the profile of DEMO Madina'));
+  await p.getByText(/Added to favourites/i).first().waitFor({ state: 'hidden' });
   await tab(p, 'Profile');
   await capture(p, 'customer-profile', button(p, 'Edit'));
   const city = p.getByLabel('City', { exact: true });
