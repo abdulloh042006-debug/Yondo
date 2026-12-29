@@ -66,6 +66,37 @@ channel sound. It does not need recording, a playback service, overlays or
 broad photo storage permissions. The check also verifies system theme support
 and SecureStore backup exclusions. A compiled APK needs a separate check.
 
+### Isolated Android review
+
+Use a clean, disposable checkout with Node 22, Java 17, Python 3.12, Android
+SDK 37 and build tools 37.0.0. The review package is `uz.yondo.app.review`.
+Keep both URLs on loopback and omit Firebase configuration. The network
+exception is written only into the generated review project.
+
+```bash
+# From apps/mobile after npm ci. Use one clean checkout per ABI.
+export YONDO_ANDROID_REVIEW=1 EXPO_NO_DOTENV=1 EXPO_NO_TELEMETRY=1 CI=1
+export EXPO_PUBLIC_API_URL=http://127.0.0.1:8765 EXPO_PUBLIC_WEB_URL=http://127.0.0.1:8765
+npx expo prebuild --platform android --no-install
+python e2e/android_review.py prepare
+abi=x86_64  # arm64-v8a for the separate ARM build
+(cd android && ./gradlew assembleRelease --no-daemon --max-workers=2 -PreactNativeArchitectures="$abi")
+apk=android/app/build/outputs/apk/release/app-release.apk
+python e2e/android_review.py check "$apk" "$abi"
+```
+
+For the x86_64 smoke, use a fresh Linux runner with KVM and an empty AVD
+slot at port 5554. Install the API with its dev dependencies and build
+`apps/web` at the same Git revision. Run `python e2e/android_smoke.py --fixture-only`
+to verify the temporary API and seeded login separately. With `ANDROID_HOME`
+and `RUNNER_TEMP` set, run `bash e2e/android_emulator.sh "$apk"`. The smoke
+uses only the named emulator and reverses port 8765 for the duration of
+the check. It keeps UI dumps and the generated login out of the logs.
+Treat any review artifact as a debug-key signed test build. Physical devices
+and FCM delivery require separate acceptance.
+
+### Expo Web
+
 ```bash
 npm run typecheck                                   # also checks the shared apps/web modules
 npx expo export --platform web --output-dir /tmp/m  # Metro bundle (CI job "Mobile app typecheck and bundle")

@@ -1,0 +1,178 @@
+"""Drive a fresh, isolated x86_64 AVD only. Never log the UI tree or account data."""
+
+import argparse
+import os
+import re
+import secrets
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+from xml.etree import ElementTree as ET
+
+from android_manifest import require
+from android_review import APP, ORIGIN, check_environment, inspect_apk
+
+SERIAL = "emulator-5554"
+ROOT = Path(__file__).resolve().parents[3]
+PORT = "tcp:8765"
+
+
+def adb(*args, stdin=None, timeout=30):
+    result = subprocess.run(["adb", "-s", SERIAL, *args], check=False, input=stdin, capture_output=True, timeout=timeout)
+    require(result.returncode == 0, "ADB command failed: " + args[0])
+    return result.stdout.decode(errors="replace").strip()
+
+
+def shell(*args):
+    return adb("shell", *args)
+
+
+def nodes():
+    # No screenshot, shared storage dump or logcat. Restrict interactions to the app.
+    output = shell("-tt", "uiautomator", "dump", "/dev/tty")
+    start, end = output.find("<hierarchy"), output.rfind("</hierarchy>")
+    if start < 0 or end < 0:
+        return []
+    tree = ET.fromstring(output[start:end + len("</hierarchy>")])
+    return [n.attrib for n in tree.iter("node") if n.get("package") == APP]
+
+
+def find(label, attempts=8, *, field=False):
+    for _ in range(attempts):
+        for node in nodes():
+            if field and node.get("class") != "android.widget.EditText":
+                continue
+            if any(re.search(label, node.get(attr, "")) for attr in ("content-desc", "text")):
+                return node
+        time.sleep(0.4)
+    # All labels are static product strings. Never include the XML on failure.
+    raise RuntimeError("Expected visible control: " + label)
+
+
+def tap(node):
+    x, y, right, bottom = map(int, re.findall(r"\d+", node["bounds"]))
+    require(0 <= x < right <= 720 and 0 <= y < bottom <= 1600, "Control is out of bounds")
+    shell("input", "tap", str((x + right) // 2), str((y + bottom) // 2))
+
+
+def enter(label, value):
+    require(re.fullmatch("[a-zA-Z0-9]+", value), "Invalid fixture input")
+    tap(find(label, field=True))
+    # Keep the random value out of the host command line and logs.
+    adb("shell", "-T", stdin=("input text " + value + "\nexit\n").encode())
+
+
+def fixture():
+    # Reuse the browser seed, consent and registration helper on this run's disposable server.
+    username = "qa" + secrets.token_hex(6)
+    password = "Y9" + secrets.token_hex(12)
+    source = """
+import { demoNumber } from '../web/e2e/login.mjs';
+import { api, codeSession } from './e2e/demo.mjs';
+const [username, password] = process.env.REVIEW_LOGIN.split(' ');
+const base = process.env.EXPO_PUBLIC_API_URL;
+const pair = await codeSession(base, demoNumber('CUSTOMER'));
+await api(base, '/auth/registration', { username, password }, pair.access_token);
+await api(base, '/auth/profile', { ui_locale: 'en' }, pair.access_token, 'PUT');
+const push = await api(base, '/push/config', undefined, null, 'GET');
+if (push.android.enabled) throw new Error('Android push must be off');
+"""
+    result = subprocess.run(["node", "--input-type=module"], check=False, input=source.encode(),
+                            env={**os.environ, "REVIEW_LOGIN": username + " " + password},
+                            capture_output=True, timeout=45)
+    require(result.returncode == 0, "Local DEMO fixture failed")
+    return username, password
+
+
+def launch():
+    require("Status: ok" in shell("am", "start", "-W", "-n", APP + "/.MainActivity"), "Launch failed")
+
+
+def smoke(apk):
+    require(shell("getprop", "ro.kernel.qemu") == "1", "An emulator is required")
+    require(shell("getprop", "ro.product.cpu.abi") == "x86_64", "Expected an x86_64 emulator")
+    require(not shell("pm", "list", "packages", APP), "Requires a clean emulator")
+    require(PORT not in adb("reverse", "--list"), "Reverse port already in use")
+    shell("wm", "size", "720x1600")
+    shell("wm", "density", "320")
+    shell("settings", "put", "secure", "show_ime_with_hard_keyboard", "1")
+    shell("settings", "put", "secure", "autofill_service", "null")
+    shell("input", "keyevent", "KEYCODE_WAKEUP")
+    shell("wm", "dismiss-keyguard")
+    require("Success" in adb("install", str(apk), timeout=150), "Review APK installation failed")
+    username, password = fixture()
+    adb("reverse", PORT, PORT)
+    try:
+        require(PORT in adb("reverse", "--list"), "Missing loopback tunnel")
+        launch()
+        find(r"DEMO (Madina|Jasur)", attempts=20)
+        print("PASS native anonymous discovery using the disposable API", flush=True)
+        tap(find(r"^(Kirish|Kiriş)$"))
+        tap(find(r"^EN( — English)?$"))
+        enter("^Username or phone number", username)
+        enter("^Password$", password)
+        shell("input", "keyevent", "KEYCODE_ENTER")
+        find("^Favourites")
+        tap(find("^Bookings"))
+        find("^Details:")
+        print("PASS native English password sign-in and seeded booking list", flush=True)
+        tap(find("^Profile"))
+        tap(find("^Settings$"))
+        tap(find(r"^Theme\. Same as the device"))
+        tap(find("^Yondo night"))
+        find(r"^Theme\. Yondo night")
+        shell("am", "force-stop", APP)
+        launch()
+        tap(find("^Profile", attempts=15))
+        tap(find("^Settings$"))
+        find(r"^Theme\. Yondo night")
+        print("PASS native Profile, Settings and saved session, language and night theme after restart")
+    finally:
+        adb("reverse", "--remove", PORT)
+
+
+def run(apk):
+    check_environment()
+    if apk is not None:
+        inspect_apk(apk, "x86_64")
+    # Abort if something else owns the port. The seed process also has to bind successfully.
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 8765))
+    env = {**os.environ, "PYTHONPATH": str(ROOT / "apps/api/src"),
+           "YONDO_AUTH_REQUIRE_PASSWORD_SETUP": "true", "YONDO_WEB_DIST": str(ROOT / "apps/web/dist")}
+    require((Path(env["YONDO_WEB_DIST"]) / "index.html").is_file(), "Build Web first")
+    server = subprocess.Popen([sys.executable, "-u", "e2e/server.py", "8765", "--temporary"],
+                              cwd=ROOT / "apps/web", env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    try:
+        for line in server.stdout:
+            if line.strip() == b"SEED_DONE":
+                break
+        else:
+            raise RuntimeError("Isolated backend seed failed")
+        for _ in range(100):
+            require(server.poll() is None, "Backend exited")
+            with socket.socket() as client:
+                if client.connect_ex(("127.0.0.1", 8765)) == 0:
+                    break
+            time.sleep(0.2)
+        else:
+            raise RuntimeError("Isolated backend did not start")
+        if apk is None:
+            fixture()
+            print("PASS same-revision disposable API, customer registration, consent, locale and FCM off")
+        else:
+            print("Isolated backend ready at " + ORIGIN, flush=True)
+            smoke(apk)
+    finally:
+        server.terminate()
+        server.wait(timeout=20)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--fixture-only", action="store_true")
+    group.add_argument("--apk", type=Path)
+    run(parser.parse_args().apk)
