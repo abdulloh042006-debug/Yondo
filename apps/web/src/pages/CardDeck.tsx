@@ -1,3 +1,4 @@
+import { minPrice } from '../lib/companionPrice';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useState, type KeyboardEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -6,7 +7,7 @@ import { useAuth } from '../auth/AuthContext';
 import { t } from '../i18n';
 import { serviceLabel } from '../lib/labels';
 import { Empty, ErrorState } from '../ui/feedback';
-import { CardStats, CompanionImage, LikeButton, minPrice, type Card, type useFavorites } from './companionParts';
+import { CardStats, CompanionImage, LikeButton, type Card, type useFavorites } from './companionParts';
 
 /**
  * "Kartoçkalar": one companion at a time with two actions only — "Saqlaş" (adds to the private favourites)

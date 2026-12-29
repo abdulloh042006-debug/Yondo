@@ -6,7 +6,7 @@ import { useAuth } from '../auth/AuthContext';
 import { useCompanionPhoto } from '../lib/useCompanionPhoto';
 import { SafeImage } from '../ui/SafeImage';
 import { t } from '../i18n';
-import { formatMoney } from '../lib/format';
+import { minPrice } from '../lib/companionPrice';
 import { Scenery } from '../ui/Scenery';
 import { toggledLike } from '../lib/photos';
 import { serviceLabel } from '../lib/labels';
@@ -30,13 +30,6 @@ export function CompanionImage({ profileId, photo, name, rounded }: { profileId:
       )}
     </div>
   );
-}
-
-export function minPrice(card: Card): string | null {
-  if (!card.services.length) return null;
-  const s = card.services.reduce((a, b) => (b.price_minor < a.price_minor ? b : a));
-  const price = t('card.priceFrom', { price: formatMoney(s.price_minor, s.currency) });
-  return `${price} / ${t('common.minutesShort', { n: s.unit_minutes })}`;
 }
 
 /* -------- favourites (customers only; every change waits for the server) -------- */
