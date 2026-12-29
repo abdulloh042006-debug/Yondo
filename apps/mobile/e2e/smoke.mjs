@@ -8,17 +8,16 @@
  *
  * Phone viewport, English UI (the dictionaries are shared with apps/web, whose e2e covers the Uzbek texts).
  */
-import { createRequire } from 'node:module';
+import { demoNumber } from '../../web/e2e/login.mjs';
+import { demoOrigin, failure, launchBrowser } from './browser.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 
-const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
-const URL = process.env.MOBILE_URL ?? 'http://127.0.0.1:8765';
+const URL = demoOrigin(process.env.MOBILE_URL);
 const AXE_PATH = ['../../web/node_modules/axe-core/axe.min.js', '../node_modules/axe-core/axe.min.js']
   .map((p) => new globalThis.URL(p, import.meta.url).pathname)
   .find((p) => existsSync(p));
-const CUSTOMER = '901110003';
-const MADINA = '901110011';
+const CUSTOMER = demoNumber('CUSTOMER').slice(-9);
+const MADINA = demoNumber('MADINA').slice(-9);
 
 let failed = 0;
 const results = [];
@@ -28,15 +27,15 @@ async function step(name, fn) {
     results.push(`PASS ${name}`);
   } catch (e) {
     failed++;
-    const seen = await page.locator('body').innerText().catch(() => '');
-    results.push(`FAIL ${name}: ${String(e.message).split('\n').slice(0, 3).join(' | ').slice(0, 400)}\n  screen: ${seen.replace(/\s+/g, ' ').slice(0, 600)}`);
+    // A failed setup may leave the login, OTP or account contact details on screen.
+    results.push(`FAIL ${name}: ${failure(e)}`);
   }
 }
 const assert = (ok, msg) => {
   if (!ok) throw new Error(msg);
 };
 
-const browser = await chromium.launch({ args: ['--no-sandbox'] });
+const browser = await launchBrowser();
 const problems = [];
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true });
 await ctx.addInitScript(() => localStorage.setItem('yondo.locale', 'en'));
@@ -70,27 +69,34 @@ async function signOut() {
 /** Kirish opens on username/phone + password (owner, 2026-11-15); the code path is one tap away. */
 const pw = (phone) => `smoke pass ${phone.slice(-4)}`;
 const uname = (phone) => `smoke${phone.slice(-4)}`;
-async function login(phone, p = page) {
-  await p.getByRole('button', { name: 'Sign in with a code via Telegram', exact: true }).click();
-  await p.getByLabel('Phone number').fill(`+998${phone}`);
+async function login(phone) {
+  await button('Sign in with a code via Telegram').click();
+  await page.getByLabel('Phone number').fill(`+998${phone}`);
   await button('Send code').click();
   const banner = page.getByText(/\b\d{6}\b/).first();
   await banner.waitFor({ timeout: 10000 });
   const code = (await banner.innerText()).match(/\b(\d{6})\b/)[1];
   await page.getByLabel('Verification code').fill(code);
   await page.getByRole('checkbox').click();
-  await button('Sign in').click();
-  // Every DEMO account starts without a password: the setup screen comes first, as for a real new account.
-  const setup = page.getByRole('heading', { name: 'Create a username and password' });
-  await Promise.race([setup.waitFor({ timeout: 15000 }), page.getByRole('tab', { name: 'Profile', exact: true }).waitFor({ timeout: 15000 })]);
-  if (await setup.count()) {
-    await page.waitForTimeout(400);
+  // The signed-in tabs can render before the consent check finishes. Decide which
+  // screen to wait for using the same server state as the application.
+  const [me] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/auth/me') && r.request().method() === 'GET'),
+    button('Sign in').click(),
+  ]);
+  assert(me.ok(), 'account read failed');
+  const account = await me.json();
+  if (account.password_setup_required) {
+    const setup = page.getByRole('heading', { name: 'Create a username and password' });
+    await setup.waitFor({ timeout: 15000 });
+    if (!account.date_of_birth) await page.getByLabel('Date of birth', { exact: true }).fill('1995-05-15');
     await page.getByLabel('Username', { exact: true }).fill(uname(phone));
     await page.getByLabel('New password', { exact: true }).fill(pw(phone));
     await page.getByLabel('Repeat the password', { exact: true }).fill(pw(phone));
     await button('Save and continue').click();
     await setup.waitFor({ state: 'detached', timeout: 15000 });
   }
+  await page.getByRole('tab', { name: 'Profile', exact: true }).waitFor({ timeout: 15000 });
 }
 
 await step('discovery lists the DEMO companions (anonymous, API data)', async () => {
@@ -173,7 +179,8 @@ await step('booking detail: report goes by booking_id only; payment not offered 
   page.on('request', (r) => r.method() === 'POST' && r.url().includes('/safety/reports') && bodies.push(r.postDataJSON()));
   await page.getByRole('button', { name: 'Details' }).filter({ hasText: 'DEMO Amir Temur square' }).first().click();
   await page.getByText('Booking details').waitFor();
-  await page.getByText(/only for bookings in the .Accepted. state/i).first().waitFor();
+  await page.getByText('Test payment opens once the companion accepts the booking.').waitFor();
+  assert(await button('Go to payment').count() === 0, 'no checkout for a pending booking');
   await button('Report a problem').click();
   await page.getByLabel('Describe what happened').fill('DEMO smoke-test report');
   await button('Send report').click();
@@ -204,15 +211,20 @@ await step('customer pays: no provider configured => shown as unavailable, never
   await login(CUSTOMER);
   await tab('Bookings');
   await page.getByRole('button', { name: 'Details' }).filter({ hasText: 'DEMO Amir Temur square' }).first().click();
-  await button('Go to payment').click();
-  const status = await page.waitForResponse((r) => r.url().includes('/payments/bookings/') && r.request().method() === 'POST');
+  const attempt = async () => {
+    const [response] = await Promise.all([
+      page.waitForResponse((r) => r.url().includes('/payments/bookings/') && r.request().method() === 'POST'),
+      button('Go to payment').click(),
+    ]);
+    return response;
+  };
+  const status = await attempt();
   assert(status.status() === 503, `payment status ${status.status()}`);
   await page.waitForTimeout(300);
   const text = await page.locator('body').innerText();
   assert(!/declined/i.test(text), 'a 503 must not read as declined');
-  await button('Go to payment').click();
-  await page.waitForResponse((r) => r.url().includes('/payments/bookings/') && r.request().method() === 'POST');
-  assert(keys.length === 2 && keys[0] && keys[0] === keys[1], `idempotency keys ${keys.join(' / ')}`);
+  assert((await attempt()).status() === 503, 'retry status');
+  assert(keys.length === 2 && keys[0] && keys[0] === keys[1], 'retry must reuse the idempotency key');
 });
 
 await step('favourites: the heart saves a companion (PUT) and Favourites lists it from the API', async () => {
@@ -240,7 +252,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 await step('Profile photos (owner, 2026-11-14): upload a PNG through the picker, main photo, delete (real API)', async () => {
   await tab('Profile');
   await page.getByText(/^My photos/).first().waitFor();
-  await page.getByText(/companions you sent a booking request to/).first().waitFor();
+  await page.getByText(/companions you send booking requests to.*up to 5 minutes/).waitFor();
   for (const name of ['a.png', 'b.png']) {
     const chooser = page.waitForEvent('filechooser');
     await button('Add a photo').click();

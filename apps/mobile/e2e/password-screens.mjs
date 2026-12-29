@@ -6,18 +6,17 @@
  *   WEB=http://127.0.0.1:8777 MOB=http://127.0.0.1:8765 OUT=<dir> node apps/mobile/e2e/password-screens.mjs
  * Each server: apps/web/e2e/server.py with YONDO_WEB_DIST = the web or mobile build (fresh DEMO database).
  */
-import { createRequire } from 'node:module';
+import { demoNumber } from '../../web/e2e/login.mjs';
+import { demoOrigin, failure, launchBrowser, maskPrivate } from './browser.mjs';
 import { mkdirSync, readFileSync } from 'node:fs';
 
-const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
-const SITES = { web: process.env.WEB ?? 'http://127.0.0.1:8777', mobile: process.env.MOB ?? 'http://127.0.0.1:8765' };
-const OUT = process.env.OUT ?? 'shots';
-mkdirSync(OUT, { recursive: true });
+const SITES = { web: demoOrigin(process.env.WEB ?? 'http://127.0.0.1:8777'), mobile: demoOrigin(process.env.MOB) };
+const OUT = process.env.OUT ?? 'e2e/.tmp/password-shots';
+mkdirSync(OUT, { recursive: true, mode: 0o700 });
 
 async function api(base, path, body, token, method = 'POST') {
   const r = await fetch(`${base}/api/v1${path}`, {
-    method,
+    method, redirect: 'error',
     headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
@@ -33,7 +32,7 @@ async function codeSession(base, phone, register) {
   return pair;
 }
 
-const browser = await chromium.launch();
+const browser = await launchBrowser();
 const shots = [];
 async function shot(name, site, { pair, act }) {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 800 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
@@ -55,10 +54,11 @@ async function shot(name, site, { pair, act }) {
     await act(page, SITES[site]);
     await page.waitForTimeout(900);
     const f = `${OUT}/${name}-${site}.jpg`;
-    await page.screenshot({ path: f, type: 'jpeg', quality: 82 });
+    await page.screenshot({ path: f, type: 'jpeg', quality: 82, ...await maskPrivate(page) });
     shots.push([name, site, f]);
   } catch (e) {
-    console.log(`skip ${name} ${site}: ${String(e.message).split('\n')[0]}`);
+    process.exitCode = 1;
+    console.log(`FAIL ${name} ${site}: ${failure(e)}`);
   } finally {
     await ctx.close();
   }
@@ -84,7 +84,7 @@ const openSettings = async (p, b, site) => {
 
 for (const site of ['web', 'mobile']) {
   const base = SITES[site];
-  const ready = await codeSession(base, '+998901110003', { username: 'aziz.demo', password: 'demo pass 0003' });
+  const ready = await codeSession(base, demoNumber('CUSTOMER'), { username: 'aziz.demo', password: crypto.randomUUID() });
   await shot('1-kirish', site, { act: (p, b) => openLogin(p, b, site) });
   await shot('2-setup', site, {
     pair: await codeSession(base, '+998907770055'),
@@ -100,7 +100,7 @@ for (const site of ['web', 'mobile']) {
     act: async (p, b) => {
       await openLogin(p, b, site);
       await p.getByRole('button', { name: 'Parolni unutdingizmi?' }).click();
-      await p.getByLabel('Telefon raqami').fill('+998901110003');
+      await p.getByLabel('Telefon raqami').fill(demoNumber('CUSTOMER'));
       await p.getByRole('button', { name: 'Kod yuboriş' }).click();
       await p.getByLabel('Yangi parol').waitFor();
       await p.getByLabel('Yangi parol').scrollIntoViewIfNeeded();

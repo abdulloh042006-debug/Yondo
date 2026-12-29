@@ -1,0 +1,4 @@
+# Local browser evidence can include account details.
+e2e/.tmp/
+e2e/shots/
+shots/

@@ -10,11 +10,10 @@
  *   cd apps/web && YONDO_WEB_DIST=<dist> PYTHONPATH=../api/src python e2e/server.py 8765 <tmp.db>
  *   MOBILE_URL=http://127.0.0.1:8765 node apps/mobile/e2e/push.mjs
  */
-import { createRequire } from 'node:module';
+import { demoNumber } from '../../web/e2e/login.mjs';
+import { demoOrigin, failure, launchBrowser } from './browser.mjs';
 
-const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
-const URL = process.env.MOBILE_URL ?? 'http://127.0.0.1:8765';
+const URL = demoOrigin(process.env.MOBILE_URL);
 const VERSIONS = { terms: '2026-11-19-draft', privacy: '2026-11-19-draft' };
 
 let failed = 0;
@@ -26,7 +25,7 @@ async function step(name, fn) {
     results.push(`PASS ${name}`);
   } catch (e) {
     failed++;
-    results.push(`FAIL ${name}: ${String(e.message).split('\n').slice(0, 3).join(' | ').slice(0, 400)}`);
+    results.push(`FAIL ${name}: ${failure(e)}`);
   }
 }
 const assert = (ok, msg) => {
@@ -35,7 +34,7 @@ const assert = (ok, msg) => {
 
 async function call(method, path, body, token) {
   const r = await fetch(`${URL}/api/v1${path}`, {
-    method,
+    method, redirect: 'error',
     headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
@@ -51,7 +50,7 @@ async function signIn(phone, username) {
   return pair;
 }
 
-const browser = await chromium.launch({ args: ['--no-sandbox'] });
+const browser = await launchBrowser();
 
 /** One phone: a fresh context with the fake native module; `perm` is what the OS prompt answers. */
 async function phone({ pair, perm = 'granted', android = true, token = 'fcm-token-'.padEnd(64, 'x') }) {
@@ -101,7 +100,7 @@ const openSettings = async (page) => {
 };
 const pushSwitch = (page) => page.getByRole('switch', { name: 'Push notifications' });
 
-const customer = await signIn('+998901110003', 'push.customer');
+const customer = await signIn(demoNumber('CUSTOMER'), 'push.customer');
 
 await step('after sign-in a one-time card explains push; nothing is asked before "Turn on"', async () => {
   const { ctx, page, calls, log } = await phone({ pair: customer });
@@ -141,7 +140,7 @@ await step('after sign-in a one-time card explains push; nothing is asked before
 });
 
 await step('denied: explained, with a button to the phone settings; the switch shows it too', async () => {
-  const pair = await signIn('+998901110003', 'push.customer');
+  const pair = await signIn(demoNumber('CUSTOMER'), 'push.customer');
   const { ctx, page, calls } = await phone({ pair, perm: 'denied' });
   try {
     await page.getByRole('dialog', { name: 'Turn on notifications?' }).waitFor({ timeout: 15000 });
@@ -160,7 +159,7 @@ await step('denied: explained, with a button to the phone settings; the switch s
 });
 
 await step('"Later" closes the card for good; nothing is asked', async () => {
-  const pair = await signIn('+998901110003', 'push.customer');
+  const pair = await signIn(demoNumber('CUSTOMER'), 'push.customer');
   const { ctx, page, log } = await phone({ pair });
   try {
     await page.getByRole('dialog', { name: 'Turn on notifications?' }).waitFor({ timeout: 15000 });
@@ -176,7 +175,7 @@ await step('"Later" closes the card for good; nothing is asked', async () => {
 });
 
 await step('server without Android push: no card, the switch says it is not set up and is disabled', async () => {
-  const pair = await signIn('+998901110003', 'push.customer');
+  const pair = await signIn(demoNumber('CUSTOMER'), 'push.customer');
   const { ctx, page } = await phone({ pair, android: false });
   try {
     await page.getByRole('tab', { name: 'Profile', exact: true }).waitFor({ timeout: 15000 });
