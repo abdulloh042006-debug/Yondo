@@ -3,6 +3,7 @@ import { useId, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -203,13 +204,18 @@ export function Loading() {
   );
 }
 
+// React Native Web adds the dialog and keyboard trap on Modal activation.
+// A cancelled CSS animation can otherwise leave Escape and Tab unhandled.
+const webModal = Platform.OS === 'web';
+
 export function Sheet({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
   const { palette } = useTheme();
   const reduced = useReducedMotion();
   return (
-    <Modal visible={open} transparent animationType={reduced ? 'none' : 'slide'} onRequestClose={onClose}>
+    <Modal visible={open} transparent {...(webModal ? { 'aria-label': title } : {})}
+      animationType={webModal || reduced ? 'none' : 'slide'} onRequestClose={onClose}>
       <View style={styles.scrim}>
-        <View role="dialog" aria-modal aria-label={title} style={[styles.sheet, { backgroundColor: palette.bg, borderColor: palette.line }]}>
+        <View {...(webModal ? {} : { role: 'dialog' as const, 'aria-modal': true, 'aria-label': title })} style={[styles.sheet, { backgroundColor: palette.bg, borderColor: palette.line }]}>
           <ScrollView contentContainerStyle={{ gap: 12 }} keyboardShouldPersistTaps="handled">
             <H2>{title}</H2>
             {children}
@@ -221,7 +227,7 @@ export function Sheet({ open, title, onClose, children }: { open: boolean; title
 }
 
 /**
- * A centred confirmation dialog over a blurred backdrop (owner, 2026-11-15: account deletion). Modal gives the dialog
+ * A centred confirmation over a blurred backdrop for photo removal. Modal gives the dialog
  * semantics, the Android back button / Esc on the web (onRequestClose) and focus containment; fade only, and no
  * animation at all with the OS "reduce motion" setting.
  */
@@ -229,11 +235,12 @@ export function ConfirmDialog({ open, title, onClose, children }: { open: boolea
   const { palette } = useTheme();
   const reduced = useReducedMotion();
   return (
-    <Modal visible={open} transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={onClose}>
+    <Modal visible={open} transparent {...(webModal ? { 'aria-label': title } : {})}
+      animationType={webModal || reduced ? 'none' : 'fade'} onRequestClose={onClose}>
       <BlurView intensity={30} tint={palette.dark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
       <Pressable aria-hidden accessible={false} onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(17,17,17,0.35)' }]} />
       <View pointerEvents="box-none" style={styles.dialogWrap}>
-        <View role="dialog" aria-modal aria-label={title} style={[styles.dialog, { backgroundColor: palette.bg, borderColor: palette.glassLine }]}>
+        <View {...(webModal ? {} : { role: 'dialog' as const, 'aria-modal': true, 'aria-label': title })} style={[styles.dialog, { backgroundColor: palette.bg, borderColor: palette.glassLine }]}>
           <ScrollView contentContainerStyle={{ gap: 12 }} keyboardShouldPersistTaps="handled">
             <H2>{title}</H2>
             {children}
@@ -309,6 +316,7 @@ export function MenuRow({ title, hint, badge, web, onPress }: { title: string; h
 export function LangSwitch() {
   const { palette } = useTheme();
   const lang = getLang();
+  const [failed, setFailed] = useState(false);
   return (
     <View style={styles.row}>
       <Text style={{ color: palette.muted, fontFamily: FONT.body, fontSize: 15 }}>{t('settings.language')}</Text>
@@ -321,7 +329,7 @@ export function LangSwitch() {
               role="radio"
               aria-checked={on}
               aria-label={`${l.short} — ${l.label}`}
-              onPress={() => void setLang(l.id).catch(() => {})}
+              onPress={() => { setFailed(false); void setLang(l.id).catch(() => setFailed(true)); }}
               style={[styles.langOpt, { backgroundColor: on ? palette.primary : 'transparent' }]}
             >
               <Text style={{ color: on ? palette.onPrimary : palette.fg, fontSize: 13, fontFamily: FONT.bold }}>{l.short}</Text>
@@ -329,6 +337,7 @@ export function LangSwitch() {
           );
         })}
       </View>
+      {failed && <ErrorText text={t('common.actionFailed')} />}
     </View>
   );
 }

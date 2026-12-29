@@ -1,20 +1,18 @@
 import { useProfileDraft } from '../../../web/src/lib/profileDraft';
 import { useState } from 'react';
-import { Linking, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
-import { WEB_URL, api, errorText, type Schemas } from '../api';
+import { api, errorText, type Schemas } from '../api';
 import { useAuth, type User } from '../auth';
 import { ICONS, Icon } from '../brand';
 import { useNav } from '../nav';
 import { maskedPhone, t } from '../shared';
 import { FONT, useTheme } from '../theme';
-import { Banner, Button, Card, ErrorText, Field, H1, H2, MenuRow, P, Row, Screen, AppBar, GEAR, IconAction } from '../ui';
+import { Banner, Button, Card, ErrorText, Field, H2, P, Row, Screen, AppBar, GEAR, IconAction } from '../ui';
 import { useResource } from '../useResource';
 import { MyPhotos } from './MyPhotos';
 
 type CompanionProfile = Schemas['ProfileResponse'];
-export const openWeb = (path: string) => void Linking.openURL(`${WEB_URL}${path}`);
-
 /**
  * The Profil tab = the web's /account (apps/web/src/pages/Account.tsx). Owner decision 2026-11-14: Profil holds only
  * the person — picture, name, "about" (a companion's public profile), personal data with a "Tahrirlash" button — and
@@ -38,7 +36,7 @@ function AccountView({ user }: { user: User }) {
   // A companion's public profile gives the name and "about"; a customer has none, so the phone number stands in.
   const isCompanion = user.roles.includes('companion');
   const companion = useResource(
-    () => (isCompanion ? api.get<CompanionProfile>('/companions/me/profile') : Promise.resolve(null)),
+    signal => (isCompanion ? api.get<CompanionProfile>('/companions/me/profile', { signal }) : Promise.resolve(null)),
     [user.id, isCompanion],
   );
   const pub = companion.data ?? null;
@@ -65,7 +63,7 @@ function AccountView({ user }: { user: User }) {
   const kv = (label: string, value: string) => (
     <View key={label} style={{ flexDirection: 'row', gap: 12, paddingVertical: 4 }}>
       <Text style={{ color: palette.muted, fontFamily: FONT.body, fontSize: 15, width: 110 }}>{label}</Text>
-      <Text style={{ color: palette.fg, fontFamily: FONT.medium, fontSize: 15, flex: 1 }}>{value}</Text>
+      <Text style={{ color: palette.fg, fontFamily: FONT.medium, fontSize: 15, flex: 1, textAlign: 'right' }}>{value}</Text>
     </View>
   );
 
@@ -75,7 +73,7 @@ function AccountView({ user }: { user: User }) {
       {notice && <Banner text={notice} />}
       <Card>
         <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
-          <View style={{ width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.pill }}>
+          <View style={{ width: 68, height: 68, borderRadius: 34, borderWidth: 2, borderColor: palette.accent, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.pill }}>
             <Icon d={ICONS.user} size={28} color={palette.fg} />
           </View>
           <View style={{ flex: 1, gap: 2 }}>
@@ -126,10 +124,6 @@ function AccountView({ user }: { user: User }) {
           </Row>
         </Card>
       )}
-
-      <Card style={{ gap: 0, paddingVertical: 8 }}>
-        <MenuRow title={t('settings.title')} hint={t('account.menu.settingsHint')} onPress={() => nav.push({ name: 'settings' })} />
-      </Card>
     </Screen>
   );
 }

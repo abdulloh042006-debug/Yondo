@@ -38,7 +38,7 @@ const assert = (ok, msg) => {
 const browser = await launchBrowser();
 const problems = [];
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true });
-await ctx.addInitScript(() => localStorage.setItem('yondo.locale', 'en'));
+await ctx.addInitScript(() => { if (!localStorage.getItem('yondo.locale')) localStorage.setItem('yondo.locale', 'en'); });
 const page = await ctx.newPage();
 page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
 page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && problems.push(`console: ${m.text()}`));
@@ -62,7 +62,7 @@ async function noSideScroll(label) {
 /** Sign out lives in Settings, which opens from Profile (owner, 2026-11-14). */
 async function signOut() {
   await tab('Profile');
-  await page.getByRole('button', { name: /^Settings\./ }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await button('Sign out').click();
 }
 
@@ -358,8 +358,10 @@ await step('profile = only the person (data + Edit); Settings holds app and acco
   await button('Edit').click();
   await page.getByLabel('Age', { exact: true }).waitFor();
   await button('Cancel').click();
-  await page.getByRole('button', { name: /^Settings\./ }).click();
+  assert(await page.getByRole('button', { name: /^Settings/ }).count() === 1, 'one Profile gear');
+  await button('Settings').click();
   await page.getByRole('heading', { name: 'Settings' }).waitFor();
+  assert(!await page.getByText(/EXPO_PUBLIC/).count(), 'no developer settings on screen');
   await axe('settings');
   // Notifications: native screen on the API
   await page.getByRole('button', { name: /^Notifications\./ }).click();
@@ -437,14 +439,20 @@ await step('settings: notification sound switch (default on, saved on the device
 });
 
 await step('settings: Russian, Uzbek alphabets and the night theme apply in place', async () => {
+  await button('Language. English').click();
   await page.getByRole('radio', { name: 'Русский' }).last().click();
   await page.getByRole('tab', { name: 'Брони' }).waitFor();
+  await button('Язык. Русский').click();
   await page.getByRole('radio', { name: /^O‘zbekcha$/ }).last().click();
   await page.getByRole('radio', { name: /^Özbekça \(ö ğ ş ç\)/ }).click();
   await page.getByRole('tab', { name: 'Kaşf' }).waitFor();
+  await button('Til. Özbekça · 2026').waitFor();
   await page.getByRole('radio', { name: /^O‘zbekcha \(o‘ g‘ sh ch\)/ }).click();
   await page.getByRole('tab', { name: 'Kashf' }).waitFor();
+  await button('Til. O‘zbekcha · 1995').waitFor();
+  await page.getByRole('button', { name: /^Mavzu\./ }).click();
   await page.getByRole('radio', { name: 'Yondo tungi', exact: true }).click();
+  await button('Mavzu. Yondo tungi').waitFor();
   const bg = await page.evaluate(() => getComputedStyle(document.querySelector('[role="tablist"]')).backgroundColor);
   assert(/^rgba?\(17, 17, 17/.test(bg), `night theme tab bar ${bg}`);
   await noSideScroll('settings');
@@ -453,7 +461,12 @@ await step('settings: Russian, Uzbek alphabets and the night theme apply in plac
 
 await step('password (owner, 2026-11-15): username and phone sign-in, wrong password, change, reset', async () => {
   const PHONE = CUSTOMER;
-  // The previous step left Settings in Uzbek, and the language is saved to the account: back to English.
+  // Verify persisted preferences through a fresh mount before switching back.
+  await page.reload();
+  await tab('Profil');
+  await button('Sozlamalar').click();
+  await button('Mavzu. Yondo tungi').waitFor();
+  await button('Til. O‘zbekcha · 1995').click();
   await page.getByRole('radio', { name: 'English', exact: true }).click();
   await page.getByRole('heading', { name: 'Settings' }).waitFor();
   await page.waitForTimeout(600); // the PUT /auth/profile (ui_locale = en) lands before signing out
@@ -476,7 +489,7 @@ await step('password (owner, 2026-11-15): username and phone sign-in, wrong pass
   await page.getByRole('tab', { name: 'Profile', exact: true }).waitFor({ timeout: 15000 });
   // Change in Settings → Account: the note says other devices are signed out.
   await tab('Profile');
-  await page.getByRole('button', { name: /^Settings\./ }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByText(`Username: ${uname(PHONE)}`).waitFor();
   await button('Change password').click();
   await page.getByText(/other devices are signed out/).first().waitFor();

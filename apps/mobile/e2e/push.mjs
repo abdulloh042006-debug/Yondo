@@ -96,7 +96,7 @@ async function phone({ pair, perm = 'granted', android = true, token = 'fcm-toke
 }
 const openSettings = async (page) => {
   await page.getByRole('tab', { name: 'Profile', exact: true }).click();
-  await page.getByRole('button', { name: /^Settings\./ }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
 };
 const pushSwitch = (page) => page.getByRole('switch', { name: 'Push notifications' });
 

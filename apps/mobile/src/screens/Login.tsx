@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
-import { ApiError, WEB_URL, errorText } from '../api';
+import { Documents } from '../webLinks';
+import { ApiError, errorText } from '../api';
 import { useAuth } from '../auth';
 import { takeLoginIntent } from '../loginIntent';
 import { AUTOFILL } from '../autofill';
@@ -228,14 +229,7 @@ export function ConsentCheck({ checked, onChange, label }: { checked: boolean; o
         />
         <Text style={{ fontFamily: FONT.body, color: palette.fg, flex: 1, fontSize: 15 }}>{label ?? t('legal.agree')}</Text>
       </Pressable>
-      {label ? null : WEB_URL ? (
-        <Row>
-          <Button kind="ghost" small label={t('legal.terms')} onPress={() => void Linking.openURL(`${WEB_URL}/terms`)} />
-          <Button kind="ghost" small label={t('legal.privacy')} onPress={() => void Linking.openURL(`${WEB_URL}/privacy`)} />
-        </Row>
-      ) : (
-        <Text style={{ fontFamily: FONT.body, color: palette.muted }}>{t('mobile.webMissing')}</Text>
-      )}
+      {!label && <Documents compact />}
     </View>
   );
 }

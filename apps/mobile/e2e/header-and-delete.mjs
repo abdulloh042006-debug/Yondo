@@ -62,7 +62,7 @@ const home = async (p, b) => { await p.goto(b); await p.getByText(/Madina/).firs
 // BEFORE (main): sign out and deletion lived on Profil (/account); AFTER: in Sozlamalar.
 const toSettings = async (p, b, isWeb, before) => {
   if (isWeb) { await p.goto(`${b}${before ? '/account' : '/settings'}`); await p.getByRole('heading', { level: 1 }).first().waitFor(); }
-  else { await home(p, b); await p.getByRole('tab', { name: 'Profil', exact: true }).click(); if (!before) await p.getByRole('button', { name: /^Sozlamalar\./ }).click(); }
+  else { await home(p, b); await p.getByRole('tab', { name: 'Profil', exact: true }).click(); if (!before) await p.getByRole('button', { name: 'Sozlamalar', exact: true }).click(); }
   const target = p.getByRole('button', { name: /Chiqish/ }).first();
   await target.scrollIntoViewIfNeeded();
   await p.evaluate(() => window.scrollBy(0, -120));

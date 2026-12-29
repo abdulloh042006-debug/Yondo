@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Animated, Platform, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, G, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { ICONS as sharedIcons } from '../../web/src/ui/icons';
@@ -64,7 +64,8 @@ export function Aurora() {
 
 /** The OS "reduce motion" setting (Android: remove animations; iOS: Reduce Motion; web: prefers-reduced-motion). */
 export function useReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(false);
+  const [reduced, setReduced] = useState(() => Platform.OS === 'web' && typeof window !== 'undefined' &&
+    !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
   useEffect(() => {
     let live = true;
     void AccessibilityInfo.isReduceMotionEnabled()

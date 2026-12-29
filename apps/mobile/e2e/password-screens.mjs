@@ -61,7 +61,7 @@ const openSettings = async (p, b, site) => {
   else {
     await p.goto(b);
     await p.getByRole('tab', { name: 'Profil', exact: true }).click();
-    await p.getByRole('button', { name: /^Sozlamalar\./ }).click();
+    await p.getByRole('button', { name: 'Sozlamalar', exact: true }).click();
   }
   await h1(p);
 };

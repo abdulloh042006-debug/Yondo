@@ -9,11 +9,11 @@ import { useNav } from '../nav';
 import { LANGS, UZ_ALPHABETS, formatInstant, getLang, getUzAlphabet, prettyPhone, roleLabel, setLang, setUzAlphabet, t, useLang } from '../shared';
 import { playNotifySound, setSoundEnabled, soundEnabled, loadSoundPref } from '../notifySound';
 import { FONT, useTheme, type ThemeChoice } from '../theme';
-import { Banner, Button, Card, Chip, ChipGroup, ErrorText, H1, H2, Loading, MenuRow, P, Row, Screen, AppBar } from '../ui';
+import { Banner, Button, Card, Chip, ChipGroup, ErrorText, H1, H2, Loading, MenuRow, P, Row, Screen, Sheet, AppBar } from '../ui';
 import { useUnread } from '../useUnreadNotifications';
 import { useResource } from '../useResource';
 import { HoldToConfirm } from '../hold';
-import { openWeb } from './Account';
+import { Documents, WebLink } from '../webLinks';
 import { ChangePassword } from './Password';
 
 type Role = Schemas['UserRoleType'];
@@ -24,7 +24,23 @@ type Role = Schemas['UserRoleType'];
  * studio, sign out, deletion), help & safety, documents. Opened from Profil, and from Kirish when signed out.
  */
 export function SettingsScreen() {
-  useLang();
+  const lang = useLang();
+  const [picker, setPicker] = useState<'language' | 'theme'>();
+  const [languageError, setLanguageError] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  const chooseLanguage = async (next: typeof lang) => {
+    if (choosing) return;
+    setChoosing(true);
+    setLanguageError(false);
+    try {
+      await setLang(next);
+      setPicker(undefined);
+    } catch {
+      setLanguageError(true);
+    } finally {
+      setChoosing(false);
+    }
+  };
   const nav = useNav();
   const { user } = useAuth();
   const { choice, setChoice } = useTheme();
@@ -34,36 +50,55 @@ export function SettingsScreen() {
     { id: 'yondo', label: t('theme.yondo.label') },
     { id: 'yondo-tun', label: t('theme.yondo-tun.label') },
   ];
+  const currentLanguage = LANGS.find(l => l.id === lang)?.label;
+  const letters = UZ_ALPHABETS.find(a => a.id === getUzAlphabet());
+  const languageLabel = lang === 'uz' && letters ? letters.label + ' · ' + letters.id : currentLanguage;
   const n = count ?? 0;
   return (
     <Screen>
       <AppBar title={t('settings.title')} onBack={nav.canGoBack ? nav.back : undefined} />
-      <Card>
-        <H2>{t('settings.language')}</H2>
-        <ChipGroup label={t('settings.language')}>
-          {LANGS.map((l) => (
-            <Chip key={l.id} label={l.label} selected={getLang() === l.id} onPress={() => void setLang(l.id).catch(() => {})} />
-          ))}
-        </ChipGroup>
+      <Card style={{ gap: 4, paddingVertical: 8 }}>
+        <MenuRow title={t('settings.language')} hint={languageLabel} onPress={() => { setLanguageError(false); setPicker('language'); }} />
         {getLang() === 'uz' && (
-          <>
+          <View style={{ gap: 8, paddingHorizontal: 8, paddingBottom: 8 }}>
             <P>{t('settings.alphabet')}</P>
             <ChipGroup label={t('settings.alphabet')}>
-              {UZ_ALPHABETS.map((a) => (
-                <Chip key={a.id} label={`${a.label} (${a.letters})`} selected={getUzAlphabet() === a.id} onPress={() => setUzAlphabet(a.id)} />
+              {UZ_ALPHABETS.map(a => (
+                <Chip key={a.id} label={a.label + ' (' + a.letters + ') · ' + a.id}
+                  selected={getUzAlphabet() === a.id} onPress={() => setUzAlphabet(a.id)} />
               ))}
             </ChipGroup>
-          </>
+          </View>
         )}
+        <MenuRow title={t('settings.themeGroup')} hint={themes.find(th => th.id === choice)?.label} onPress={() => setPicker('theme')} />
       </Card>
-      <Card>
-        <H2>{t('settings.themeGroup')}</H2>
-        <ChipGroup label={t('settings.themeGroup')}>
-          {themes.map((th) => (
-            <Chip key={th.id} label={th.label} selected={choice === th.id} onPress={() => setChoice(th.id)} />
-          ))}
-        </ChipGroup>
-      </Card>
+      {picker === 'language' && (
+        <Sheet open title={t('settings.language')} onClose={() => !choosing && setPicker(undefined)}>
+          <P muted>{t('settings.languageHint')}</P>
+          <ChipGroup label={t('settings.languageGroup')}>
+            {LANGS.map(l => (
+              <Chip key={l.id} label={l.label} selected={lang === l.id} onPress={() => void chooseLanguage(l.id)} />
+            ))}
+          </ChipGroup>
+          {choosing && <Loading />}
+          {languageError && <ErrorText text={t('common.actionFailed')} />}
+          <Button kind="ghost" label={t('discovery.close')} disabled={choosing} onPress={() => setPicker(undefined)} />
+        </Sheet>
+      )}
+      {picker === 'theme' && (
+        <Sheet open title={t('settings.themeGroup')} onClose={() => setPicker(undefined)}>
+          <P muted>{t('settings.lookHint')}</P>
+          <ChipGroup label={t('settings.themeGroup')}>
+            {themes.map(th => (
+              <Chip key={th.id} label={th.label} selected={choice === th.id} onPress={() => {
+                setChoice(th.id);
+                setPicker(undefined);
+              }} />
+            ))}
+          </ChipGroup>
+          <Button kind="ghost" label={t('discovery.close')} onPress={() => setPicker(undefined)} />
+        </Sheet>
+      )}
       <SoundCard />
       {user && (
         <Card style={{ gap: 0, paddingVertical: 8 }}>
@@ -91,14 +126,7 @@ export function SettingsScreen() {
           <H2>{t('settings.about')}</H2>
           <P muted>{`${t('settings.version')}: ${Constants.expoConfig?.version ?? '—'}`}</P>
         </View>
-        {WEB_URL ? (
-          <>
-            <MenuRow title={t('legal.terms')} web onPress={() => openWeb('/terms')} />
-            <MenuRow title={t('legal.privacy')} web onPress={() => openWeb('/privacy')} />
-          </>
-        ) : (
-          <P muted style={{ paddingHorizontal: 8 }}>{t('mobile.webMissing')}</P>
-        )}
+        <Documents />
       </Card>
     </Screen>
   );
@@ -167,7 +195,7 @@ function AccountGroup({ user }: { user: User }) {
       <ChangePassword user={user} onDone={setNotice} />
       {user.roles.includes('companion') && WEB_URL ? (
         <View style={{ marginHorizontal: -8 }}>
-          <MenuRow title={t('account.studio')} hint={t('account.menu.studioHint')} web onPress={() => openWeb('/studio')} />
+          <WebLink label={t('account.studio')} hint={t('account.menu.studioHint')} path="/studio" />
         </View>
       ) : null}
       <DeleteAccount before={<Button kind="ghost" label={t('account.logout')} onPress={() => void logout()} />} />

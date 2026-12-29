@@ -251,7 +251,7 @@ function FilterSheet({ value, onApply, onClear, onClose }: { value: Filters; onA
         ))}
       </ChipGroup>
       <Field label={t('common.city')} value={draft.city ?? ''} maxLength={128} onChangeText={city => setDraft(d => ({ ...d, city }))} />
-      <Field label={t('settings.language')} value={draft.language ?? ''} maxLength={64} placeholder="uz, ru, en"
+      <Field label={t('settings.language')} value={draft.language ?? ''} maxLength={64} placeholder="uz"
         onChangeText={language => setDraft(d => ({ ...d, language }))} />
       <Field label={t('discovery.maxPrice')} value={draft.price ?? ''} inputMode="decimal" error={priceError}
         onChangeText={price => setDraft(d => ({ ...d, price }))} />

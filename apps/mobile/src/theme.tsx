@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useColorScheme } from 'react-native';
+import { Platform, useColorScheme } from 'react-native';
 
 import { getItem, setItem } from './storage';
 
@@ -46,7 +46,9 @@ export interface Palette {
 
 /** Fonts of the web's Yondo themes (styles.css): Space Grotesk for headings, Manrope for text (both SIL OFL). */
 export const FONT = {
-  display: 'SpaceGrotesk_600SemiBold',
+  // The shipped Space Grotesk family lacks Cyrillic. Keep the Expo Web
+  // fallback in the bundled Manrope family, as on the Web client.
+  display: Platform.OS === 'web' ? 'SpaceGrotesk_600SemiBold, Manrope_700Bold, sans-serif' : 'SpaceGrotesk_600SemiBold',
   body: 'Manrope_400Regular',
   medium: 'Manrope_600SemiBold',
   bold: 'Manrope_700Bold',
