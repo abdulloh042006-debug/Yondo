@@ -37,6 +37,8 @@ Newest entry first. Template at the bottom. Labels: PASS / FAIL / BLOCKED / NOT 
 ## Session log
 ## Web matrix, mobile access and history — 2026-12-29
 
+**Review correction.** The first list implementation could strand a reader on page two if an earlier read POST finished late. The independent check reproduced this for one notice and for Mark all. The strengthened browser suite failed 3/4 before the fix and passed 4/4 after it. Reload now refreshes the currently mounted query. A delayed action no longer restarts an obsolete request after navigation.
+
 **PASS.** The isolated Web and API build at `03d0c63` passed 83/83. All 444 masked screenshots matched dimensions, routes and hashes. Confirmed both desktop SOS queues settled and the Received tab has the correct empty state. The single OCR flag was a DEMO price. Review details are in [the integration audit](audits/2026-12-27-integration.md). The captures remain private. CI #199, #200 and #201 passed five jobs each.
 
 **Expo Web.** At `9f133f6` Help remained reachable across seven account and consent states. The next four list scenarios failed, including a late discovery response and an unreachable booking on page two. All four passed after `8a09a2c`. TypeScript, Expo export, 19 smoke, seven gate and five simulated push checks also passed. Captured eight masked authentication views. All sessions used fresh loopback DEMO data. No external notifications, real checkout, SOS submission or device tests were involved.

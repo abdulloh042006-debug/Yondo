@@ -29,6 +29,8 @@ let markAttempts = 0;
 let allAttempts = 0;
 let release;
 const held = new Promise(resolve => { release = resolve; });
+let finishRead;
+const delayedRead = new Promise(resolve => { finishRead = resolve; });
 async function check(label, run) {
   total++;
   try {
@@ -76,6 +78,7 @@ try {
     if (path.endsWith('/notifications')) return range(list);
     if (path.endsWith('/notifications/read-all')) {
       allAttempts++;
+      await delayedRead;
       list.forEach(n => { n.read_at = new Date().toISOString(); });
       return route.fulfill({ status: 204 });
     }
@@ -131,16 +134,26 @@ try {
     await page.getByRole('button', { name: /^Notifications\./ }).waitFor();
     assert.equal(await exact('1 new').count(), 0);
   });
-  await check('mark all reaches an unread item beyond the current page', async () => {
+  await check('a slow mark-all updates the page the reader moved to', async () => {
     list[50].read_at = null;
     await page.getByRole('button', { name: /^Notifications\./ }).click();
+    const started = page.waitForRequest(r => r.url().endsWith('/notifications/read-all'));
     await button('Mark all as read').click();
+    await started;
+    await button('Next →').click();
+    await exact('51–51').waitFor();
+    await button('Mark as read').waitFor();
+    finishRead();
     await button('Mark all as read').waitFor({ state: 'detached' });
+    await exact('51–51').waitFor();
+    assert.equal(await exact('New notification').count(), 1);
+    assert.equal(await button('Mark as read').count(), 0);
     assert.equal(allAttempts, 1);
     assert.ok(list.every(n => !!n.read_at));
   });
 } finally {
   release();
+  finishRead();
   await browser.close();
 }
 console.log((total - failed) + '/' + total + ' passed');
