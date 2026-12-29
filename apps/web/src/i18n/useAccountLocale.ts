@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent } from 'react';
+import { useEffectEvent, useLayoutEffect } from 'react';
 import type { components } from '../api/schema';
 import { needsAccountSetup } from '../lib/accountSetup';
 import { bounded } from '../lib/session';
@@ -15,7 +15,9 @@ export function useAccountLocale(user: User | null, put: Put, version: () => num
   const session = version();
   const initial = useEffectEvent(() => user?.ui_locale);
   const enabled = !!user && !needsAccountSetup(user);
-  useEffect(() => {
+  // Subscribe before the account screen can be used. Waiting for a passive effect
+  // can lose the first choice and let the stored locale replace it.
+  useLayoutEffect(() => {
     if (!id) return;
     let live = true;
     const current = () => live && version() === session;

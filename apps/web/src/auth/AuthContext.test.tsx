@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { Profiler } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { tokens } from '../api/client';
@@ -80,6 +81,26 @@ it('keeps the last spelling after a slow save, without applying a stale profile'
   expect(screen.getByText('Admin content')).toBeVisible();
   expect(requests).toHaveBeenCalledTimes(3);
   expect(JSON.parse(String(requests.mock.calls[2][1]?.body))).toEqual({ ui_locale: 'uz-Latn-2026' });
+});
+
+it('observes the first local choice as soon as the account screen is committed', async () => {
+  const requests = vi.spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(Response.json(profile))
+    .mockResolvedValueOnce(Response.json({ ...profile, ui_locale: 'uz-Latn-1995' }));
+  // Probe the first committed screen before React runs its passive effects.
+  let selected = false;
+  const choose = () => {
+    if (!selected && screen.queryByText('Admin content')) {
+      selected = true;
+      setUzAlphabet('1995');
+    }
+  };
+  render(<MemoryRouter><Profiler id="account" onRender={choose}><AuthProvider><View /></AuthProvider></Profiler></MemoryRouter>);
+  await screen.findByText('Admin content');
+  expect(selected).toBe(true);
+  expect(requests).toHaveBeenCalledTimes(2);
+  expect(JSON.parse(String(requests.mock.calls[1][1]?.body))).toEqual({ ui_locale: 'uz-Latn-1995' });
+  expect(getLocaleTag()).toBe('uz-Latn-1995');
 });
 
 it('does not send queued locale changes after a session ends', async () => {
