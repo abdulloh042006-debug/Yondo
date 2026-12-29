@@ -7,25 +7,27 @@
  * the e2e harness it serves the stored photos, so pictures really render. Its names carry no DEMO prefix (owner's video
  * rule); every account in it is still sample data. Both builds are served by a static proxy that forwards /api and
  * /__test_storage to it (one database, so web and mobile show the same state):
+ *   With e2e/server.py instead, set YONDO_E2E_PHOTO_STUB=1 to serve the supplied synthetic PNG
+ *   only at the local in-memory storage URL. The owner's photo access request still goes to FastAPI.
  *   PHOTOS_DIR=marketing/ad-video/photos PYTHONPATH=apps/api/src python marketing/ad-video/server_video.py 8775 <tmp.db>
  *   (static proxy) 8777 -> apps/web/dist, 8776 -> mobile web export, both forwarding to 8775
  *   WEB=http://127.0.0.1:8777 MOBILE=http://127.0.0.1:8776 OUT=<dir> PHOTO=<png> node apps/mobile/e2e/photos-likes-cards.mjs
  */
-import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import { mkdirSync, readFileSync } from 'node:fs';
+import { demoOrigin, failure, launchBrowser, maskPrivate, restrictCapture } from './browser.mjs';
+import { reviewSession } from './demo.mjs';
 
-const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
-const WEB = process.env.WEB ?? 'http://127.0.0.1:8777';
-const MOBILE = process.env.MOBILE ?? 'http://127.0.0.1:8776';
-const OUT = process.env.OUT ?? 'photos-likes-cards-out';
+const WEB = demoOrigin(process.env.WEB ?? 'http://127.0.0.1:8777');
+const MOBILE = demoOrigin(process.env.MOBILE ?? 'http://127.0.0.1:8776');
+const OUT = process.env.OUT ?? fileURLToPath(new URL('./.tmp/photos', import.meta.url));
+// The caller supplies only a synthetic PNG for the isolated account.
 const PHOTO = readFileSync(process.env.PHOTO);
-mkdirSync(OUT, { recursive: true });
-const VERSIONS = { terms: '2026-11-19-draft', privacy: '2026-11-19-draft' };
+mkdirSync(OUT, { recursive: true, mode: 0o700 });
 
 async function call(base, method, path, body, token, type = 'application/json') {
   const r = await fetch(`${base}/api/v1${path}`, {
-    method,
+    method, redirect: 'error',
     headers: { 'content-type': type, ...(token ? { authorization: `Bearer ${token}` } : {}) },
     body: body === undefined ? undefined : type === 'application/json' ? JSON.stringify(body) : body,
   });
@@ -33,33 +35,34 @@ async function call(base, method, path, body, token, type = 'application/json') 
   return r.status === 204 ? null : r.json();
 }
 async function prepare(base) {
-  const phone = '+998901110003';
-  const otp = await call(base, 'POST', '/auth/otp/request', { phone_number: phone });
-  const pair = await call(base, 'POST', '/auth/otp/verify', { phone_number: phone, code: otp.development_otp });
-  for (const [document, version] of Object.entries(VERSIONS)) await call(base, 'POST', '/account/consents', { document, version }, pair.access_token);
-  const me = await call(base, 'GET', '/auth/me', undefined, pair.access_token);
-  if (me.password_setup_required) await call(base, 'POST', '/auth/registration', { username: 'demo.customer', password: 'demo shots 2026', date_of_birth: '1995-05-15' }, pair.access_token);
+  const pair = await reviewSession(base);
   if (!(await call(base, 'GET', '/user-photos/me', undefined, pair.access_token)).length) await call(base, 'POST', '/user-photos/me', PHOTO, pair.access_token, 'image/png');
   const madina = (await call(base, 'GET', '/discovery/companions?q=Madina')).items[0].id;
   await call(base, 'PUT', `/discovery/companions/${madina}/like`, undefined, pair.access_token);
   return { pair, madina };
 }
 
-const browser = await chromium.launch();
+const browser = await launchBrowser();
 async function shoot(base, theme, pair, act, file) {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 800 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, colorScheme: theme === 'yondo-tun' ? 'dark' : 'light', reducedMotion: 'reduce' });
+  await restrictCapture(ctx, base);
   await ctx.addInitScript(([th, p]) => {
     localStorage.setItem('yondo.theme', th);
     localStorage.setItem('yondo.intro.off', '1');
+    localStorage.setItem('yondo.locale', 'uz-Latn-1995');
+    localStorage.setItem('yondo.uzAlphabet', '1995');
     sessionStorage.setItem('yondo.access', p.access_token);
     sessionStorage.setItem('yondo.refresh', p.refresh_token);
   }, [theme, pair]);
   const page = await ctx.newPage();
-  await act(page, base);
+  if (process.env.YONDO_E2E_PHOTO_STUB === '1') {
+    await page.route(base + '/__test_storage/**', route => route.fulfill({ contentType: 'image/png', body: PHOTO }));
+  }
+  await act(page, base).catch(error => { throw new Error(failure(error)); });
   await page.waitForTimeout(1200);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   if (overflow > 1) throw new Error(`${file}: horizontal scroll ${overflow}px`);
-  await page.screenshot({ path: file, type: 'jpeg', quality: 82 });
+  await page.screenshot({ path: file, type: 'jpeg', quality: 82, ...await maskPrivate(page) });
   await ctx.close();
 }
 
@@ -83,13 +86,13 @@ const screens = [
   ],
   [
     'card-feed',
-    async (p, b) => { await p.goto(`${b}/?view=cards`); await p.locator('.deck-card img').waitFor(); await p.locator('.deck-actions').scrollIntoViewIfNeeded(); await p.evaluate(() => window.scrollBy(0, 110)); },
+    async (p, b) => { await p.goto(`${b}/?view=cards`); await p.locator('.deck-card h2').waitFor(); await p.locator('.deck-actions').scrollIntoViewIfNeeded(); await p.evaluate(() => window.scrollBy(0, 110)); },
     async (p, b) => { await ready(p, b); await p.getByRole('radio', { name: /Karto/ }).click(); const h = p.getByText(/1-si/).first(); await h.waitFor(); await p.getByRole('button', { name: /Keyingisi/ }).scrollIntoViewIfNeeded(); await p.evaluate(() => window.scrollBy(0, 110)); },
   ],
   [
     'companion-likes',
     async (p, b) => { await p.goto(`${b}/c/${web.madina}`); await p.getByRole('heading', { name: /Madina/, level: 1 }).waitFor(); await p.getByRole('button', { name: /Yoqdi/ }).scrollIntoViewIfNeeded(); await p.evaluate(() => window.scrollBy(0, 160)); },
-    async (p, b) => { await ready(p, b); await p.getByRole('button', { name: /Madina/ }).first().click(); const l = p.getByRole('button', { name: /Yoqdi/ }); await l.waitFor(); await l.scrollIntoViewIfNeeded(); await p.evaluate(() => window.scrollBy(0, 160)); },
+    async (p, b) => { await ready(p, b); await p.getByRole('button', { name: /Madina.*profilini/ }).first().click(); const l = p.getByRole('button', { name: /Yoqdi/ }); await l.waitFor(); await l.scrollIntoViewIfNeeded(); await p.evaluate(() => window.scrollBy(0, 160)); },
   ],
 ];
 const pairs = [];

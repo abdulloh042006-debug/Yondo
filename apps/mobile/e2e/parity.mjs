@@ -10,55 +10,47 @@
  *
  * Signed in as the DEMO customer (tokens from the development OTP, consent recorded through the API).
  */
-import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { demoOrigin, failure, launchBrowser, maskPrivate, restrictCapture } from './browser.mjs';
+import { reviewSession } from './demo.mjs';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
-const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
-const MOBILE = process.env.MOBILE ?? 'http://127.0.0.1:8776';
-const WEB = process.env.WEB ?? 'http://127.0.0.1:8777';
-const OUT = process.env.OUT ?? 'parity-out';
-mkdirSync(OUT, { recursive: true });
-const VERSIONS = { terms: '2026-11-19-draft', privacy: '2026-11-19-draft' };
-
-async function post(path, body, token) {
-  const r = await fetch(`${WEB}/api/v1${path}`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
-    body: JSON.stringify(body),
-  });
-  if (!r.ok) throw new Error(`${path} ${r.status}`);
-  return r.status === 204 ? null : r.json();
-}
-async function signIn(phone) {
-  const otp = await post('/auth/otp/request', { phone_number: phone });
-  const pair = await post('/auth/otp/verify', { phone_number: phone, code: otp.development_otp });
-  for (const [document, version] of Object.entries(VERSIONS)) await post('/account/consents', { document, version }, pair.access_token);
-  return pair;
-}
-
-const browser = await chromium.launch();
+const MOBILE = demoOrigin(process.env.MOBILE ?? 'http://127.0.0.1:8776');
+const WEB = demoOrigin(process.env.WEB ?? 'http://127.0.0.1:8777');
+const OUT = process.env.OUT ?? fileURLToPath(new URL('./.tmp/parity', import.meta.url));
+mkdirSync(OUT, { recursive: true, mode: 0o700 });
+const browser = await launchBrowser();
 async function shoot(base, theme, pair, act, file) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true, colorScheme: theme === 'yondo-tun' ? 'dark' : 'light' });
+  await restrictCapture(ctx, base);
   await ctx.addInitScript(([th, p]) => {
     localStorage.setItem('yondo.theme', th);
+    localStorage.setItem('yondo.intro.off', '1');
+    localStorage.setItem('yondo.locale', 'uz-Latn-1995');
+    localStorage.setItem('yondo.uzAlphabet', '1995');
     if (p) {
       sessionStorage.setItem('yondo.access', p.access_token);
       sessionStorage.setItem('yondo.refresh', p.refresh_token);
     }
   }, [theme, pair]);
   const page = await ctx.newPage();
-  await act(page, base);
-  await page.waitForTimeout(900);
-  await page.screenshot({ path: file, type: 'jpeg', quality: 82 });
-  await ctx.close();
+  try {
+    await act(page, base);
+    await page.waitForTimeout(900);
+    await page.screenshot({ path: file, type: 'jpeg', quality: 82, ...await maskPrivate(page) });
+  } catch (error) {
+    throw new Error(failure(error));
+  } finally {
+    await ctx.close();
+  }
 }
 
-const pair = await signIn('+998901110003');
+const webPair = await reviewSession(WEB);
+const mobilePair = await reviewSession(MOBILE);
 const tabM = (name) => async (page) => page.getByRole('tab', { name, exact: true }).click();
 const screens = [
   ['discover', async (p, b) => { await p.goto(b); await p.getByText(/Madina/).first().waitFor({ timeout: 20000 }); }, async (p, b) => { await p.goto(b); await p.getByText(/Madina/).first().waitFor({ timeout: 20000 }); }],
-  ['companion', async (p, b) => { await p.goto(b); await p.getByRole('link', { name: /Madina/ }).first().click(); await p.getByText(/Xizmatlar|Services/).first().waitFor(); }, async (p, b) => { await p.goto(b); await p.getByRole('button', { name: /Madina/ }).first().click(); await p.getByText(/Xizmatlar|Services/).first().waitFor(); }],
+  ['companion', async (p, b) => { await p.goto(b); await p.getByRole('link', { name: /Madina/ }).first().click(); await p.getByText(/Xizmatlar|Services/).first().waitFor(); }, async (p, b) => { await p.goto(b); await p.getByRole('button', { name: /Madina.*profilini/ }).first().click(); await p.getByText(/Xizmatlar|Services/).first().waitFor(); }],
   ['bookings', async (p, b) => { await p.goto(`${b}/bookings`); await p.getByRole('heading').first().waitFor(); }, async (p, b) => { await p.goto(b); await p.getByText(/Madina/).first().waitFor({ timeout: 20000 }); await tabM('Bronlar')(p); }],
   ['profile', async (p, b) => { await p.goto(`${b}/account`); await p.getByRole('heading').first().waitFor(); }, async (p, b) => { await p.goto(b); await p.getByText(/Madina/).first().waitFor({ timeout: 20000 }); await tabM('Profil')(p); }],
   ['settings', async (p, b) => { await p.goto(`${b}/settings`); await p.getByRole('heading').first().waitFor(); }, async (p, b) => { await p.goto(b); await p.getByText(/Madina/).first().waitFor({ timeout: 20000 }); await tabM('Profil')(p); await p.getByRole('button', { name: 'Sozlamalar', exact: true }).click(); }],
@@ -70,8 +62,8 @@ for (const theme of ['yondo', 'yondo-tun']) {
   for (const [name, web, mob] of screens) {
     const w = `${OUT}/${name}-${theme}-web.jpg`;
     const m = `${OUT}/${name}-${theme}-mobile.jpg`;
-    await shoot(WEB, theme, pair, web, w);
-    await shoot(MOBILE, theme, pair, mob, m);
+    await shoot(WEB, theme, webPair, web, w);
+    await shoot(MOBILE, theme, mobilePair, mob, m);
     pairs.push([`${name}-${theme}`, w, m]);
   }
 }

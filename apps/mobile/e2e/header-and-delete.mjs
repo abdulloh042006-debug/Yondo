@@ -1,45 +1,41 @@
 /**
  * Before/after evidence for the owner's 2026-11-15 fixes, 360×800 phone, web and mobile:
- * header (logo only), sign-in with the language choice, Settings with the two account buttons, the delete dialog.
+ * header (logo only), sign-in with the language choice, Settings with the two account buttons, the accessible deletion confirmation.
  * Servers as in e2e/parity.mjs; BEFORE = builds from origin/main, AFTER = this branch.
  *
  *   WEB_BEFORE=… WEB_AFTER=… MOB_BEFORE=… MOB_AFTER=… OUT=<dir> node apps/mobile/e2e/header-and-delete.mjs
  */
-import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { demoOrigin, failure, launchBrowser, maskPrivate, restrictCapture } from './browser.mjs';
+import { reviewSession } from './demo.mjs';
 import { mkdirSync, readFileSync } from 'node:fs';
 
-const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
-const env = (k, d) => process.env[k] ?? d;
+const env = (k, d) => demoOrigin(process.env[k] ?? d);
 const SITES = {
   'web-before': env('WEB_BEFORE', 'http://127.0.0.1:8787'),
   'web-after': env('WEB_AFTER', 'http://127.0.0.1:8777'),
   'mobile-before': env('MOB_BEFORE', 'http://127.0.0.1:8786'),
   'mobile-after': env('MOB_AFTER', 'http://127.0.0.1:8776'),
 };
-const OUT = env('OUT', 'shots');
-mkdirSync(OUT, { recursive: true });
-const VERSIONS = { terms: '2026-11-19-draft', privacy: '2026-11-19-draft' };
-const API = SITES['web-after'];
-async function post(path, body, token) {
-  const r = await fetch(`${API}/api/v1${path}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
-  if (!r.ok) throw new Error(`${path} ${r.status}`);
-  return r.json().catch(() => null);
-}
-const otp = await post('/auth/otp/request', { phone_number: '+998901110003' });
-const pair = await post('/auth/otp/verify', { phone_number: '+998901110003', code: otp.development_otp });
-for (const [document, version] of Object.entries(VERSIONS)) await post('/account/consents', { document, version }, pair.access_token);
+const OUT = process.env.OUT ?? fileURLToPath(new URL('./.tmp/header', import.meta.url));
+mkdirSync(OUT, { recursive: true, mode: 0o700 });
+const pairs = new Map();
 
-const browser = await chromium.launch();
+const browser = await launchBrowser();
 async function page(site, signedIn) {
+  if (signedIn && !pairs.has(site)) pairs.set(site, await reviewSession(SITES[site]));
   const ctx = await browser.newContext({ viewport: { width: 360, height: 800 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+  await restrictCapture(ctx, SITES[site]);
   await ctx.addInitScript(([p, signed]) => {
     localStorage.setItem('yondo.theme', 'yondo');
+    localStorage.setItem('yondo.intro.off', '1');
+    localStorage.setItem('yondo.locale', 'uz-Latn-1995');
+    localStorage.setItem('yondo.uzAlphabet', '1995');
     if (signed) {
       sessionStorage.setItem('yondo.access', p.access_token);
       sessionStorage.setItem('yondo.refresh', p.refresh_token);
     }
-  }, [pair, signedIn]);
+  }, [pairs.get(site), signedIn]);
   const p = await ctx.newPage();
   return { p, ctx };
 }
@@ -50,10 +46,11 @@ async function shot(name, site, signedIn, act) {
     await act(p, SITES[site], site.startsWith('web'));
     await p.waitForTimeout(900);
     const f = `${OUT}/${name}-${site}.jpg`;
-    await p.screenshot({ path: f, type: 'jpeg', quality: 82 });
+    await p.screenshot({ path: f, type: 'jpeg', quality: 82, ...await maskPrivate(p) });
     shots.push([name, site, f]);
   } catch (e) {
-    console.log(`skip ${name} ${site}: ${String(e.message).split('\n')[0]}`);
+    if (site.endsWith('after')) process.exitCode = 1;
+    console.log(site.endsWith('after') ? 'FAIL' : 'skip', name, site, failure(e));
   } finally {
     await ctx.close();
   }
@@ -68,6 +65,7 @@ const toSettings = async (p, b, isWeb, before) => {
   await p.evaluate(() => window.scrollBy(0, -120));
 };
 for (const site of Object.keys(SITES)) {
+  if (site.endsWith('before') && process.env.AFTER_ONLY === '1') continue;
   const isWeb = site.startsWith('web');
   await shot('1-header', site, true, async (p, b) => { if (isWeb) { await p.goto(`${b}/help`); await p.getByRole('heading', { level: 1 }).first().waitFor(); } else { await home(p, b); } });
   await shot('2-login', site, false, async (p, b) => {
@@ -76,13 +74,19 @@ for (const site of Object.keys(SITES)) {
   });
   const before = site.endsWith('before');
   await shot('3-settings-buttons', site, true, (p, b) => toSettings(p, b, isWeb, before));
-  await shot('4-delete-dialog', site, true, async (p, b) => {
+  await shot('4-delete-confirmation', site, true, async (p, b) => {
     if (before && !isWeb) throw new Error('mobile on main had no native deletion (a web row)');
     await toSettings(p, b, isWeb, before);
     const btn = p.getByRole('button', { name: /^Hisobni o‘chirish(ni so‘rash)?$/ }).first();
     await btn.scrollIntoViewIfNeeded();
-    await btn.click();
-    await p.getByRole('dialog').first().waitFor();
+    if (before) {
+      await btn.click();
+      await p.getByRole('dialog').first().waitFor();
+    } else {
+      // An assistive activation exposes the extra step. Never request deletion.
+      await btn.evaluate(el => el.click());
+      await p.getByRole('button', { name: 'Ha, o‘chirish', exact: true }).scrollIntoViewIfNeeded();
+    }
   });
 }
 // Composite per scene: before | after for web and mobile.

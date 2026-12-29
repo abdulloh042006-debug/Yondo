@@ -74,6 +74,8 @@ The commands above use a POSIX shell. On PowerShell set each variable with `$env
 
 - Run `node e2e/gates.mjs`, `node e2e/lists.mjs` and `node e2e/push.mjs` against separate fresh servers. These include simulated load and failure states, long lists and fake notification permissions.
 - Add `--simulator` only for `node e2e/audit.mjs`. It captures masked day and night screens at 360 × 800 in `e2e/.tmp/review` or `YONDO_AUDIT_DIR`. It exercises the same booking with two accounts. Set `MOBILE_RECEIPT_ONLY=1` for only the receipt and safety steps. Keep the outputs private.
+- Run `node e2e/links.mjs` on a fresh seed with no website configured. For the second check, build the Web app and serve it through another isolated `e2e/server.py` on port 8740. Export Expo Web again with `EXPO_PUBLIC_WEB_URL=http://127.0.0.1:8740`, restart the mobile seed on 8765, and set `WEB_URL=http://127.0.0.1:8740` for the script. The test checks guest, customer and companion entry points, including a new browser session for Studio.
+- Use only synthetic fixtures and loopback URLs for `header-and-delete.mjs`, `parity.mjs`, `walkthrough.mjs` and `photos-likes-cards.mjs`. Their file headers list the variables. Set `AFTER_ONLY=1` to check just today's header and deletion confirmation. Set `YONDO_E2E_PHOTO_STUB=1` only with the local in-memory server and a synthetic PNG. The recording requires Playwright's FFmpeg. Keep all media private, including masked outputs.
 - A successful Expo Web run is browser evidence. Test the Android binary, its actual backend and delivery separately.
 
 `e2e/smoke.mjs` uses a 390 px phone viewport and the English UI. It covers:

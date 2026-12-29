@@ -1,27 +1,42 @@
 /**
- * Screen recording for the owner: the mobile app (Expo web build, 390×844) tapping every tab and every Profil row,
+ * Screen recording of the Expo Web build (390×844) opening tabs and Settings,
  * signed out and signed in. A row that opens the web app really opens it (a new browser tab); the recording then
  * shows a 2-second preview of the page that opened, labelled with its address.
  *
- *   (servers as in e2e/parity.mjs)  MOBILE=http://127.0.0.1:8776 OUT=<dir> node apps/mobile/e2e/walkthrough.mjs
+ *   (servers as in e2e/parity.mjs)  WEB=http://127.0.0.1:8777 MOBILE=http://127.0.0.1:8776 OUT=<dir> node apps/mobile/e2e/walkthrough.mjs
  */
-import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { demoOrigin, failure, launchBrowser, maskPrivate, restrictCapture } from './browser.mjs';
+import { reviewSession } from './demo.mjs';
 
-const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
-const MOBILE = process.env.MOBILE ?? 'http://127.0.0.1:8776';
-const OUT = process.env.OUT ?? 'walkthrough-out';
-mkdirSync(OUT, { recursive: true });
-
-const browser = await chromium.launch();
+const MOBILE = demoOrigin(process.env.MOBILE ?? 'http://127.0.0.1:8776');
+const WEB = demoOrigin(process.env.WEB ?? 'http://127.0.0.1:8777');
+const OUT = process.env.OUT ?? fileURLToPath(new URL('./.tmp/walkthrough', import.meta.url));
+mkdirSync(OUT, { recursive: true, mode: 0o700 });
+const pair = await reviewSession(MOBILE);
+const browser = await launchBrowser();
 const ctx = await browser.newContext({
   viewport: { width: 390, height: 844 },
   deviceScaleFactor: 1,
   hasTouch: true,
   recordVideo: { dir: OUT, size: { width: 390, height: 844 } },
 });
-await ctx.addInitScript(() => localStorage.setItem('yondo.theme', 'yondo'));
+await restrictCapture(ctx, MOBILE, WEB);
+await ctx.addInitScript(() => {
+  localStorage.setItem('yondo.theme', 'yondo');
+  localStorage.setItem('yondo.locale', 'uz-Latn-1995');
+  localStorage.setItem('yondo.uzAlphabet', '1995');
+  // Keep the recording private even for the disposable account.
+  new MutationObserver(() => {
+    for (const el of document.querySelectorAll('body *:not(script):not(style)')) {
+      const text = Array.from(el.childNodes).filter(n => n.nodeType === Node.TEXT_NODE).map(n => n.nodeValue).join('');
+      if (el.matches('input:not([type=checkbox]), textarea, .mono') || /\+998|\bqa\.|\b\d{6,}\b|[\da-f]{8}-[\da-f-]{27}/i.test(text)) {
+        el.style.visibility = 'hidden';
+      }
+    }
+  }).observe(document, { childList: true, characterData: true, subtree: true });
+});
 const page = await ctx.newPage();
 const pause = (ms = 1200) => page.waitForTimeout(ms);
 const tab = async (name) => {
@@ -49,14 +64,16 @@ async function webRow(name) {
   const [popup] = await Promise.all([page.waitForEvent('popup'), page.getByRole('link', { name }).click()]);
   await popup.waitForLoadState('load');
   await popup.waitForTimeout(1500);
-  const shot = (await popup.screenshot({ type: 'jpeg', quality: 70 })).toString('base64');
-  const url = new URL(popup.url()).pathname;
+  const address = new URL(popup.url());
+  if (address.origin !== WEB || address.pathname !== '/terms') throw new Error('Unexpected document target');
+  const shot = (await popup.screenshot({ type: 'jpeg', quality: 70, ...await maskPrivate(popup) })).toString('base64');
+  const url = address.pathname;
   await popup.close();
   await page.evaluate(([b64, u]) => {
     const d = document.createElement('div');
     d.id = '__web';
     Object.assign(d.style, { position: 'fixed', inset: '0', zIndex: 99998, background: '#111111' });
-    d.innerHTML = `<div style="position:absolute;left:0;right:0;top:0;padding:8px;font:600 14px system-ui;color:#F5F2EC;text-align:center;background:#111">Veb-ilova ochildi: ${u}</div><img src="data:image/jpeg;base64,${b64}" style="position:absolute;top:34px;left:16px;width:358px;border-radius:12px">`;
+    d.innerHTML = `<div style="position:absolute;left:0;right:0;top:0;padding:8px;font:600 14px system-ui;color:#F5F2EC;text-align:center;background:#111">${u} sahifasi ochildi</div><img src="data:image/jpeg;base64,${b64}" style="position:absolute;top:34px;left:16px;width:358px;border-radius:12px">`;
     document.body.appendChild(d);
   }, [shot, url]);
   await pause(2200);
@@ -64,78 +81,90 @@ async function webRow(name) {
   await pause(400);
 }
 
-await page.goto(MOBILE);
-await page.getByText(/Madina/).first().waitFor({ timeout: 20000 });
-await caption('Kirmagan foydalanuvchi: Kashf · Kirish');
-await scroll(700);
-await scroll(-700);
-await tab('Kirish');
-await page.getByRole('button', { name: /^Sozlamalar/ }).click();
-await pause();
-await page.getByRole('button', { name: 'Orqaga' }).click();
-await pause(800);
+async function run() {
+  await page.goto(MOBILE);
+  await page.getByText(/Madina/).first().waitFor({ timeout: 20000 });
+  await caption('Hisobga kirishdan oldin · Kashf · Kirish');
+  await scroll(700);
+  await scroll(-700);
+  await tab('Kirish');
+  await page.getByRole('button', { name: /^Sozlamalar/ }).click();
+  await pause();
+  await page.getByRole('button', { name: 'Orqaga' }).click();
+  await pause(800);
 
-// Sign in with the development code shown on screen (demo harness only).
-await page.getByLabel('Telefon raqami').fill('+998901110003');
-await page.getByRole('button', { name: 'Kod yuborish', exact: true }).click();
-const banner = page.getByText(/\b\d{6}\b/).first();
-await banner.waitFor({ timeout: 10000 });
-const code = (await banner.innerText()).match(/\b(\d{6})\b/)[1];
-await page.getByLabel('Tasdiqlash kodi').fill(code);
-await page.getByRole('checkbox').click();
-await pause(600);
-await page.getByRole('button', { name: 'Kirish', exact: true }).click();
-await page.getByRole('tab', { name: 'Profil', exact: true }).waitFor({ timeout: 15000 });
-await pause(800);
-await caption('Kirgan foydalanuvchi: Kashf · Sevimlilar · Bronlar · Profil');
+  // The actual sign-in forms are exercised by smoke.mjs. Never record the OTP.
+  await page.evaluate(p => {
+    sessionStorage.setItem('yondo.access', p.access_token);
+    sessionStorage.setItem('yondo.refresh', p.refresh_token);
+  }, pair);
+  await page.reload();
+  await page.getByRole('tab', { name: 'Profil', exact: true }).waitFor({ timeout: 15000 });
+  await pause(800);
+  await caption('Kashf · Sevimlilar · Bronlar · Profil');
 
-await page.getByRole('button', { name: /Madina/ }).first().click();
-await pause(1500);
-await page.getByRole('button', { name: /sevimlilarga qo/ }).first().click();
-await pause(1500);
-await scroll(600);
-await page.getByRole('button', { name: 'Orqaga' }).first().scrollIntoViewIfNeeded();
-await page.getByRole('button', { name: 'Orqaga' }).first().click();
-await pause();
-await tab('Sevimlilar');
-await tab('Bronlar');
-await tab('Profil');
-await caption('Profil: faqat shaxsiy maʼlumot + Tahrirlash');
-await page.getByRole('button', { name: 'Tahrirlash', exact: true }).click();
-await pause();
-await page.getByRole('button', { name: 'Bekor qilish', exact: true }).click();
-await pause(800);
-await page.getByRole('button', { name: 'Sozlamalar', exact: true }).click();
-await pause();
-await caption('Sozlamalar: ilova va hisob haqida hammasi');
-await page.getByRole('button', { name: /^Bildirishnomalar\./ }).click();
-await pause(1500);
-await page.getByRole('button', { name: 'Orqaga' }).click();
-await pause(800);
-await scroll(700);
-await page.getByRole('button', { name: /^Yordam va xavfsizlik\./ }).click();
-await pause(1200);
-await scroll(500);
-await scroll(700);
-await page.getByRole('button', { name: 'Yondo nima?' }).click().catch(() => {});
-await pause(1200);
-await scroll(900);
-await scroll(-2400);
-await page.getByRole('button', { name: 'Orqaga' }).click();
-await pause(800);
-await page.getByRole('button', { name: /^Mavzu\./ }).click();
-await page.getByRole('radio', { name: 'Yondo tungi', exact: true }).click();
-await pause(1500);
-await page.getByRole('radio', { name: 'Yondo kunduzgi', exact: true }).click();
-await pause(900);
-await scroll(900);
-await scroll(900);
-await webRow(/^Foydalanish shartlari/);
-await scroll(-600);
-await page.getByRole('button', { name: 'Chiqish', exact: true }).click();
-await pause(1500);
-await caption('Chiqildi: yana Kashf · Kirish');
+  await page.getByRole('button', { name: /Madina.*profilini/ }).first().click();
+  await pause(1500);
+  await page.getByRole('button', { name: /sevimlilarga qo/ }).first().click();
+  await pause(1500);
+  await scroll(600);
+  await page.getByRole('button', { name: 'Orqaga' }).first().scrollIntoViewIfNeeded();
+  await page.getByRole('button', { name: 'Orqaga' }).first().click();
+  await pause();
+  await tab('Sevimlilar');
+  await tab('Bronlar');
+  await tab('Profil');
+  await caption('Profildagi shaxsiy ma’lumotlarni tahrirlash');
+  await page.getByRole('button', { name: 'Tahrirlash', exact: true }).click();
+  await pause();
+  await page.getByRole('button', { name: 'Bekor qilish', exact: true }).click();
+  await pause(800);
+  await page.getByRole('button', { name: 'Sozlamalar', exact: true }).click();
+  await pause();
+  await caption('Ilova va hisob sozlamalari');
+  await page.getByRole('button', { name: /^Bildirishnomalar\./ }).click();
+  await pause(1500);
+  await page.getByRole('button', { name: 'Orqaga' }).click();
+  await pause(800);
+  await scroll(700);
+  await page.getByRole('button', { name: /^Yordam va xavfsizlik\./ }).click();
+  await pause(1200);
+  await scroll(500);
+  await scroll(700);
+  await page.getByRole('button', { name: 'Yondo nima?' }).click();
+  await pause(1200);
+  await scroll(900);
+  await scroll(-2400);
+  await page.getByRole('button', { name: 'Orqaga' }).click();
+  await pause(800);
+  await page.getByRole('button', { name: /^Mavzu\./ }).click();
+  await page.getByRole('radio', { name: 'Yondo tungi', exact: true }).click();
+  await pause(1500);
+  await page.getByRole('button', { name: 'Mavzu. Yondo tungi', exact: true }).click();
+  await page.getByRole('radio', { name: 'Yondo kunduzgi', exact: true }).click();
+  await page.getByRole('button', { name: 'Mavzu. Yondo kunduzgi', exact: true }).waitFor();
+  await pause(900);
+  await scroll(900);
+  await scroll(900);
+  if (await page.getByRole('link', { name: /^Foydalanish shartlari/ }).count()) {
+    await webRow(/^Foydalanish shartlari/);
+  } else if (process.env.WEB) {
+    throw new Error('Expected a document link in a configured build');
+  }
+  await scroll(-600);
+  await page.getByRole('button', { name: 'Chiqish', exact: true }).click();
+  await pause(1500);
+  await page.getByRole('tab', { name: 'Kirish', exact: true }).waitFor();
+  await caption('Hisobdan chiqildi');
+}
 
-await ctx.close();
-await browser.close();
-console.log('video in', OUT);
+try {
+  await run();
+  console.log('PASS walkthrough');
+} catch (error) {
+  console.error('FAIL', failure(error));
+  process.exitCode = 1;
+} finally {
+  await ctx.close();
+  await browser.close();
+}
