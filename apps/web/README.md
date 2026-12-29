@@ -27,6 +27,7 @@ to the API on the same origin with your reverse proxy.
 | `npm run e2e` | Playwright (Chromium) against the **real FastAPI app** on SQLite — see `e2e/server.py` |
 | `npm run e2e:payment` | Two DEMO accounts, test-only refusal, retry and settlement on a disposable local API |
 | `npm run e2e:audit` | Masked day and night screenshots at 360×800 and 1440×900 with one isolated DEMO database per combination |
+| `npm run e2e:filters` | Discovery filters at four viewport sizes, both themes, both Uzbek spellings, Russian and English. Checks keyboard access, contrast and the filtered API result |
 | `npm run e2e:push` | Native Firefox subscription, encrypted delivery with the site closed and unsubscribe through a loopback-only test relay |
 
 Run `npm run build` first. Set `YONDO_PY` to the API virtual environment's Python and

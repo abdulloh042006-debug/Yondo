@@ -185,6 +185,10 @@
   gap: 12px;
 }
 .discovery-fields .field:last-child { grid-column: 1 / -1; }
+.discovery-fields input::placeholder { color: var(--muted-ink); opacity: 1; }
+.discovery-fields input:not([aria-invalid="true"]) {
+  border-color: color-mix(in oklab, var(--c-fg) 57%, var(--c-surface));
+}
 .discovery-actions {
   display: grid;
   grid-template-columns: auto 1fr auto;
