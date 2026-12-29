@@ -917,6 +917,7 @@ export const uz = {
   'admin.nav.payments': 'Tölovlar',
   'admin.payments.banner': 'Qölda tasdiqlanadigan tölovlar. «Pul keldi» ni faqat bankda aynan şu summa izohda şu kod bilan tuşganini körgandan keyin bosing.',
   'admin.payments.none': 'Kutilayotgan tölov yöq.',
+  'admin.payments.noneReceived': 'Hali tölov qabul qilinmagan.',
   'admin.payments.tabPending': 'Kutilmoqda',
   'admin.payments.tabDone': 'Qabul qilingan',
   'admin.payments.received': 'Pul keldi',

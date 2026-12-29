@@ -918,6 +918,7 @@ export const ru: Record<Key, string> = {
   'admin.nav.payments': 'Платежи',
   'admin.payments.banner': 'Платежи с ручным подтверждением. Нажимайте «Деньги пришли», только когда увидели в банке ровно эту сумму с этим кодом в комментарии.',
   'admin.payments.none': 'Нет ожидающих платежей.',
+  'admin.payments.noneReceived': 'Принятых платежей пока нет.',
   'admin.payments.tabPending': 'Ожидают',
   'admin.payments.tabDone': 'Приняты',
   'admin.payments.received': 'Деньги пришли',

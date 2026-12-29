@@ -87,6 +87,8 @@ for (const theme of themes) for (const width of sizes) {
       await sheet.getByLabel('Eng yuqori narx (söm)').fill('50000');
       await shot(publicPage, 'filters-price');
       await button(sheet, 'Natijalarni körsatiş').click();
+      await sheet.waitFor({ state: 'detached' });
+      await profile.waitFor({ state: 'detached' });
       await publicPage.getByText('DEMO Jasur').first().waitFor();
       await shot(publicPage, 'filtered');
       await visit(publicPage, '/?q=Madina', 'search');
@@ -361,6 +363,7 @@ for (const theme of themes) for (const width of sizes) {
           await shot(admin, 'safety-review');
           await admin.keyboard.press('Escape');
           await button(admin, 'SOS signallari').click();
+          await admin.getByText('SOS signallari yöq', { exact: true }).waitFor();
           await shot(admin, 'sos-queue');
         }
         if (path === 'users') {
@@ -387,7 +390,9 @@ for (const theme of themes) for (const width of sizes) {
           await shot(admin, 'audit-empty');
         }
         if (path === 'payments') {
+          await admin.getByText('Kutilayotgan tölov yöq.', { exact: true }).waitFor();
           await button(admin, 'Qabul qilingan').click();
+          await admin.getByText('Hali tölov qabul qilinmagan.', { exact: true }).waitFor();
           await shot(admin, 'payments-received');
         }
       });

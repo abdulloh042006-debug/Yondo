@@ -918,6 +918,7 @@ export const en: Record<Key, string> = {
   'admin.nav.payments': 'Payments',
   'admin.payments.banner': 'Manually confirmed payments. Press “Money received” only after you see exactly this amount with this code in the comment in your bank.',
   'admin.payments.none': 'No payments waiting.',
+  'admin.payments.noneReceived': 'No payments received yet.',
   'admin.payments.tabPending': 'Waiting',
   'admin.payments.tabDone': 'Received',
   'admin.payments.received': 'Money received',

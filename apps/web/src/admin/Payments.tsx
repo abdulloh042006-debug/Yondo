@@ -24,7 +24,9 @@ export function AdminPayments() {
         <button type="button" className={status === 'pending' ? 'btn sm' : 'btn sm ghost'} aria-pressed={status === 'pending'} onClick={() => { setOffset(0); setStatus('pending'); }}>{t('admin.payments.tabPending')}</button>
         <button type="button" className={status === 'succeeded' ? 'btn sm' : 'btn sm ghost'} aria-pressed={status === 'succeeded'} onClick={() => { setOffset(0); setStatus('succeeded'); }}>{t('admin.payments.tabDone')}</button>
       </div>
-      {res.loading && !res.data ? <Loading /> : res.error ? <ErrorState error={res.error} onRetry={res.reload} /> : !res.data?.length ? <Empty title={t('admin.payments.none')} /> : (
+      {res.loading && !res.data ? <Loading /> : res.error ? <ErrorState error={res.error} onRetry={res.reload} /> : !res.data?.length ? (
+        <Empty title={t(status === 'pending' ? 'admin.payments.none' : 'admin.payments.noneReceived')} />
+      ) : (
         <AdminTable label="admin.nav.payments">
             <thead><tr><th>{t('admin.col.reference')}</th><th>{t('admin.col.amount')}</th><th>{t('admin.col.created')}</th><th>{t('common.booking')}</th><th>{t('admin.col.status')}</th><th><span className="sr-only">{t('admin.col.action')}</span></th></tr></thead>
             <tbody>
