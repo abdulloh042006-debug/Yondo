@@ -205,8 +205,9 @@ export function Loading() {
 
 export function Sheet({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: ReactNode }) {
   const { palette } = useTheme();
+  const reduced = useReducedMotion();
   return (
-    <Modal visible={open} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={open} transparent animationType={reduced ? 'none' : 'slide'} onRequestClose={onClose}>
       <View style={styles.scrim}>
         <View role="dialog" aria-modal aria-label={title} style={[styles.sheet, { backgroundColor: palette.bg, borderColor: palette.line }]}>
           <ScrollView contentContainerStyle={{ gap: 12 }} keyboardShouldPersistTaps="handled">

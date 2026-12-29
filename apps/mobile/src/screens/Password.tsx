@@ -24,7 +24,7 @@ const CHECK_TEXT: Record<Exclude<CheckState, 'unknown'>, Key> = {
  * without a username/password sets both before anything else. `reauth_required` (the code sign-in is older
  * than 15 minutes) signs out and opens the code sign-in with an explanation.
  */
-export function PasswordSetupScreen({ user }: { user: User }) {
+export function PasswordSetupScreen({ user, onHelp }: { user: User; onHelp: () => void }) {
   const { reload, logout } = useAuth();
   const fixed = user.username ?? null;
   const [username, setUsername] = useState(fixed ?? '');
@@ -136,6 +136,7 @@ export function PasswordSetupScreen({ user }: { user: User }) {
         {errs.form && <ErrorText text={errs.form} />}
         <Row>
           <Button label={t('setup.submit')} busy={busy} onPress={() => void submit()} />
+          <Button kind="ghost" label={t('help.title')} onPress={onHelp} />
           <Button kind="ghost" label={t('account.logout')} onPress={() => void logout()} />
         </Row>
       </Card>
@@ -161,7 +162,7 @@ function DobField({ value, onChange, error }: { value: string; onChange: (v: str
 }
 
 /** Accounts from before the age limit give their date of birth once (PUT /auth/date-of-birth). */
-export function DobStepScreen() {
+export function DobStepScreen({ onHelp }: { onHelp: () => void }) {
   const { reload, logout } = useAuth();
   const [dob, setDob] = useState('');
   const [err, setErr] = useState<string>();
@@ -187,6 +188,7 @@ export function DobStepScreen() {
         <DobField value={dob} onChange={setDob} error={err} />
         <Row>
           <Button label={t('setup.submit')} busy={busy} onPress={() => void submit()} />
+          <Button kind="ghost" label={t('help.title')} onPress={onHelp} />
           <Button kind="ghost" label={t('account.logout')} onPress={() => void logout()} />
         </Row>
       </Card>

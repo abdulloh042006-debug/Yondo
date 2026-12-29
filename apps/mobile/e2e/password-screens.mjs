@@ -9,28 +9,12 @@
 import { demoNumber } from '../../web/e2e/login.mjs';
 import { demoOrigin, failure, launchBrowser, maskPrivate } from './browser.mjs';
 import { mkdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { codeSession } from './demo.mjs';
 
 const SITES = { web: demoOrigin(process.env.WEB ?? 'http://127.0.0.1:8777'), mobile: demoOrigin(process.env.MOB) };
-const OUT = process.env.OUT ?? 'e2e/.tmp/password-shots';
+const OUT = process.env.OUT ?? fileURLToPath(new URL('./.tmp/password-shots', import.meta.url));
 mkdirSync(OUT, { recursive: true, mode: 0o700 });
-
-async function api(base, path, body, token, method = 'POST') {
-  const r = await fetch(`${base}/api/v1${path}`, {
-    method, redirect: 'error',
-    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  if (!r.ok) throw new Error(`${path} ${r.status}`);
-  return r.status === 204 ? null : r.json();
-}
-/** A fresh code sign-in (with consent), as the app does it. `register` also sets a username + password. */
-async function codeSession(base, phone, register) {
-  const otp = await api(base, '/auth/otp/request', { phone_number: phone });
-  const pair = await api(base, '/auth/otp/verify', { phone_number: phone, code: otp.development_otp });
-  for (const [document, version] of Object.entries({ terms: '2026-11-19-draft', privacy: '2026-11-19-draft' })) await api(base, '/account/consents', { document, version }, pair.access_token);
-  if (register) await api(base, '/auth/registration', { date_of_birth: '1995-05-15', ...register }, pair.access_token);
-  return pair;
-}
 
 const browser = await launchBrowser();
 const shots = [];

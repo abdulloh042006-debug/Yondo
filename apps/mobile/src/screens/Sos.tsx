@@ -3,7 +3,7 @@ import { Linking, Text, View } from 'react-native';
 
 import { api, errorText, type Schemas } from '../api';
 import { useAuth } from '../auth';
-import { serviceLabel, t } from '../shared';
+import { needsAccountSetup, serviceLabel, t } from '../shared';
 import { FONT, useTheme } from '../theme';
 import { Banner, Button, ErrorText, H2, Loading, P, Row, Sheet } from '../ui';
 import { useResource } from '../useResource';
@@ -25,19 +25,18 @@ export function SosButton({ kind = 'danger' }: { kind?: 'danger' | 'ghost' }) {
 }
 
 function SosSheet({ onClose }: { onClose: () => void }) {
-  const { user } = useAuth();
+  const { user, state } = useAuth();
   return (
     <Sheet open title={t('sos.title')} onClose={onClose}>
       <P>{t('sos.intro')}</P>
       <Button kind="danger" label={t('help.emergency.call')} onPress={() => void Linking.openURL('tel:112')} />
-      {user ? (
+      {user && !needsAccountSetup(user) && (
         <>
           <TrustedContacts />
           <ModeratorSignal />
         </>
-      ) : (
-        <P muted>{t('sos.loginForMore')}</P>
       )}
+      {state.status === 'anon' && <P muted>{t('sos.loginForMore')}</P>}
       <Button kind="ghost" label={t('sos.close')} onPress={onClose} />
     </Sheet>
   );
@@ -50,6 +49,13 @@ function TrustedContacts() {
   return (
     <View style={{ gap: 8 }}>
       <H2>{t('help.contacts.title')}</H2>
+      {res.loading && <Loading />}
+      {!!res.error && (
+        <>
+          <ErrorText text={errorText(res.error)} />
+          <Button kind="ghost" small label={t('common.retry')} onPress={res.reload} />
+        </>
+      )}
       {res.data && res.data.length === 0 && <P muted>{t('sos.noContacts')}</P>}
       {res.data?.map((c) => (
         <View key={c.id} style={{ gap: 6 }}>

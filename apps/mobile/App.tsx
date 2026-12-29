@@ -4,7 +4,7 @@ import { Manrope_700Bold } from '@expo-google-fonts/manrope/700Bold';
 import { SpaceGrotesk_600SemiBold } from '@expo-google-fonts/space-grotesk/600SemiBold';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -50,11 +50,9 @@ export default function App() {
       <ThemeProvider>
         {go ? (
           <AuthProvider>
-            <FavoritesProvider>
-              <NavProvider>
-                <Shell />
-              </NavProvider>
-            </FavoritesProvider>
+            <NavProvider>
+              <Shell />
+            </NavProvider>
           </AuthProvider>
         ) : (
           <Splash />
@@ -87,18 +85,26 @@ function Shell() {
   const insets = useSafeAreaInsets();
   const { state, user, logout, reload } = useAuth();
   const nav = useNav();
-  const signedIn = !!user;
-  const { reset } = nav;
-  usePushRouting();
+  const clearPrivateRoutes = useEffectEvent(() => {
+    nav.reset(hasLoginIntent() ? 'login' : 'discover');
+    // A session expiring mid-call must not dismiss the emergency dialog.
+    if (nav.route.name === 'help') nav.push({ name: 'help' });
+  });
   useEffect(() => {
     // Signed out (or the session expired): close the account's screens. Sign-in resets in LoginScreen.
     // A pending login intent (the password setup asked for a fresh code sign-in) opens Kirish instead.
-    if (!signedIn) reset(hasLoginIntent() ? 'login' : 'discover');
-  }, [signedIn, reset]);
+    if (state.status === 'anon') clearPrivateRoutes();
+  }, [state.status]);
   const r = nav.route;
+  const help = () => nav.push({ name: 'help' });
   let screen;
-  if (state.status === 'loading') screen = <Screen><Loading /></Screen>;
-  else if (state.status === 'unavailable' && r.name !== 'help') screen = (
+  if (state.status === 'loading') screen = (
+    <Screen>
+      <Loading />
+      <Button kind="ghost" label={t('help.title')} onPress={help} />
+    </Screen>
+  );
+  else if (state.status === 'unavailable') screen = (
     <Screen>
       <ErrorText text={state.error.message} />
       <Button label={t('common.retry')} onPress={() => void reload()} />
@@ -106,7 +112,30 @@ function Shell() {
       <Button kind="ghost" label={t('account.logout')} onPress={() => void logout()} />
     </Screen>
   );
-  else if (r.name === 'login') screen = <LoginScreen then={r.then} mode={r.mode} notice={r.notice} />;
+  else if (user?.age_restricted) screen = <AgeRestrictedScreen onHelp={help} />;
+  else if (user?.password_setup_required) screen = <PasswordSetupScreen user={user} onHelp={help} />;
+  else if (user && !user.date_of_birth) screen = <DobStepScreen onHelp={help} />;
+  else screen = <Main />;
+  return (
+    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+      <StatusBar style={palette.dark ? 'light' : 'dark'} />
+      <Aurora />
+      <Header />
+      <View style={{ flex: 1, paddingBottom: insets.bottom }}>
+        {r.name === 'help' ? <HelpScreen /> : <ConsentGate key={user?.id}>{screen}</ConsentGate>}
+      </View>
+    </View>
+  );
+}
+
+/** The dock, private requests and permission offers only mount after the account gates. */
+function Main() {
+  const { user } = useAuth();
+  const nav = useNav();
+  const r = nav.route;
+  usePushRouting();
+  let screen;
+  if (r.name === 'login') screen = <LoginScreen then={r.then} mode={r.mode} notice={r.notice} />;
   else if (r.name === 'profile') screen = <ProfileScreen id={r.id} />;
   else if (r.name === 'booking') screen = <BookingDetailScreen id={r.id} />;
   else if (r.name === 'bookings') screen = <BookingsScreen />;
@@ -114,14 +143,7 @@ function Shell() {
   else if (r.name === 'account') screen = <AccountScreen />;
   else if (r.name === 'settings') screen = <SettingsScreen />;
   else if (r.name === 'notifications') screen = <NotificationsScreen />;
-  else if (r.name === 'help') screen = <HelpScreen />;
   else screen = <DiscoverScreen />;
-  // 18+ (owner, 2026-11-19), as on the web: a restricted account sees why first, even before the password step
-  // (Help stays open); an older account without a date of birth gives it once.
-  if (user?.age_restricted && r.name !== 'help') screen = <AgeRestrictedScreen onHelp={() => nav.push({ name: 'help' })} />;
-  // Owner, 2026-11-15: after a code sign-in an account without a username/password sets both first (Help stays open).
-  else if (user?.password_setup_required && r.name !== 'help') screen = <PasswordSetupScreen user={user} />;
-  else if (user && !user.date_of_birth && r.name !== 'help') screen = <DobStepScreen />;
   // The web dock (apps/web/src/ui/Layout.tsx): same items, order, icons and labels.
   const unreadCount = useUnreadNotifications();
   const tabs: { id: Tab; label: string; icon: string; dot?: boolean }[] = user
@@ -136,17 +158,14 @@ function Shell() {
         { id: 'login', label: t('nav.login'), icon: ICONS.user },
       ];
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }}>
-      <StatusBar style={palette.dark ? 'light' : 'dark'} />
-      <Aurora />
-      <Header />
-      <View style={{ flex: 1, paddingBottom: DOCK_H + insets.bottom + 18 }}>
-        <ConsentGate key={user?.id}>{screen}</ConsentGate>
+    <FavoritesProvider>
+      <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, paddingBottom: DOCK_H + 18 }}>{screen}</View>
+        <Toast bottom={DOCK_H + 18} />
+        {user && <PushOffer />}
+        <ShockwaveDock tabs={tabs} active={nav.tab} onSelect={(id) => nav.switchTab(id)} bottom={10} height={DOCK_H} />
       </View>
-      <Toast bottom={DOCK_H + insets.bottom + 18} />
-      {signedIn && !user?.password_setup_required && !user?.age_restricted && user?.date_of_birth && <PushOffer />}
-      <ShockwaveDock tabs={tabs} active={nav.tab} onSelect={(id) => nav.switchTab(id)} bottom={insets.bottom + 10} height={DOCK_H} />
-    </View>
+    </FavoritesProvider>
   );
 }
 
@@ -207,10 +226,9 @@ function Header() {
 function ConsentGate({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
   const nav = useNav();
-  const check = !!user && !user.age_restricted && (user.password_setup_required || !!user.date_of_birth)
-    && nav.route.name !== 'help';
+  const check = !!user && !user.age_restricted && (user.password_setup_required || !!user.date_of_birth);
   const res = useResource(
-    () => (check ? api.get<Schemas['ConsentState']>('/account/consents') : Promise.resolve(null)),
+    (signal) => (check ? api.get<Schemas['ConsentState']>('/account/consents', { signal }) : Promise.resolve(null)),
     [user?.id, check, user?.password_setup_required],
   );
   const [agree, setAgree] = useState(false);
@@ -220,7 +238,13 @@ function ConsentGate({ children }: { children: ReactNode }) {
   const setupFirst = user?.password_setup_required && res.error instanceof ApiError && res.error.status === 403
     && ['password_setup_required', 'date_of_birth_required'].includes(res.error.code);
   if (!check || setupFirst) return <>{children}</>;
-  if (res.loading) return <Screen><Loading /></Screen>;
+  if (res.loading) return (
+    <Screen>
+      <Loading />
+      <Button kind="ghost" label={t('help.title')} onPress={() => nav.push({ name: 'help' })} />
+      <Button kind="ghost" label={t('common.retry')} onPress={res.reload} />
+    </Screen>
+  );
   if (res.error || !validConsentList(required)) return (
     <Screen>
       <ErrorText text={errorText(res.error)} />
@@ -251,6 +275,7 @@ function ConsentGate({ children }: { children: ReactNode }) {
       {err && <ErrorText text={err} />}
       <Row>
         <Button label={t('legal.gate.accept')} busy={busy} onPress={() => void accept()} />
+        <Button kind="ghost" label={t('help.title')} onPress={() => nav.push({ name: 'help' })} />
         <Button kind="ghost" label={t('account.logout')} onPress={() => void logout()} />
       </Row>
     </Screen>

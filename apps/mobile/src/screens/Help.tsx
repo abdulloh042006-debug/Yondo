@@ -5,7 +5,7 @@ import { api, errorText, type Schemas } from '../api';
 import { useAuth } from '../auth';
 import { ICONS, Icon } from '../brand';
 import { useNav } from '../nav';
-import { REPORT_CATEGORY, REPORT_STATUS, SUPPORT_STATUS, t, type Key } from '../shared';
+import { REPORT_CATEGORY, REPORT_STATUS, SUPPORT_STATUS, needsAccountSetup, t, type Key } from '../shared';
 import { FONT, useTheme } from '../theme';
 import { Banner, Button, Card, Chip, ChipGroup, ErrorText, Field, H1, H2, Loading, P, Row, Screen, Tag, AppBar } from '../ui';
 import { useResource } from '../useResource';
@@ -27,7 +27,10 @@ const PHONE = /^\+?[0-9]{7,15}$/;
  */
 export function HelpScreen() {
   const nav = useNav();
-  const { user } = useAuth();
+  const { user, state } = useAuth();
+  const ready = !!user && !needsAccountSetup(user);
+  const guest = state.status === 'anon';
+  const login = () => nav.push({ name: 'login', then: { name: 'help' } });
   return (
     <Screen>
       <AppBar title={t('help.title')} onBack={nav.canGoBack ? nav.back : undefined} />
@@ -42,41 +45,44 @@ export function HelpScreen() {
         </Row>
       </EmergencyCard>
 
-      <Card style={{ gap: 10 }}>
-        <H2>{t('help.report.title')}</H2>
-        <P>{t('help.report.body')}</P>
-        <P muted style={{ fontSize: 14 }}>{t('help.report.noBooking')}</P>
-        <Row>
-          {user ? (
-            <Button kind="ghost" label={t('help.report.toBookings')} onPress={() => nav.switchTab('bookings')} />
-          ) : (
-            <Button kind="ghost" label={t('nav.login')} onPress={() => nav.switchTab('login')} />
-          )}
-        </Row>
-      </Card>
+      {(guest || ready) && (
+        <Card style={{ gap: 10 }}>
+          <H2>{t('help.report.title')}</H2>
+          <P>{t('help.report.body')}</P>
+          <P muted style={{ fontSize: 14 }}>{t('help.report.noBooking')}</P>
+          <Row>
+            {ready ? (
+              <Button kind="ghost" label={t('help.report.toBookings')} onPress={() => nav.switchTab('bookings')} />
+            ) : (
+              <Button kind="ghost" label={t('nav.login')} onPress={login} />
+            )}
+          </Row>
+        </Card>
+      )}
 
-      {user ? (
+      {ready && (
         <>
           <MyReports />
           <TrustedContacts />
         </>
-      ) : (
-        <Banner text={t('help.loginFor')} />
       )}
+      {guest && <Banner text={t('help.loginFor')} />}
 
       <Faq />
 
-      <Card style={{ gap: 10 }}>
-        <H2>{t('help.contact.title')}</H2>
-        <P muted>{t('help.support.body')}</P>
-        {user ? (
-          <SupportRequests />
-        ) : (
-          <Row>
-            <Button kind="ghost" label={t('help.support.login')} onPress={() => nav.switchTab('login')} />
-          </Row>
-        )}
-      </Card>
+      {(guest || ready || user?.age_restricted) && (
+        <Card style={{ gap: 10 }}>
+          <H2>{t('help.contact.title')}</H2>
+          <P muted>{t('help.support.body')}</P>
+          {user ? (
+            <SupportRequests />
+          ) : (
+            <Row>
+              <Button kind="ghost" label={t('help.support.login')} onPress={login} />
+            </Row>
+          )}
+        </Card>
+      )}
     </Screen>
   );
 }
