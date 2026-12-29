@@ -8,7 +8,7 @@ Newest entry first. Template at the bottom. Labels: PASS / FAIL / BLOCKED / NOT 
 - The owner has **no money right now**: Oracle sign-up stalled at the card step, DigitalOcean unfunded, no Telegram balance for other users' numbers.
 
 ## Next steps (priority order)
-- **Cloud integration review, 2026-12-28.** Continue Phase 19 on `codex/yondo-integration-review-2026-12-27`. Finish the masked day/night matrix, current full browser and PostgreSQL checks, then Android against a matching isolated API. Keep both backup branches intact. No public demo update.
+- **Cloud integration review, 2026-12-29.** Continue Phase 19 on `codex/yondo-integration-review-2026-12-27`. Address the Admin payment empty state and capture timing found in the matrix. Check mobile gates and navigation, then test Android against an isolated matching API. Keep both backup branches intact. No public demo update.
 000. **UI redesign (owner, 2026-11-18): phase 1 done** (S80): spec `docs/design/redesign-2026-11.md`, prototype `design-prototype/redesign/index.html`, brief `docs/tasks/2026-11-18-ui-redesign-brief.md` (owner answers override it). **Next: phase 2** = implement §8 of the spec in `apps/web` + `apps/mobile` after merging `origin/main` (with #44); verifier APPROVE, tests, 360 px screenshots, APK link per PR.
 000a. **S40 (2026-11-05): `main` now = this line.** A separate cloud session had built a second implementation from the old Phase 6 `main` and merged it as PR #8; at the owner's decision it was reverted and `design/prototype` merged into `main` (PR "Restore the owner-reviewed line"). Only the parts this line lacks are ported from the reverted PR #8, one small PR each, respecting CLAUDE.md §4: (1) ~~S3/MinIO photo adapter~~ done (S41, `YONDO_STORAGE_BACKEND=s3`), (2) ID + selfie verification, (3) gifts/vendor backend gaps (keep booking+gift checkout 503, no invented fees), (4) Expo mobile app on the brand tokens. The reverted code stays readable at commit `e6fb008`. `ccr-15294129-n60ucy` (S39 WIP) is still outside `main`, pending its verifier.
 00. ~~Set `YONDO_DEMO_ADMIN_PHONE` in Render~~ done 2026-10-29 (S38). **Owner:** sign in at the demo with that number (the code shows on screen) and open `/admin` to confirm.
@@ -35,6 +35,14 @@ Newest entry first. Template at the bottom. Labels: PASS / FAIL / BLOCKED / NOT 
 6. Housekeeping: decide on `ruff format` (50 files drift, not CI-enforced); keep screenshots/reports regenerated only when UI changes.
 
 ## Session log
+## Web and Expo browser review — 2026-12-29
+
+**PASS.** [CI #198](https://github.com/abdulloh042006-debug/Yondo/actions/runs/52412946275) completed all five jobs for `5b15e5a`. The built Web app and isolated API came from that exact tree. All 83 browser scenarios passed, including access to Help and SOS while consent was loading. The previous 625 PostgreSQL checks still cover the same API and migrations.
+
+**Visual review.** The `c704f1a` build produced 111 screens in each of four cells, day and night at 360 × 800 and 1440 × 900. All 444 private PNGs matched their recorded hashes, dimensions and route templates, with zero document overflow. Reviewed the 222 pairs and the single OCR alert, a displayed DEMO price. A desktop SOS queue still showed loading in one image. The Received tab used the Waiting tab's empty message. Preserve these findings when refreshing the captures. No screenshots or OCR text belong in Git.
+
+**Expo Web.** The 17/19 baseline used two obsolete English strings. A repeat exposed a setup race when the signed-in dock appeared before registration. `8b745e9` waits for the actual account response. With the matching `5b15e5a` application and isolated API, all 19 smoke checks passed, including no checkout before acceptance, two unavailable 503 responses with one idempotency key, reporting, the five-minute photo link warning, upload, reorder and deletion. Five fake push checks passed. Eight masked password-screen captures succeeded across Web and Expo Web. These results cover browser builds. Native APK, device delivery and Firebase remain separate checks.
+
 ## Web privacy, test receipts and visual checks — 2026-12-28
 
 **Backed up.** [CI #194](https://github.com/abdulloh042006-debug/Yondo/actions/runs/52353025834) passed at `4d17930` after waiting for chat effects and restricting public product data and availability. Catalogue and privacy checks passed on PostgreSQL (52) and SQLite (50 with two database-specific skips). [CI #195](https://github.com/abdulloh042006-debug/Yondo/actions/runs/52354276238) passed at `a43c260`. Independent results were 291 Web tests, 610 SQLite tests with 15 PostgreSQL-only skips, and 12 DEMO tests. Payment checks passed on PostgreSQL (24) and SQLite (22 with two skips).
