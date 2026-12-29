@@ -8,7 +8,7 @@ Newest entry first. Template at the bottom. Labels: PASS / FAIL / BLOCKED / NOT 
 - The owner has **no money right now**: Oracle sign-up stalled at the card step, DigitalOcean unfunded, no Telegram balance for other users' numbers.
 
 ## Next steps (priority order)
-- **Cloud integration review, 2026-12-29.** Continue Phase 19 on `codex/yondo-integration-review-2026-12-27`. Keep the filter actions visible at 360 px and check the language hint. Test Android last against an isolated API built from the APK revision. Record each ABI, app and API SHA, transport and Firebase state. Keep both backup branches intact. No public demo update.
+- **Cloud integration review, 2026-12-29.** Continue Phase 19 on `codex/yondo-integration-review-2026-12-27`. Test Android against an isolated API built from the APK revision. Record each ABI, app and API SHA, transport and Firebase state. Keep both backup branches intact. No public demo update.
 000. **UI redesign (owner, 2026-11-18): phase 1 done** (S80): spec `docs/design/redesign-2026-11.md`, prototype `design-prototype/redesign/index.html`, brief `docs/tasks/2026-11-18-ui-redesign-brief.md` (owner answers override it). **Next: phase 2** = implement §8 of the spec in `apps/web` + `apps/mobile` after merging `origin/main` (with #44); verifier APPROVE, tests, 360 px screenshots, APK link per PR.
 000a. **S40 (2026-11-05): `main` now = this line.** A separate cloud session had built a second implementation from the old Phase 6 `main` and merged it as PR #8; at the owner's decision it was reverted and `design/prototype` merged into `main` (PR "Restore the owner-reviewed line"). Only the parts this line lacks are ported from the reverted PR #8, one small PR each, respecting CLAUDE.md §4: (1) ~~S3/MinIO photo adapter~~ done (S41, `YONDO_STORAGE_BACKEND=s3`), (2) ID + selfie verification, (3) gifts/vendor backend gaps (keep booking+gift checkout 503, no invented fees), (4) Expo mobile app on the brand tokens. The reverted code stays readable at commit `e6fb008`. `ccr-15294129-n60ucy` (S39 WIP) is still outside `main`, pending its verifier.
 00. ~~Set `YONDO_DEMO_ADMIN_PHONE` in Render~~ done 2026-10-29 (S38). **Owner:** sign in at the demo with that number (the code shows on screen) and open `/admin` to confirm.
@@ -35,6 +35,12 @@ Newest entry first. Template at the bottom. Labels: PASS / FAIL / BLOCKED / NOT 
 6. Housekeeping: decide on `ruff format` (50 files drift, not CI-enforced); keep screenshots/reports regenerated only when UI changes.
 
 ## Session log
+## Discovery filters on small screens — 2026-12-29
+
+**Baseline.** GitHub confirmed `3f38b4d8009495c62cba2ad2aadeedcfb2a1d001` and [CI #205](https://github.com/abdulloh042006-debug/Yondo/actions/runs/52582041209) passed all five jobs. At 360×800 the bottom of Apply sat 95 px below the visible sheet. In `4d24309` the options scroll independently. Apply now ends 15 px inside the sheet. The language hint shows one code as required by the API.
+
+**Checks.** Web tests passed 296/296 after the layout change. In `0440f30` the placeholder and outline contrast improved. The build, lint on touched files and `npm run e2e:filters` passed. All 32 combinations used a local DEMO API. The discovery stage captured 32 masked images separately. Three OCR alerts matched the sample price. See [details](audits/2026-12-27-integration.md#discovery-filter-follow-up).
+
 ## Mobile safety, account controls and access checks — 2026-12-29
 
 **Done.** Backed up the history and unread fixes in `a5de412`, responsive discovery in `fd04628` and the cancellation, block, Profile and Settings changes in `cd4cc59`. [CI #202](https://github.com/abdulloh042006-debug/Yondo/actions/runs/52514173227), [#203](https://github.com/abdulloh042006-debug/Yondo/actions/runs/52515664826) and [#204](https://github.com/abdulloh042006-debug/Yondo/actions/runs/52578492433) each passed all five jobs. The independent reviewer approved all three checkpoints for the integration branch.

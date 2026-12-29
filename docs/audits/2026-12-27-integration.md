@@ -84,6 +84,18 @@ The checkout, mobile application and disposable FastAPI server used `cd4cc598b8c
 
 **Local links and evidence helpers.** The Web target was either unset or a second loopback server. Guest, customer and companion checks all passed in each configuration. Legal links opened the correct pages when configured. Studio appeared only for the companion and required an independent Web login. The new tab had no opener, mobile session keys or credentials in its navigation request. After an independent reviewer flagged the old helpers, the walkthrough uses a pre-established DEMO session off camera and explicitly reopens the theme picker. The updated capture tools exercised eight current header and confirmation states, 15 Web/mobile pairs and eight additional photo, filter, card and like pairs. The two clients used separate seeds, so recommendation ties can produce different first cards. The image object was served by an explicit test-only PNG fixture after the real private download endpoint granted access. The comparison also showed that the Web language placeholder suggested a list and that Apply could fall below the visible area at 360 px.
 
+## Discovery filter follow-up
+
+Open the Web home page at 360×800 in Uzbek 1995 and select Filters. Previously the bottom of Apply landed at y=883 while the sheet ended at y=788. After `4d24309` the bottom is at y=773. Only the options scroll. The language hint now shows one example code because the API compares one language at a time.
+
+The first axe check reported no serious or critical issue. Measuring the placeholder separately exposed a 3.68 to 1 ratio on Yondo night and 4.41 to 1 on Gul. The filter fields now use the theme's muted ink and a stronger outline. Recorded placeholder ratios on the finished build were 11.39 on Yondo, 8.84 on Yondo night, 7.85 on Gul, 7.46 on Rausch and 7.19 on Stone.
+
+Reproduce from `apps/web` at `0440f30` with `npm run build`, then `npm run e2e:filters` using the API Python and Chromium settings in the Web README. The initial exact-name selector missed the age shown beside a name, so the test now locates the public profile link. All 32 cases passed with the production build and an isolated FastAPI instance. The matrix covers 320×568, 360×800, 680×360 and 1440×900, day and night, Uzbek 1995 and 2026, Russian and English.
+
+Each case checks the translated submit button before scrolling and at the last field, the language example and its text and border contrast, Shift+Tab, Escape and focus return, and an axe WCAG 2 A/AA scan for serious or critical errors. A three-decimal price disables Apply. Entering ` uz ` and `50 000` sends `language=uz` and `price_max_minor=5000000`. HTTP 200 returned only DEMO Jasur and the UI dropped DEMO Madina.
+
+The discovery stage of `e2e/audit.mjs` produced eight fresh masked images per theme and size at 360×800 and 1440×900. All 32 had zero horizontal overflow. Offline OCR flagged three images for a six-digit number. In all three it read the example price `200 000` as one number. The captures remain private.
+
 ## Scope
 
 [Issue #60](https://github.com/abdulloh042006-debug/Yondo/issues/60) tracks the browser and visual work. Intermediate passes above establish individual fixes. They do not establish launch readiness or a completed hardware test.
