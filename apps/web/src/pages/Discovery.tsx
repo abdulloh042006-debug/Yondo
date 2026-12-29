@@ -236,55 +236,55 @@ function FilterSheet({ params, onApply, onClear, onClose }: { params: URLSearchP
   const priceError = price.trim() && toMinor(price.trim()) === null ? t('discovery.numbersOnly') : undefined;
   return (
     <form
-      className="stack"
+      className="discovery-sheet"
       onSubmit={(e) => {
         e.preventDefault();
         if (priceError) return;
         onApply({ rating_min: stars, city: city.trim(), language: language.trim(), price_max: price.trim(), sort: sort === 'default' ? '' : sort });
       }}
     >
-      <fieldset className="stack tight" style={{ border: 0, padding: 0, margin: 0 }}>
-        <legend className="label">{t('discovery.minStars')}</legend>
-        <div className="row" style={{ gap: 6 }}>
-          {['', ...STARS].map((v) => (
-            <button key={v} type="button" className="chip" aria-pressed={stars === v} onClick={() => setStars(v)}>
-              {v ? `${v}+ ★` : t('discovery.anyRating')}
-            </button>
-          ))}
-        </div>
-        <span className="hint">{t('discovery.starsNote')}</span>
-      </fieldset>
-      <fieldset className="stack tight" style={{ border: 0, padding: 0, margin: 0 }}>
-        <legend className="label">{t('discovery.sort')}</legend>
-        <div className="row" style={{ gap: 6 }}>
-          {SORTS.map((s) => (
-            <button key={s} type="button" className="chip" aria-pressed={sort === s} onClick={() => setSort(s)}>
-              {t(`discovery.sort.${s}` as Key)}
-            </button>
-          ))}
-        </div>
-      </fieldset>
-      <div className="bento">
-        <div className="field">
-          <label htmlFor="f-city">{t('common.city')}</label>
-          <input id="f-city" className="input" value={city} onChange={(e) => setCity(e.target.value)} maxLength={128} placeholder="Toshkent" />
-        </div>
-        <div className="field">
-          <label htmlFor="f-lang">{t('settings.language')}</label>
-          <input id="f-lang" className="input" value={language} onChange={(e) => setLanguage(e.target.value)} maxLength={64} placeholder="uz, ru, en" />
-        </div>
-        <div className="field">
-          <label htmlFor="f-price">{t('discovery.maxPrice')}</label>
-          <input id="f-price" className="input" inputMode="numeric" aria-invalid={!!priceError} aria-describedby={priceError ? 'f-price-err' : undefined} value={price} onChange={(e) => setPrice(e.target.value)} placeholder="200 000" />
-          {priceError && <span id="f-price-err" className="err" role="alert">{priceError}</span>}
+      <div className="stack discovery-options">
+        <fieldset className="stack tight" style={{ border: 0, padding: 0, margin: 0 }}>
+          <legend className="label">{t('discovery.minStars')}</legend>
+          <div className="row" style={{ gap: 6 }}>
+            {['', ...STARS].map((v) => (
+              <button key={v} type="button" className="chip" aria-pressed={stars === v} onClick={() => setStars(v)}>
+                {v ? `${v}+ ★` : t('discovery.anyRating')}
+              </button>
+            ))}
+          </div>
+          <span className="hint">{t('discovery.starsNote')}</span>
+        </fieldset>
+        <fieldset className="stack tight" style={{ border: 0, padding: 0, margin: 0 }}>
+          <legend className="label">{t('discovery.sort')}</legend>
+          <div className="row" style={{ gap: 6 }}>
+            {SORTS.map((s) => (
+              <button key={s} type="button" className="chip" aria-pressed={sort === s} onClick={() => setSort(s)}>
+                {t(`discovery.sort.${s}` as Key)}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <div className="discovery-fields">
+          <div className="field">
+            <label htmlFor="f-city">{t('common.city')}</label>
+            <input id="f-city" className="input" value={city} onChange={(e) => setCity(e.target.value)} maxLength={128} placeholder="Toshkent" />
+          </div>
+          <div className="field">
+            <label htmlFor="f-lang">{t('settings.language')}</label>
+            <input id="f-lang" className="input" value={language} onChange={(e) => setLanguage(e.target.value)} maxLength={64} placeholder="uz" />
+          </div>
+          <div className="field">
+            <label htmlFor="f-price">{t('discovery.maxPrice')}</label>
+            <input id="f-price" className="input" inputMode="decimal" aria-invalid={!!priceError} aria-describedby={priceError ? 'f-price-err' : undefined} value={price} onChange={(e) => setPrice(e.target.value)} placeholder="200 000" />
+            {priceError && <span id="f-price-err" className="err" role="alert">{priceError}</span>}
+          </div>
         </div>
       </div>
-      <div className="row" style={{ justifyContent: 'space-between' }}>
+      <div className="discovery-actions">
         <button type="button" className="btn ghost" onClick={onClear}>{t('discovery.clearAll')}</button>
-        <div className="row">
-          <button type="button" className="btn ghost" onClick={onClose}>{t('discovery.close')}</button>
-          <button className="btn" disabled={!!priceError}>{t('discovery.apply')}</button>
-        </div>
+        <button type="button" className="btn ghost" onClick={onClose}>{t('discovery.close')}</button>
+        <button type="submit" className="btn" disabled={!!priceError}>{t('discovery.apply')}</button>
       </div>
     </form>
   );

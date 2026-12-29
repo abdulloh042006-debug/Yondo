@@ -84,9 +84,17 @@ for (const theme of themes) for (const width of sizes) {
       const sheet = publicPage.getByRole('dialog');
       await sheet.waitFor();
       await shot(publicPage, 'filters');
+      const apply = button(sheet, 'Natijalarni körsatiş');
+      assert.equal(await sheet.locator('#f-lang').getAttribute('placeholder'), 'uz');
+      assert.ok(await apply.evaluate(el => {
+        const box = el.getBoundingClientRect();
+        const dialog = el.closest('[role=dialog]').getBoundingClientRect();
+        return box.height >= 44 && box.bottom <= dialog.bottom && box.bottom <= innerHeight &&
+          el.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+      }), 'Apply must be visible and reachable on opening the filters');
       await sheet.getByLabel('Eng yuqori narx (söm)').fill('50000');
       await shot(publicPage, 'filters-price');
-      await button(sheet, 'Natijalarni körsatiş').click();
+      await apply.click();
       await sheet.waitFor({ state: 'detached' });
       await profile.waitFor({ state: 'detached' });
       await publicPage.getByText('DEMO Jasur').first().waitFor();

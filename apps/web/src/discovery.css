@@ -156,3 +156,50 @@
   .discover-intro p { font-size: .83rem; }
   .page:has(.discover) { padding-top: 12px; }
 }
+
+/* Keep actions outside the scrolling options, including with the keyboard open. */
+.glass.dialog:has(> .discovery-sheet) {
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  padding: clamp(14px, 4vw, 24px);
+  gap: 12px;
+}
+.discovery-sheet {
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  gap: 12px;
+  min-height: 0;
+}
+.discovery-options {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+  margin: -5px;
+  scroll-padding-block: 8px;
+}
+.discovery-options fieldset, .discovery-fields .field, .discovery-fields input { min-width: 0; }
+.discovery-options .chip { justify-content: center; }
+.discovery-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.discovery-fields .field:last-child { grid-column: 1 / -1; }
+.discovery-actions {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 8px;
+  border-top: 1px solid var(--c-line);
+  padding-top: 12px;
+}
+.discovery-actions .btn { min-height: 44px; padding: 6px 12px; overflow-wrap: anywhere; }
+.discovery-actions .btn[type="submit"] { min-height: 48px; }
+@media (max-width: 539px) {
+  .discovery-options .chip { padding-inline: 9px; font-size: .875rem; overflow-wrap: anywhere; }
+  .discovery-options fieldset:nth-child(2) .row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .discovery-actions { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+  .discovery-actions .btn[type="submit"] { grid-column: 1 / -1; }
+}
