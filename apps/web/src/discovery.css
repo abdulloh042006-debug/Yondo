@@ -158,8 +158,14 @@
 }
 
 /* Keep actions outside the scrolling options, including with the keyboard open. */
+.overlay:has(> .dialog > .discovery-sheet) {
+  container: filters / size;
+  grid-template-rows: minmax(0, 1fr);
+  padding-block: calc(12px + var(--filter-top, 0px)) calc(12px + var(--filter-bottom, 0px));
+}
 .glass.dialog:has(> .discovery-sheet) {
   grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  max-height: min(92dvh, 100%);
   padding: clamp(14px, 4vw, 24px);
   gap: 12px;
 }
@@ -206,4 +212,13 @@
   }
   .discovery-actions { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
   .discovery-actions .btn[type="submit"] { grid-column: 1 / -1; }
+}
+@container filters (height < 320px) {
+  .glass.dialog:has(> .discovery-sheet) { padding-block: 8px; gap: 6px; }
+  .discovery-sheet { gap: 6px; }
+  .discovery-actions { padding-top: 6px; gap: 4px; }
+}
+@container filters (height < 215px) {
+  .glass.dialog:has(> .discovery-sheet) > h2 { position: absolute; clip-path: inset(50%); }
+  .glass.dialog:has(> .discovery-sheet) { grid-template-rows: minmax(0, 1fr); }
 }

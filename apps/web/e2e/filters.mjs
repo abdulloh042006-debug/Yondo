@@ -37,6 +37,38 @@ function fieldContrast(input) {
   return { text: Math.max(bg / text, text / bg), edge: Math.max(border / surface, surface / border) };
 }
 
+// A soft keyboard can reduce only the visual viewport. This simulates its metrics,
+// including a browser pan, without claiming an Android or iOS keyboard test.
+async function keyboardViewport(price) {
+  await price.evaluate(async input => {
+    const viewport = window.visualViewport;
+    const height = innerWidth === 680 ? 180 : innerWidth === 320 ? 278 : 410;
+    const top = 32;
+    const update = async () => {
+      viewport.dispatchEvent(new Event('resize'));
+      await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+    };
+    Object.defineProperties(viewport, {
+      height: { configurable: true, value: height },
+      offsetTop: { configurable: true, value: top },
+    });
+    try {
+      await update();
+      for (const el of [input, input.form.querySelector('[type=submit]')]) {
+        const box = el.getBoundingClientRect();
+        if (box.top < top || box.bottom > top + height ||
+            !el.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))) {
+          throw new Error('The keyboard would cover the focused input or Apply');
+        }
+      }
+    } finally {
+      delete viewport.height;
+      delete viewport.offsetTop;
+      await update();
+    }
+  });
+}
+
 async function check(page, web, label, theme) {
   await page.goto(web);
   const excluded = page.getByRole('link', { name: /DEMO Madina/ });
@@ -83,6 +115,8 @@ async function check(page, web, label, theme) {
   await price.fill('50 000');
   await price.scrollIntoViewIfNeeded();
   assert.ok(await reachable(), 'Apply must remain visible when editing the last field');
+  if (page.viewportSize().width < 900) await keyboardViewport(price);
+  assert.ok(await reachable(), 'Apply must remain visible after dismissing the keyboard');
   const filtered = page.waitForResponse(response => {
     const url = new URL(response.url());
     return url.origin === web && url.pathname.endsWith('/discovery/companions')

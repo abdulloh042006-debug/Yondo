@@ -234,6 +234,33 @@ function FilterSheet({ params, onApply, onClear, onClose }: { params: URLSearchP
   const [price, setPrice] = useState(params.get('price_max') ?? '');
   const [sort, setSort] = useState(params.get('sort') ?? 'default');
   const priceError = price.trim() && toMinor(price.trim()) === null ? t('discovery.numbersOnly') : undefined;
+  const options = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const viewport = window.visualViewport;
+    const fields = options.current;
+    const overlay = fields?.closest<HTMLElement>('.overlay');
+    if (!viewport || !fields || !overlay) return;
+    // Some keyboards resize or pan only the visual viewport. Leave pinch zoom alone.
+    const fit = () => {
+      const top = viewport.scale === 1 ? Math.max(0, viewport.offsetTop) : 0;
+      const bottom = viewport.scale === 1 ? Math.max(0, window.innerHeight - viewport.height - top) : 0;
+      overlay.style.setProperty('--filter-top', top + 'px');
+      overlay.style.setProperty('--filter-bottom', bottom + 'px');
+      const active = document.activeElement;
+      if (!(active instanceof HTMLInputElement) || !fields.contains(active) || viewport.scale !== 1) return;
+      const box = active.getBoundingClientRect();
+      const frame = fields.getBoundingClientRect();
+      if (box.bottom > frame.bottom - 5) fields.scrollTop += box.bottom - frame.bottom + 5;
+      else if (box.top < frame.top + 5) fields.scrollTop += box.top - frame.top - 5;
+    };
+    fit();
+    viewport.addEventListener('resize', fit);
+    viewport.addEventListener('scroll', fit);
+    return () => {
+      viewport.removeEventListener('resize', fit);
+      viewport.removeEventListener('scroll', fit);
+    };
+  }, []);
   return (
     <form
       className="discovery-sheet"
@@ -243,7 +270,7 @@ function FilterSheet({ params, onApply, onClear, onClose }: { params: URLSearchP
         onApply({ rating_min: stars, city: city.trim(), language: language.trim(), price_max: price.trim(), sort: sort === 'default' ? '' : sort });
       }}
     >
-      <div className="stack discovery-options">
+      <div ref={options} className="stack discovery-options">
         <fieldset className="stack tight" style={{ border: 0, padding: 0, margin: 0 }}>
           <legend className="label">{t('discovery.minStars')}</legend>
           <div className="row" style={{ gap: 6 }}>

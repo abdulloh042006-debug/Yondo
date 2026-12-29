@@ -41,6 +41,8 @@ Newest entry first. Template at the bottom. Labels: PASS / FAIL / BLOCKED / NOT 
 
 **Checks.** Web tests passed 296/296 after the layout change. In `0440f30` the placeholder and outline contrast improved. The build, lint on touched files and `npm run e2e:filters` passed. All 32 combinations used a local DEMO API. The discovery stage captured 32 masked images separately. Three OCR alerts matched the sample price. See [details](audits/2026-12-27-integration.md#discovery-filter-follow-up).
 
+**Keyboard follow-up.** GitHub confirmed `13c6a2e0b999f2a099ee19008f9279f8de337986` and [CI #206](https://github.com/abdulloh042006-debug/Yondo/actions/runs/52631235994) passed 5/5. Independent review highlighted that a phone keyboard may leave the layout viewport unchanged. A controlled visual viewport resize exposed an occluded field or submit button. The filter overlay now follows the visible area, keeps the active field in view and leaves pinch zoom alone. The browser test simulates viewport changes. Native keyboard testing is separate.
+
 ## Mobile safety, account controls and access checks — 2026-12-29
 
 **Done.** Backed up the history and unread fixes in `a5de412`, responsive discovery in `fd04628` and the cancellation, block, Profile and Settings changes in `cd4cc59`. [CI #202](https://github.com/abdulloh042006-debug/Yondo/actions/runs/52514173227), [#203](https://github.com/abdulloh042006-debug/Yondo/actions/runs/52515664826) and [#204](https://github.com/abdulloh042006-debug/Yondo/actions/runs/52578492433) each passed all five jobs. The independent reviewer approved all three checkpoints for the integration branch.

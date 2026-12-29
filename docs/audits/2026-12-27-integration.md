@@ -96,6 +96,8 @@ Each case checks the translated submit button before scrolling and at the last f
 
 The discovery stage of `e2e/audit.mjs` produced eight fresh masked images per theme and size at 360×800 and 1440×900. All 32 had zero horizontal overflow. Offline OCR flagged three images for a six-digit number. In all three it read the example price `200 000` as one number. The captures remain private.
 
+**Keyboard simulation after review.** Reducing only the visual viewport first failed at 320×568. The filter overlay now listens for visual viewport resize and pan events while mounted. A new `e2e:filters` run passed 32/32. The 24 smaller cases simulate a 32 px pan and visible heights of 278, 410 and 180 px respectively at widths 320, 360 and 680. The test checks both the focused price input and Apply against the visible area and tests the button again after restoration. The eight desktop cases retain their regular viewport. The discovery capture stage passed again at both widths and themes with the same three OCR price alerts. These are Chromium layout simulations. Physical keyboards, mobile browser chrome and real software keyboards need separate checks.
+
 ## Scope
 
 [Issue #60](https://github.com/abdulloh042006-debug/Yondo/issues/60) tracks the browser and visual work. Intermediate passes above establish individual fixes. They do not establish launch readiness or a completed hardware test.
