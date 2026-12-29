@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { api, errorText, type Schemas } from '../api';
 import { useAuth } from '../auth';
 import { ICONS, Icon } from '../brand';
+import { EmptyList } from '../listUi';
 import { useNav } from '../nav';
 import { serviceLabel, t, type Key } from '../shared';
 import { FONT, useTheme } from '../theme';
@@ -46,22 +47,27 @@ export function DiscoverScreen() {
     limit: LIMIT,
   };
   // Signed in: the token is sent so each card carries `liked_by_me`; discovery stays public otherwise.
-  const first = useResource(() => {
+  const search = useRef<AbortSignal | null>(null);
+  const first = useResource((signal) => {
+    search.current = signal;
     setExtra([]);
     setMore({ busy: false, done: false });
-    return api.get<Page>('/discovery/companions', { query: { ...base, offset: 0 }, anonymous: !user });
+    return api.get<Page>('/discovery/companions', { query: { ...base, offset: 0 }, signal, anonymous: !user });
   }, [query, filters.service, filters.stars, filters.sort, user?.id]);
-  const items = [...(first.data?.items ?? []), ...extra];
+  const items = first.data ? [...first.data.items, ...extra] : [];
   const hasMore = !!first.data?.has_more && !more.done;
 
   const loadMore = async () => {
-    if (more.busy) return;
+    const signal = search.current;
+    if (more.busy || !hasMore || !signal || signal.aborted) return;
     setMore({ busy: true, done: false });
     try {
-      const page = await api.get<Page>('/discovery/companions', { query: { ...base, offset: items.length }, anonymous: !user });
+      const page = await api.get<Page>('/discovery/companions', { query: { ...base, offset: items.length }, signal, anonymous: !user });
+      if (signal.aborted) return;
       setExtra((x) => [...x, ...page.items]);
       setMore({ busy: false, done: !page.has_more });
     } catch (e) {
+      if (signal.aborted) return;
       setMore({ busy: false, done: false, err: errorText(e) });
     }
   };
@@ -143,10 +149,9 @@ export function DiscoverScreen() {
         </>
       )}
       {first.data && items.length === 0 && (
-        <>
-          <P muted>{chips.length ? t('discovery.noMatch') : t('discovery.noneVisible')}</P>
-          {chips.length > 0 && <Button kind="ghost" label={t('discovery.clearFilters')} onPress={clearAll} />}
-        </>
+        <EmptyList icon="search" title={t(chips.length ? 'discovery.noMatch' : 'discovery.noneVisible')}
+          hint={chips.length ? t('discovery.tryChange') : undefined}
+          action={chips.length ? { label: t('discovery.clearFilters'), run: clearAll } : undefined} />
       )}
       {first.data && items.length > 0 && view === 'cards' && (
         <CardDeck

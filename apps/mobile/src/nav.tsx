@@ -11,11 +11,11 @@ export type Route =
   | { name: 'discover' }
   | { name: 'profile'; id: string }
   | { name: 'favorites' }
-  | { name: 'bookings' }
+  | { name: 'bookings'; offset?: number }
   | { name: 'booking'; id: string }
   | { name: 'account' }
   | { name: 'settings' }
-  | { name: 'notifications' }
+  | { name: 'notifications'; offset?: number }
   | { name: 'help' }
   | { name: 'login'; then?: Route; mode?: 'password' | 'code' | 'reset'; notice?: string }
 export type Tab = 'discover' | 'favorites' | 'bookings' | 'account' | 'login';
@@ -26,6 +26,7 @@ interface NavApi {
   canGoBack: boolean;
   push: (route: Route) => void;
   back: () => void;
+  setOffset: (offset: number) => void;
   switchTab: (tab: Tab) => void;
   /** Back to the tab roots on the Kashf tab (after sign-in/out, so no screen of another account stays open). */
   /** Back to the roots of every tab; `tab` picks the open tab (default Kashf). */
@@ -79,6 +80,13 @@ export function NavProvider({ children }: { children: ReactNode }) {
       canGoBack,
       push,
       back,
+      // Keep the list position in its stack entry when opening a detail.
+      setOffset: (offset) => setS((p) => {
+        const routes = p.stacks[p.tab];
+        const route = routes[routes.length - 1];
+        if (route.name !== 'bookings' && route.name !== 'notifications') return p;
+        return { ...p, stacks: { ...p.stacks, [p.tab]: [...routes.slice(0, -1), { ...route, offset }] } };
+      }),
       switchTab: (next) =>
         setS((p) => ({
           tab: next,

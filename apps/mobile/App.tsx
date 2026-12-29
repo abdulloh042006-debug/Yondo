@@ -31,7 +31,7 @@ import { t, useLang, validConsentList } from './src/shared';
 import { FONT, ThemeProvider, useTheme } from './src/theme';
 import { Button, ErrorText, H1, Loading, P, Row, Screen, TOUCH } from './src/ui';
 import { useResource } from './src/useResource';
-import { useUnreadNotifications } from './src/useUnreadNotifications';
+import { UnreadContext, useUnreadNotifications } from './src/useUnreadNotifications';
 import { hasLoginIntent } from './src/loginIntent';
 import { setItem } from './src/storage';
 
@@ -145,13 +145,13 @@ function Main() {
   else if (r.name === 'notifications') screen = <NotificationsScreen />;
   else screen = <DiscoverScreen />;
   // The web dock (apps/web/src/ui/Layout.tsx): same items, order, icons and labels.
-  const unreadCount = useUnreadNotifications();
+  const unread = useUnreadNotifications();
   const tabs: { id: Tab; label: string; icon: string; dot?: boolean }[] = user
     ? [
         { id: 'discover', label: t('nav.discover'), icon: ICONS.home },
         { id: 'favorites', label: t('nav.favorites'), icon: ICONS.heart },
         { id: 'bookings', label: t('nav.bookings'), icon: ICONS.cal },
-        { id: 'account', label: t('nav.profile'), icon: ICONS.user, dot: unreadCount > 0 },
+        { id: 'account', label: t('nav.profile'), icon: ICONS.user, dot: (unread.count ?? 0) > 0 },
       ]
     : [
         { id: 'discover', label: t('nav.discover'), icon: ICONS.home },
@@ -160,7 +160,9 @@ function Main() {
   return (
     <FavoritesProvider>
       <View style={{ flex: 1 }}>
-        <View style={{ flex: 1, paddingBottom: DOCK_H + 18 }}>{screen}</View>
+        <View style={{ flex: 1, paddingBottom: DOCK_H + 18 }}>
+          <UnreadContext.Provider value={unread}>{screen}</UnreadContext.Provider>
+        </View>
         <Toast bottom={DOCK_H + 18} />
         {user && <PushOffer />}
         <ShockwaveDock tabs={tabs} active={nav.tab} onSelect={(id) => nav.switchTab(id)} bottom={10} height={DOCK_H} />

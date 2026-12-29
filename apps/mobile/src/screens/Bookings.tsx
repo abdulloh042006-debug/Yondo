@@ -2,6 +2,7 @@ import { Pressable, Text } from 'react-native';
 
 import { api, errorText, type Schemas } from '../api';
 import { useAuth } from '../auth';
+import { EmptyList, PAGE_SIZE, PageControls } from '../listUi';
 import { useNav } from '../nav';
 import { BOOKING_STATUS, formatInstant, formatMoney, serviceLabel, t } from '../shared';
 import { FONT, useTheme } from '../theme';
@@ -15,9 +16,10 @@ export function BookingsScreen() {
   const nav = useNav();
   const { user } = useAuth();
   const { palette } = useTheme();
+  const offset = nav.route.name === 'bookings' ? nav.route.offset ?? 0 : 0;
   const res = useResource(
-    () => (user ? api.get<Booking[]>('/bookings', { query: { limit: 50 } }) : Promise.resolve([] as Booking[])),
-    [user?.id],
+    (signal) => (user ? api.get<Booking[]>('/bookings', { signal, query: { limit: PAGE_SIZE + 1, offset } }) : Promise.resolve([] as Booking[])),
+    [user?.id, offset],
   );
   if (!user) {
     return (
@@ -29,22 +31,21 @@ export function BookingsScreen() {
     );
   }
   return (
-    <Screen>
+    <Screen key={offset}>
       <H1>{t('bookings.title')}</H1>
-      <Banner text={t('bookings.banner')} />
-      <Row>
-        <Button kind="ghost" small label={t('common.retry')} onPress={res.reload} />
-      </Row>
+      {!!res.data?.length && <Banner text={t('bookings.banner')} />}
+      {(!!res.error || !!res.data?.length) && (
+        <Row>
+          <Button kind="ghost" small label={t(res.error ? 'common.retry' : 'safety.refresh')} busy={res.loading} onPress={res.reload} />
+        </Row>
+      )}
       {res.loading && !res.data && <Loading />}
       {!!res.error && <ErrorText text={errorText(res.error)} />}
       {res.data?.length === 0 && (
-        <>
-          <P>{t('bookings.empty')}</P>
-          <P muted>{t('bookings.emptyBody')}</P>
-          <Button label={t('bookings.find')} onPress={() => nav.switchTab('discover')} />
-        </>
+        <EmptyList icon="cal" title={t('bookings.empty')} hint={offset ? undefined : t('bookings.emptyBody')}
+          action={offset ? undefined : { label: t('bookings.find'), run: () => nav.switchTab('discover') }} />
       )}
-      {res.data?.map((b) => (
+      {res.data?.slice(0, PAGE_SIZE).map((b) => (
         <Pressable
           key={b.id}
           role="button"
@@ -62,6 +63,7 @@ export function BookingsScreen() {
           </Card>
         </Pressable>
       ))}
+      {res.data && <PageControls offset={offset} received={res.data.length} />}
     </Screen>
   );
 }

@@ -10,6 +10,7 @@ import { LANGS, UZ_ALPHABETS, formatInstant, getLang, getUzAlphabet, prettyPhone
 import { playNotifySound, setSoundEnabled, soundEnabled, loadSoundPref } from '../notifySound';
 import { FONT, useTheme, type ThemeChoice } from '../theme';
 import { Banner, Button, Card, Chip, ChipGroup, ErrorText, H1, H2, Loading, MenuRow, P, Row, Screen, AppBar } from '../ui';
+import { useUnread } from '../useUnreadNotifications';
 import { useResource } from '../useResource';
 import { HoldToConfirm } from '../hold';
 import { openWeb } from './Account';
@@ -27,13 +28,13 @@ export function SettingsScreen() {
   const nav = useNav();
   const { user } = useAuth();
   const { choice, setChoice } = useTheme();
-  const unread = useResource(() => (user ? api.get<{ unread_count: number }>('/notifications/unread-count') : Promise.resolve(null)), [user?.id]);
+  const { count } = useUnread();
   const themes: { id: ThemeChoice; label: string }[] = [
     { id: 'system', label: t('mobile.themeSystem') },
     { id: 'yondo', label: t('theme.yondo.label') },
     { id: 'yondo-tun', label: t('theme.yondo-tun.label') },
   ];
-  const n = unread.data?.unread_count ?? 0;
+  const n = count ?? 0;
   return (
     <Screen>
       <AppBar title={t('settings.title')} onBack={nav.canGoBack ? nav.back : undefined} />
