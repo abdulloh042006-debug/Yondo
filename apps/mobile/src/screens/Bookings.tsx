@@ -33,7 +33,6 @@ export function BookingsScreen() {
   return (
     <Screen key={offset}>
       <H1>{t('bookings.title')}</H1>
-      {!!res.data?.length && <Banner text={t('bookings.banner')} />}
       {(!!res.error || !!res.data?.length) && (
         <Row>
           <Button kind="ghost" small label={t(res.error ? 'common.retry' : 'safety.refresh')} busy={res.loading} onPress={res.reload} />
@@ -63,6 +62,7 @@ export function BookingsScreen() {
           </Card>
         </Pressable>
       ))}
+      {!!res.data?.length && <Banner text={t('bookings.banner')} />}
       {res.data && <PageControls offset={offset} received={res.data.length} />}
     </Screen>
   );

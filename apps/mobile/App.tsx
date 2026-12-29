@@ -137,7 +137,7 @@ function Main() {
   let screen;
   if (r.name === 'login') screen = <LoginScreen then={r.then} mode={r.mode} notice={r.notice} />;
   else if (r.name === 'profile') screen = <ProfileScreen id={r.id} />;
-  else if (r.name === 'booking') screen = <BookingDetailScreen id={r.id} />;
+  else if (r.name === 'booking') screen = <BookingDetailScreen key={r.id} id={r.id} />;
   else if (r.name === 'bookings') screen = <BookingsScreen />;
   else if (r.name === 'favorites') screen = <FavoritesScreen />;
   else if (r.name === 'account') screen = <AccountScreen />;

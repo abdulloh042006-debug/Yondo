@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { Linking } from 'react-native';
+import { Linking, Text, View } from 'react-native';
 
 import { ApiError, api, errorText, type Schemas } from '../api';
 import { paymentAction, withPayment } from '../../../web/src/lib/payment';
 import { useAuth } from '../auth';
+import { HoldToConfirm } from '../hold';
 import { useNav } from '../nav';
 import { BOOKING_STATUS, REPORT_CATEGORY, formatInstant, formatMoney, roleLabel, serviceLabel, t, type Key } from '../shared';
+import { FONT, useTheme } from '../theme';
 import { Banner, Button, Card, Chip, ChipGroup, ErrorText, Field, H1, H2, Loading, P, Row, Screen, Sheet, Tag, useConfirm, AppBar } from '../ui';
 import { useResource } from '../useResource';
 import { ATTENTION, type Booking } from './Bookings';
@@ -16,19 +18,23 @@ const PAYMENT_STATUS = ['creating', 'pending', 'succeeded', 'failed'];
 
 export function BookingDetailScreen({ id }: { id: string }) {
   const nav = useNav();
+  const { palette } = useTheme();
   const { user } = useAuth();
-  const res = useResource(() => api.get<Booking>(`/bookings/${id}`), [id]);
-  const blocked = useResource(() => api.get<string[]>('/safety/blocked-bookings', { query: { booking_id: id } }), [id]);
+  const res = useResource(signal => api.get<Booking>(`/bookings/${id}`, { signal }), [id]);
+  const blocked = useResource(signal => api.get<string[]>('/safety/blocked-bookings', { signal, query: { booking_id: id } }), [id]);
   const confirm = useConfirm();
+  const [undoing, setUndoing] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [notice, setNotice] = useState<string>();
   const b = res.data;
-  if (res.loading && !b) return <Screen><Loading /></Screen>;
+  const header = <AppBar title={t('bd.title')} onBack={nav.back} />;
+  if (res.loading && !b) return <Screen>{header}<Loading /></Screen>;
   if (!b) {
     return (
       <Screen>
         <H1>{res.error instanceof ApiError && res.error.status === 404 ? t('bd.notFound') : t('common.failedTitle')}</H1>
         <P muted>{errorText(res.error)}</P>
+        {!(res.error instanceof ApiError && res.error.status === 404) && <Button label={t('common.retry')} onPress={res.reload} />}
         <Button kind="ghost" label={t('bd.back')} onPress={nav.back} />
       </Screen>
     );
@@ -36,66 +42,94 @@ export function BookingDetailScreen({ id }: { id: string }) {
   const mine = b.customer_id === user?.id; // the customer side of this booking
   const isCompanion = !!user?.roles.includes('companion');
   const isBlocked = !!blocked.data?.includes(b.id);
-  const act = (kind: 'accept' | 'decline' | 'cancel') =>
+  const act = (kind: 'accept' | 'decline') =>
     confirm.ask({
       title: t(`bookings.${kind}.title` as Key),
       body: t(`bookings.${kind}.body` as Key),
       confirm: t(`bookings.${kind}.confirm` as Key),
       run: async () => {
-        await api.post(`/bookings/${b.id}/${kind}`, kind === 'accept' ? undefined : { reason: '' });
+        const next = await api.post<Booking>(`/bookings/${b.id}/${kind}`, kind === 'accept' ? undefined : { reason: '' });
         setNotice(t(`bookings.${kind}.done` as Key));
-        res.reload();
+        res.setData(next);
       },
     });
-  const toggleBlock = () =>
-    isBlocked
-      ? void api.del(`/safety/bookings/${b.id}/block`).then(() => { setNotice(t('block.undone')); blocked.reload(); }, (e) => setNotice(errorText(e)))
-      : confirm.ask({
-          title: t('block.title'),
-          body: t('block.body'),
-          confirm: t('block.action'),
-          run: async () => {
-            await api.put(`/safety/bookings/${b.id}/block`);
-            setNotice(t('block.done'));
-            blocked.reload();
-          },
-        });
-
+  const blockPath = '/safety/bookings/' + b.id + '/block';
+  const undoBlock = async () => {
+    if (undoing) return;
+    setUndoing(true);
+    try {
+      await api.del(blockPath);
+      blocked.setData([]);
+      setNotice(t('block.undone'));
+    } catch (e) {
+      setNotice(errorText(e));
+    } finally {
+      setUndoing(false);
+    }
+  };
+  const row = (label: string, value: string) => (
+    <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'space-between', alignItems: 'baseline' }}>
+      <Text style={{ color: palette.muted, fontFamily: FONT.body, fontSize: 15, maxWidth: '42%' }}>{label}</Text>
+      <Text style={{ color: palette.fg, fontFamily: FONT.bold, fontSize: 15, flexShrink: 1, textAlign: 'right' }}>{value}</Text>
+    </View>
+  );
   return (
     <Screen>
-      <AppBar title={t('bd.title')} onBack={nav.back} />
-      <Row>
-        <Tag text={BOOKING_STATUS[b.status]?.label ?? b.status} attention={ATTENTION.has(b.status)} />
-        {isBlocked && <Tag text={t('block.blockedTag')} attention />}
-      </Row>
-      <Card>
-        <P>{serviceLabel(b.service_code)}</P>
-        <P muted>{`${t('common.time')}: ${formatInstant(b.starts_at)} — ${formatInstant(b.ends_at)} (${t('common.minutesShort', { n: b.duration_minutes })})`}</P>
-        <P muted>{`${t('common.place')}: ${b.meeting_place}`}</P>
-        <P muted>{`${t('common.price')}: ${formatMoney(b.price_minor, b.currency)}`}</P>
-        <P muted>{`${t('bookings.yourRole')}: ${roleLabel(mine ? 'customer' : 'companion')}`}</P>
+      {header}
+      <Card style={{ gap: 12 }}>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <H2>{serviceLabel(b.service_code)}</H2>
+          <Tag text={BOOKING_STATUS[b.status]?.label ?? b.status} attention={ATTENTION.has(b.status)} />
+          {isBlocked && <Tag text={t('block.blockedTag')} attention />}
+        </Row>
+        {row(t('common.time'), formatInstant(b.starts_at) + ' — ' + formatInstant(b.ends_at) + ' (' + t('common.minutesShort', { n: b.duration_minutes }) + ')')}
+        {row(t('common.place'), b.meeting_place)}
+        {row(t('common.price'), formatMoney(b.price_minor, b.currency))}
+        {row(t('bookings.yourRole'), roleLabel(mine ? 'customer' : 'companion'))}
+        {isCompanion && !mine && b.status === 'pending' && (
+          <Row>
+            <Button label={t('bookings.accept.confirm')} onPress={() => act('accept')} />
+            <Button kind="ghost" label={t('bookings.decline.confirm')} onPress={() => act('decline')} />
+          </Row>
+        )}
       </Card>
       {notice && <Banner text={notice} />}
       <PaymentSection key={b.id} booking={b} isCustomer={mine} onChanged={res.reload} />
-      <Row>
-        {isCompanion && !mine && b.status === 'pending' && (
-          <>
-            <Button small label={t('bookings.accept.confirm')} onPress={() => act('accept')} />
-            <Button small kind="ghost" label={t('bookings.decline.confirm')} onPress={() => act('decline')} />
-          </>
-        )}
-        {['pending', 'accepted', 'confirmed'].includes(b.status) && (
-          <Button small kind="ghost" label={t('bookings.cancel.confirm')} onPress={() => act('cancel')} />
-        )}
-        <Button small kind="ghost" label={t('reportForm.action')} onPress={() => setReporting(true)} />
-        {blocked.error ? <>
-          <ErrorText text={errorText(blocked.error)} />
-          <Button small kind="ghost" label={t('common.retry')} onPress={blocked.reload} />
-        </> : <Button small kind="ghost" disabled={blocked.loading || !blocked.data}
-          label={isBlocked ? t('block.undo') : t('block.action')} onPress={toggleBlock} />}
-        {(b.status === 'confirmed' || b.status === 'active') && <SosButton />}
-      </Row>
+      <Card>
+        <H2>{t('bd.safety.title')}</H2>
+        <Row>
+          <Button small kind="ghost" label={t('reportForm.action')} onPress={() => setReporting(true)} />
+          {(b.status === 'confirmed' || b.status === 'active') && <SosButton />}
+        </Row>
+      </Card>
       <P muted>{t('mobile.webOnly')}</P>
+      {['pending', 'accepted', 'confirmed'].includes(b.status) && (
+        <HoldToConfirm key={b.status} label={t('bookings.cancel.confirm')} yesLabel={t('bookings.cancel.yes')}
+          doneLabel={t('bookings.cancel.done')} errorText={errorText} onConfirm={async () => {
+            const next = await api.post<Booking>('/bookings/' + b.id + '/cancel', { reason: '' });
+            res.setData(next);
+            setNotice(t('bookings.cancel.done'));
+          }}>
+          <H2>{t('bookings.cancel.title')}</H2>
+          <P muted>{t('bookings.cancel.body')}</P>
+        </HoldToConfirm>
+      )}
+      {blocked.loading ? <Loading /> : blocked.error || !blocked.data ? <>
+        <ErrorText text={errorText(blocked.error)} />
+        <Button small kind="ghost" label={t('common.retry')} onPress={blocked.reload} />
+      </> : isBlocked ? (
+        <Button kind="ghost" label={t('block.undo')} busy={undoing} onPress={() => void undoBlock()} />
+      ) : (
+        <HoldToConfirm label={t('block.action')} yesLabel={t('block.yes')} doneLabel={t('block.done')}
+          errorText={errorText} onConfirm={async () => {
+            await api.put(blockPath);
+            blocked.setData([b.id]);
+            setNotice(t('block.done'));
+          }}>
+          <H2>{t('block.title')}</H2>
+          <P muted>{t('block.body')}</P>
+        </HoldToConfirm>
+      )}
       {confirm.element}
       {reporting && <ReportSheet bookingId={b.id} aboutCompanion={mine} onClose={(sent) => { setReporting(false); if (sent) setNotice(t('reportForm.sent')); }} />}
     </Screen>
@@ -104,7 +138,7 @@ export function BookingDetailScreen({ id }: { id: string }) {
 
 /** Pay only when the booking is `accepted`; one Idempotency-Key per attempt. 503 = unavailable, not declined. */
 function PaymentSection({ booking, isCustomer, onChanged }: { booking: Booking; isCustomer: boolean; onChanged: () => void }) {
-  const payments = useResource(() => api.get<Payment[]>(`/payments/bookings/${booking.id}`), [booking.id, booking.status]);
+  const payments = useResource(signal => api.get<Payment[]>(`/payments/bookings/${booking.id}`, { signal }), [booking.id, booking.status]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<ApiError>();
   const { latest, key, url, demo, review } = paymentAction(booking, isCustomer, payments.data);

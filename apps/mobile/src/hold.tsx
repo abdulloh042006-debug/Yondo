@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
+import { AccessibilityInfo, Animated, AppState, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useReducedMotion } from './brand';
 import { t } from './shared';
@@ -39,6 +39,12 @@ export function HoldToConfirm({
   const reduced = useReducedMotion();
   const [width, setWidth] = useState(0);
   const [phase, setPhase] = useState<'idle' | 'holding' | 'busy'>('idle');
+  // A tap can start and end in a single render. Release must still cancel the timer.
+  const active = useRef<typeof phase>('idle');
+  const change = (next: typeof phase) => {
+    active.current = next;
+    setPhase(next);
+  };
   const [twoStep, setTwoStep] = useState(false);
   const [err, setErr] = useState<string>();
   const progress = useRef(new Animated.Value(0)).current;
@@ -48,10 +54,10 @@ export function HoldToConfirm({
     timers.current.forEach(clearTimeout);
     timers.current = [];
   };
-  useEffect(() => clear, []);
-
   const run = async () => {
-    setPhase('busy');
+    if (active.current === 'busy') return;
+    change('busy');
+    clear();
     setErr(undefined);
     progress.setValue(1);
     try {
@@ -59,15 +65,15 @@ export function HoldToConfirm({
       if (doneLabel) AccessibilityInfo.announceForAccessibility(doneLabel);
     } catch (e) {
       setErr(errorText(e));
-      setPhase('idle');
+      change('idle');
       Animated.timing(progress, { toValue: 0, duration: 250, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
     }
   };
   const start = () => {
-    if (phase !== 'idle') return;
+    if (active.current !== 'idle') return;
     setTwoStep(false);
     setErr(undefined);
-    setPhase('holding');
+    change('holding');
     AccessibilityInfo.announceForAccessibility(t('hold.started'));
     progress.stopAnimation();
     progress.setValue(0);
@@ -76,17 +82,38 @@ export function HoldToConfirm({
     } else {
       Animated.timing(progress, { toValue: 1, duration: HOLD_MS, easing: Easing.linear, useNativeDriver: true }).start();
     }
-    timers.current.push(setTimeout(() => void run(), HOLD_MS));
+    timers.current.push(setTimeout(() => {
+      if (active.current === 'holding') void run();
+    }, HOLD_MS));
   };
   const cancel = () => {
-    if (phase !== 'holding') return;
+    if (active.current !== 'holding') return;
     clear();
     progress.stopAnimation();
-    setPhase('idle');
+    change('idle');
     AccessibilityInfo.announceForAccessibility(t('hold.cancelled'));
     if (reduced) progress.setValue(0);
     else Animated.timing(progress, { toValue: 0, duration: 250, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
   };
+
+  const interrupt = useEffectEvent(() => {
+    setTwoStep(false);
+    cancel();
+  });
+  useEffect(() => {
+    const blur = () => interrupt();
+    const state = AppState.addEventListener('change', next => {
+      if (next !== 'active') interrupt();
+    });
+    const android = Platform.OS === 'android' && AppState.addEventListener('blur', blur);
+    if (Platform.OS === 'web') window.addEventListener('blur', blur);
+    return () => {
+      clear();
+      state.remove();
+      if (android) android.remove();
+      if (Platform.OS === 'web') window.removeEventListener('blur', blur);
+    };
+  }, []);
 
   const openTwoStep = () => {
     setTwoStep(true);
@@ -115,13 +142,13 @@ export function HoldToConfirm({
           setTimeout(() => (own.current = false), 60);
         }}
         onPress={() => {
-          if (own.current || phase !== 'idle') return;
+          if (own.current || active.current !== 'idle') return;
           openTwoStep();
         }}
         // TalkBack / VoiceOver "activate" is never a hold: it opens the explicit two-step confirmation.
         accessibilityActions={[{ name: 'activate' }]}
         onAccessibilityAction={(e) => {
-          if (e.nativeEvent.actionName === 'activate' && phase === 'idle') openTwoStep();
+          if (e.nativeEvent.actionName === 'activate' && active.current === 'idle') openTwoStep();
         }}
         style={[styles.btn, { borderColor: palette.danger, backgroundColor: palette.surface }]}
       >
