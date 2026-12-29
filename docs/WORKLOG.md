@@ -35,6 +35,12 @@ Newest entry first. Template at the bottom. Labels: PASS / FAIL / BLOCKED / NOT 
 6. Housekeeping: decide on `ruff format` (50 files drift, not CI-enforced); keep screenshots/reports regenerated only when UI changes.
 
 ## Session log
+## First language choice and Android prebuild — 2026-12-29
+
+**Verified.** The Web check in [CI #207](https://github.com/abdulloh042006-debug/Yondo/actions/runs/52631939247) failed at `4692815`. The sign-out test saw one request while expecting two. A new regression at the first committed account screen reproduced the same count. In `0ceff73` the shared Web and Expo locale listener subscribes before the screen accepts input. The original sign-out assertion stays in place. The two focused suites passed 18/18 three times. Web passed 297/297 and Chromium passed 83/83 with all 859 Git blobs checked against `0ceff733707227f2577fa223b1636019d3a3a9a7`.
+
+**Android.** GitHub confirmed `2221480d0835dc5d82749e5fd4f36494e8be8fa7` and [CI #208](https://github.com/abdulloh042006-debug/Yondo/actions/runs/52632877646) passed 5/5. Expo Web passed 19/19 and the access gates passed 7/7. Expo generated the Android system theme value and removed unused permissions. A separate review prebuild and a temporary API fixture passed. APK compilation, a booted emulator, a physical device and Firebase delivery each need their own evidence.
+
 ## Discovery filters on small screens — 2026-12-29
 
 **Baseline.** GitHub confirmed `3f38b4d8009495c62cba2ad2aadeedcfb2a1d001` and [CI #205](https://github.com/abdulloh042006-debug/Yondo/actions/runs/52582041209) passed all five jobs. At 360×800 the bottom of Apply sat 95 px below the visible sheet. In `4d24309` the options scroll independently. Apply now ends 15 px inside the sheet. The language hint shows one code as required by the API.
