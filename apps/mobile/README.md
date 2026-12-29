@@ -58,6 +58,14 @@ npx expo start          # scan the QR code with Expo Go
 
 ## Checks
 
+In a clean disposable copy, run `npx expo prebuild --platform android --no-install`
+and `python e2e/android_manifest.py` from this folder to inspect the generated
+project. The image picker relies on the system's per-photo grant. The app
+plays a short alert in the foreground and keeps the Android notification
+channel sound. It does not need recording, a playback service, overlays or
+broad photo storage permissions. The check also verifies system theme support
+and SecureStore backup exclusions. A compiled APK needs a separate check.
+
 ```bash
 npm run typecheck                                   # also checks the shared apps/web modules
 npx expo export --platform web --output-dir /tmp/m  # Metro bundle (CI job "Mobile app typecheck and bundle")
