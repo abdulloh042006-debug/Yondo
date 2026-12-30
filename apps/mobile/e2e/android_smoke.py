@@ -33,7 +33,7 @@ def shell(*args):
 
 
 def nodes():
-    # No screenshot, shared storage dump or logcat. Restrict interactions to the app.
+    # No screenshot or shared storage dump. Restrict interactions to the app.
     output = shell("-tt", "uiautomator", "dump", "/dev/tty")
     start, end = output.find("<hierarchy"), output.rfind("</hierarchy>")
     if start < 0 or end < 0:
@@ -95,6 +95,36 @@ def launch():
     require("Status: ok" in shell("am", "start", "-W", "-n", APP + "/.MainActivity"), "Launch failed")
 
 
+def process_state(pid):
+    if pid in shell("pidof " + APP + " || true").split():
+        focus = next((line for line in shell("dumpsys", "window", "windows").splitlines()
+                      if "mCurrentFocus=" in line), "")
+        if not focus:
+            return "running"
+        if APP in focus:
+            return "running app-window"
+        if "permissioncontroller" in focus:
+            return "running permission-dialog"
+        return "running other-window"
+    # Only this emulator process. No log lines, messages or stack contents leave memory.
+    output = adb("logcat", "-d", "-b", "crash", "-b", "main", "--pid=" + pid,
+                 "-v", "brief", "AndroidRuntime:E", "ReactNativeJS:E", "ReactNative:E", "*:S")
+    signatures = (
+        "FATAL EXCEPTION", "JavascriptException", "IllegalStateException", "IllegalArgumentException",
+        "SecurityException", "RuntimeException", "NullPointerException", "OutOfMemoryError",
+        "ReferenceError", "TypeError", "RangeError", "Invariant Violation", "is not a function",
+        "Cannot read property", "doesn't exist", "Firebase", "Notifications", "SecureStore",
+        "NativeAnimated", "Reanimated", "ReactNativeJS", "Intl", "Hermes", "URLSearchParams",
+        "requestAnimationFrame", "AbortController", "structuredClone", "setNotificationHandler",
+        "addPushTokenListener", "getLastNotificationResponse", "clearLastNotificationResponse",
+    )
+    flags = [name for name in signatures if name.lower() in output.lower()]
+    # Restrict release-code locations to numeric Hermes offsets in the embedded JS bundle.
+    frames = re.findall(r"index\.android\.bundle:1:(\d{1,7})\b", output)
+    locations = ",".join(dict.fromkeys(frames[:8]))
+    return "stopped " + ",".join(flags) + (" bundle-offsets=" + locations if locations else "")
+
+
 def login_state(db, username, password):
     # Match known labels in memory. Never print a text field, ID, DB row or UI tree.
     screen = nodes()
@@ -109,6 +139,7 @@ def login_state(db, username, password):
     visible = {n.get(k, "") for n in screen if n.get("class") != "android.widget.EditText"
                for k in ("text", "content-desc")}
     flags = [key for key, label in labels.items() if label in visible]
+    flags.append("app-visible" if screen else "no-app-controls")
     for node in screen:
         if node.get("class") != "android.widget.EditText":
             continue
@@ -127,7 +158,7 @@ def login_state(db, username, password):
             flags.append("password-session")
         if conn.execute("SELECT 1 FROM password_login_guards WHERE failed_attempts > 0").fetchone():
             flags.append("rejected")
-    return ",".join(flags) or "no-marker"
+    return ",".join(flags)
 
 
 def smoke(apk, db, submit):
@@ -158,6 +189,8 @@ def sign_in(db, submit):
         print("PASS native anonymous discovery using the disposable API", flush=True)
         tap(find(r"^(Kirish|Kiriş)$"))
         tap(find(r"^EN( — English)?$"))
+        pid = shell("pidof", APP)
+        require(re.fullmatch(r"[0-9]+", pid), "Expected one running review app")
         enter("^Username or phone number", username)
         enter("^Password$", password)
         if submit == "enter":
@@ -171,7 +204,7 @@ def sign_in(db, submit):
         try:
             find("^Favourites")
         finally:
-            print("After", submit, login_state(db, username, password), flush=True)
+            print("After", submit, login_state(db, username, password), process_state(pid), flush=True)
         tap(find("^Bookings"))
         find("^Details:")
         print("PASS native English password sign-in and seeded booking list", flush=True)
@@ -204,7 +237,11 @@ def run(apk, submit="enter"):
 def run_isolated(apk, work, submit):
     # Abort if something else owns the port. The seed process also has to bind successfully.
     with socket.socket() as probe:
+        # Match uvicorn on Linux. Allow a previous test's TIME_WAIT socket,
+        # while retaining exclusive access against any listening service.
+        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         probe.bind(("127.0.0.1", 8765))
+        probe.listen(1)
     env = {**os.environ, "TMPDIR": work, "PYTHONPATH": str(ROOT / "apps/api/src"),
            "YONDO_AUTH_REQUIRE_PASSWORD_SETUP": "true", "YONDO_WEB_DIST": str(ROOT / "apps/web/dist")}
     require((Path(env["YONDO_WEB_DIST"]) / "index.html").is_file(), "Build Web first")
