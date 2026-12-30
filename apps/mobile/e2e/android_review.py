@@ -49,6 +49,37 @@ def prepare():
     print("PASS separate review package, cleartext only for 127.0.0.1, no Firebase")
 
 
+def check_network_policy(apk, tools):
+    # Release packaging can shorten res/xml/yondo_review.xml to res/<id>.xml.
+    # Follow the actual manifest reference and validate the compiled policy.
+    def tree(path):
+        return subprocess.check_output([tools / "aapt2", "dump", "xmltree", apk, "--file", path], text=True)
+
+    manifest = tree("AndroidManifest.xml")
+    require(not re.search(r":usesCleartextTraffic\([^)]+\)=true", manifest), "Global cleartext is forbidden")
+    ids = re.findall(r":networkSecurityConfig\([^)]+\)=@(0x[0-9a-f]+)", manifest)
+    require(len(ids) == 1, "Expected one network policy in the merged manifest")
+    resources = subprocess.check_output([tools / "aapt2", "dump", "resources", apk], text=True)
+    require("string/google_app_id" not in resources, "Unexpected Firebase configuration")
+    path = re.search(
+        rf"(?m)^\s*resource {ids[0]} xml/.*\n\s*\(\) \(file\) (res/\S+\.xml) type=XML\s*$(?!\s*\()",
+        resources,
+    )
+    require(path, "Missing default network policy or unexpected resource overrides")
+    tokens = [re.sub(r" \(line=\d+\)$", "", line.strip()) for line in tree(path[1]).splitlines()]
+    require(tokens == [
+        "E: network-security-config",
+        "E: base-config",
+        "A: cleartextTrafficPermitted=false",
+        "E: domain-config",
+        "A: cleartextTrafficPermitted=true",
+        "E: domain",
+        "A: includeSubdomains=false",
+        "T: '127.0.0.1'",
+    ], "Only a loopback cleartext exception is permitted")
+    print("PASS merged network policy restricts cleartext to 127.0.0.1")
+
+
 def inspect_apk(apk, abi):
     check_environment()
     check_prebuild()
@@ -62,16 +93,22 @@ def inspect_apk(apk, abi):
     permissions = set(re.findall(r"name='([^']+)'", dump("permissions")))
     require("android.permission.INTERNET" in permissions and not permissions & BLOCKED,
             "Check the merged APK permissions")
-    require("string/google_app_id" not in dump("resources"), "Unexpected Firebase configuration")
+    check_network_policy(apk, tools)
     with ZipFile(apk) as archive:
         libs = {name for name in archive.namelist() if name.startswith("lib/") and name.endswith(".so")}
         require({name.split("/")[1] for name in libs} == {abi}, "Wrong ABI or missing native code")
         for prefix in ("libreactnative", "libhermes", "libexpo-modules-core", "libappmodules"):
             require(any(name.startswith(f"lib/{abi}/{prefix}") for name in libs), "Missing " + prefix)
+        for name in libs:
+            with archive.open(name) as lib:
+                header = lib.read(20)
+            # ELF64, little-endian and the requested machine type, regardless of directory name.
+            require(header[:6] == b"\x7fELF\x02\x01" and
+                    int.from_bytes(header[18:20], "little") == {"arm64-v8a": 183, "x86_64": 62}[abi],
+                    "Native library architecture mismatch")
         bundle = archive.read("assets/index.android.bundle")
         require(ORIGIN.encode() in bundle and b"yondo-demo.onrender.com" not in bundle,
                 "The embedded client must use loopback")
-        require("res/xml/yondo_review.xml" in archive.namelist(), "Missing network policy")
     with apk.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     print(f"PASS signed review package {APP} ABI={abi} libraries={len(libs)} "
