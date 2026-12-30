@@ -203,6 +203,7 @@ def sign_in(db, submit):
             tap(find("^Sign in$", button=True))
         try:
             find("^Favourites")
+            find(r"DEMO (Madina|Jasur)")
         finally:
             print("After", submit, login_state(db, username, password), process_state(pid), flush=True)
         tap(find("^Bookings"))
@@ -219,6 +220,13 @@ def sign_in(db, submit):
         tap(find("^Settings$"))
         find(r"^Theme\. Yondo night")
         print("PASS native Profile, Settings and saved session, language and night theme after restart")
+        tap(find(r"^Language\. English"))
+        tap(find("^Русский$"))
+        find("^Избранное")
+        tap(find("^Поиск$"))
+        find(r"DEMO (Madina|Jasur)")
+        find("^Избранное")
+        print("PASS native discovery in English and Russian with seeded profiles")
     finally:
         adb("reverse", "--remove", PORT)
 
