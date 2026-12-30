@@ -7,6 +7,7 @@ import secrets
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 from xml.etree import ElementTree as ET
@@ -137,10 +138,18 @@ def run(apk):
     check_environment()
     if apk is not None:
         inspect_apk(apk, "x86_64")
+    # Keep even an interrupted child confined to the test's private directory.
+    with tempfile.TemporaryDirectory(prefix="yondo-review-") as work:
+        run_isolated(apk, work)
+        require(not any(Path(work).glob("yondo-e2e-*")), "Temporary server data left behind")
+    print("PASS isolated API stopped and temporary DEMO database removed")
+
+
+def run_isolated(apk, work):
     # Abort if something else owns the port. The seed process also has to bind successfully.
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 8765))
-    env = {**os.environ, "PYTHONPATH": str(ROOT / "apps/api/src"),
+    env = {**os.environ, "TMPDIR": work, "PYTHONPATH": str(ROOT / "apps/api/src"),
            "YONDO_AUTH_REQUIRE_PASSWORD_SETUP": "true", "YONDO_WEB_DIST": str(ROOT / "apps/web/dist")}
     require((Path(env["YONDO_WEB_DIST"]) / "index.html").is_file(), "Build Web first")
     server = subprocess.Popen([sys.executable, "-u", "e2e/server.py", "8765", "--temporary"],
@@ -167,7 +176,12 @@ def run(apk):
             smoke(apk)
     finally:
         server.terminate()
-        server.wait(timeout=20)
+        try:
+            server.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            server.kill()
+            server.wait()
+            raise
 
 
 if __name__ == "__main__":

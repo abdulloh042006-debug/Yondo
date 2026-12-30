@@ -6,11 +6,20 @@ external integrations, public bind address or .env settings are inherited by bro
 """
 
 import os
+import signal
 import sys
 import tempfile
 from pathlib import Path
 
+
+def stop_server(_signum, _frame):
+    # Uvicorn replays SIGTERM after graceful shutdown. Its default action
+    # would skip the TemporaryDirectory cleanup and leave the DEMO database.
+    raise SystemExit(0)
+
+
 if __name__ == '__main__':
+    signal.signal(signal.SIGTERM, stop_server)
     sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'infra' / 'deploy' / 'demo'))
     for key in list(os.environ):
         if key.startswith('YONDO_') and key not in {
