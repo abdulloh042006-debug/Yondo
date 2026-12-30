@@ -95,6 +95,29 @@ the check. It keeps UI dumps and the generated login out of the logs.
 Treat any review artifact as a debug-key signed test build. Physical devices
 and FCM delivery require separate acceptance.
 
+In GitHub Actions, choose **Mobile APK** on the review branch and check
+**isolated_review**. Leaving that option off selects the public preview.
+For a fresh pair of test APKs, leave **replay_x86** empty. To change only
+the emulator harness, supply the previous isolated build's numeric run ID,
+full 40-character source SHA and the 64-character SHA-256 of the extracted
+x86_64 APK joined with colons. Copy the APK digest from the trusted build
+log. The ZIP digest belongs to the archive and will fail this check.
+
+Replay verifies the source ancestry, compares the app, Web, API and demo
+sources, and checks the downloaded APK's hash, signature, permissions,
+network policy, architecture and embedded origin. It skips the Gradle
+builds and artifact uploads. Use a new isolated build when the binary
+or backend changes or the artifact has expired.
+
+The emulator checks hardware Enter and the on-screen Sign in button with
+separate fresh review installs and disposable databases. Each case must
+reach the English signed-in dock, open a seeded booking list, select the
+night theme and recover the session and selection after a cold start.
+It then switches to Russian, checks the signed-in dock again and opens
+discovery. Both languages must show a DEMO result from the local API.
+Only predefined diagnostic labels are logged. No login details, UI tree,
+screenshots or logcat are collected as artifacts.
+
 ### Expo Web
 
 ```bash

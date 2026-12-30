@@ -106,6 +106,76 @@ Before `2221480` the main Android manifest already blocked the microphone and ca
 
 The [review commands](../../apps/mobile/README.md#isolated-android-review) require an independent package, a fixed loopback origin, no dotenv and no Firebase configuration. The normal project refused preparation. The review build generated a loopback-only cleartext exception. The Android Hermes export contained the loopback origin and no public demo hostname. The isolated API fixture created a disposable account, accepted the current test consents, set the language and checked FCM was disabled. The workspace is Linux x86_64 without `/dev/kvm`. APK and device checks are tracked separately.
 
+## Isolated Android review, 30 December
+
+The [Mobile APK workflow](../../.github/workflows/mobile-apk.yml) uses a separate opt-in path for this check. The source is the integration branch. The regular preview job was skipped. The two Ubuntu x86_64 runners compiled individual release APKs signed with test keys. Both builds use a separate review package, `uz.yondo.app.review`, with the `yondo-review` URI scheme. The API and Web origin are both `http://127.0.0.1:8765`. The only cleartext exception is the numeric loopback host. No public demo, Firebase credentials, production signing key or external payment provider was used.
+
+**Build regressions.** In [#62](https://github.com/abdulloh042006-debug/Yondo/actions/runs/52665874829) the runner did not put SDK Manager on PATH. The review job now calls the installed command directly. In [#63](https://github.com/abdulloh042006-debug/Yondo/actions/runs/52666193206) both Gradle builds succeeded, then the verifier failed to find a literal XML filename. Neither run published an APK. A local Android SDK fixture reproduced resource shortening. The checker now follows the merged manifest's resource ID and verifies the compiled XML. It accepted the original and shortened versions and rejected eight unsafe or ambiguous configurations, including a second host and an alternate configuration. The ELF check reads the machine type in every packaged native library.
+
+**Cleanup.** A complete login fixture left a disposable SQLite database on disk after the API port closed. Uvicorn replayed SIGTERM after graceful shutdown, bypassing Python's temporary directory cleanup. The test server now exits through that cleanup. A second private temporary directory confines the Android child process. The new assertion caught the old leak, then passed with the fix. Separate runs checked the temporary database, simulator and explicit database arguments. The requested explicit database survived and all three test directories and listeners were gone. The production server was unchanged.
+
+[CI #209](https://github.com/abdulloh042006-debug/Yondo/actions/runs/52665532364), [#210](https://github.com/abdulloh042006-debug/Yondo/actions/runs/52665833425), [#211](https://github.com/abdulloh042006-debug/Yondo/actions/runs/52666176043) and [#212](https://github.com/abdulloh042006-debug/Yondo/actions/runs/52667516186) each passed all five regular jobs. APK compilation and installation have separate checks below.
+
+### Downloaded APK verification
+
+[Mobile APK #67](https://github.com/abdulloh042006-debug/Yondo/actions/runs/52773162539) rebuilt both isolated packages after the shared translations changed. The app, Web, API, seed and test harness all came from `f0f45d30cb9a72bc034aec3f8ab159b1469cffec`. The API source tree was identical to the previous build. Use the [isolated Android commands](../../apps/mobile/README.md#isolated-android-review) to reproduce the check with a temporary database. These review builds need that local backend.
+
+| APK | Bytes | SHA-256 of the APK inside the ZIP |
+| --- | ---: | --- |
+| [arm64-v8a](https://github.com/abdulloh042006-debug/Yondo/actions/runs/52773162539/artifacts/18251046042) | 25,425,833 | `2dcf8c14ea10a575f7e3bbbb0456b3dbd11989815ad51e0c5cc2fe379028aa58` |
+| [x86_64](https://github.com/abdulloh042006-debug/Yondo/actions/runs/52773162539/artifacts/18251045933) | 26,051,148 | `fd082ae1b91b638c23078983aec566c63b77bdae4f642ba7e94c8e7126ca786f` |
+
+GitHub listed the archive expiry on 6 January 2027 at 14:53 UTC for ARM64 and 14:52 UTC for x86_64. Both downloaded archives matched GitHub's ZIP digests. The extracted files matched the builders' SHA-256 values. The APKs passed independent v2 signature, ELF and ZIP alignment checks. Each contained 19 single-ABI native libraries with all direct dependencies resolved and 16 KiB page alignment. The final network policy in `res/RZ.xml`, SecureStore backup exclusions, permission set, notification sound and SDK 24 minimum / 36 target were verified on both binaries. Neither package requested overlay, camera, microphone, broad storage, media read or foreground audio service permissions.
+
+Both APKs contained the same 2,033,188-byte Hermes bundle with SHA-256 `f67b1765242202808408fabee766c1ca0abf9237fa5df666debb880decbadc23`. The executable portion matched an independent release compilation from the checked-out source, excluding the header and footer digest fields. Compared with #64, 809 of 811 extracted files per ABI were identical. Only the JS bundle and resources table changed. The only changed table entry was React Native's build-host development server string. The non-debuggable APKs still use the fixed loopback API and identical network policy.
+
+### Android emulator acceptance
+
+[The x86_64 job](https://github.com/abdulloh042006-debug/Yondo/actions/runs/52773162539/job/163342844416) passed on the first attempt. It booted a fresh API 35 Google APIs emulator with a Pixel 5 profile, 720 × 1600 display and 320 dpi. Airplane mode was enabled. The test used `adb reverse tcp:8765 tcp:8765` to reach the disposable API on the same runner. It sent `KEYCODE_ENTER` to simulate the physical key. The harness checked that Firebase was off and registered a synthetic customer with the current test consents. No payment simulator was needed.
+
+| Step | Hardware Enter in the password field | On-screen Sign in button |
+| --- | --- | --- |
+| Separate fresh installation, temporary SQLite and anonymous DEMO discovery | PASS | PASS |
+| Password session, live app and English Favourites, Bookings and Profile tabs | PASS | PASS |
+| English discovery result and Bookings list with a seeded Details action | PASS | PASS |
+| Open Settings from Profile and select Yondo night | PASS | PASS |
+| Force-stop, relaunch and reopen Settings with session, English and night theme retained | PASS | PASS |
+| Choose Russian, check Избранное and open Поиск with a DEMO result | PASS | PASS |
+| Remove the dedicated tunnel, uninstall the review package, stop the API and remove its temporary database | PASS | PASS |
+
+Each submission produced the allowlisted state markers `favourites,bookings,profile,app-visible,password-session` and a running app process. The signed-in dock and booking assertions were retained through the fix. The test opened the booking list. It did not create a booking, move money or exercise an external push provider.
+
+[The ARM64 job](https://github.com/abdulloh042006-debug/Yondo/actions/runs/52773162539/job/163342844963) built and checked the package. Installation on physical ARM64 hardware and Firebase delivery remain unverified. The normal public preview job was skipped. Keep the project in Phase 19 while hardware and delivery checks remain open.
+
+**Same-revision regression.** [CI #215](https://github.com/abdulloh042006-debug/Yondo/actions/runs/52718467221) passed all five jobs. This includes 300 Web tests in 49 files, 610 SQLite tests with 15 PostgreSQL-only skips and two warnings, 12 demo harness tests and eight targeted PostgreSQL cases. The Expo Web production export passed 19 smoke scenarios and seven access checks. The Web build and disposable API ran from an archive matching all 863 tracked files. All 83 Chromium Web and Admin scenarios passed, including both login accessibility checks, the language switch, both Uzbek spelling modes, the booking and SOS flows, and the public and admin axe scans for all five themes. The API and Vite listeners closed and the temporary test database was removed. The separate filter suite passed all 32 combinations of 320, 360, 680 and 1440 px, day and night, both Uzbek spelling modes, Russian and English.
+
+### Superseded Android build and failure
+
+[Mobile APK #64](https://github.com/abdulloh042006-debug/Yondo/actions/runs/52667537071) built and uploaded the original pair from `e29ac6de5a661eab3f090eeccab085f46ed22876`. The isolated API and Web source was also `e29ac6de5a661eab3f090eeccab085f46ed22876`. The Android runner used the existing synthetic customer, temporary SQLite, required password setup and test consents. The payment simulator was off for this sign-in test. No live integration was enabled.
+
+| APK | Bytes | SHA-256 of the APK inside the ZIP |
+| --- | ---: | --- |
+| [arm64-v8a](https://github.com/abdulloh042006-debug/Yondo/actions/runs/52667537071/artifacts/18206097593) | 25,425,517 | `fadb322d49061b27a1813a4edb827c20898e7cc8843884a54c04aca2afe30e56` |
+| [x86_64](https://github.com/abdulloh042006-debug/Yondo/actions/runs/52667537071/artifacts/18207135815) | 26,050,828 | `22cdfefa02312a112074b99856b91e402854db5d22f29fc536c80a85f725bf98` |
+
+Both downloaded archive hashes matched GitHub's ZIP digests. The extracted binaries matched the workflow's APK digests above. GitHub listed the archive expiry as 6 January 2027 at 03:08 UTC. The two embedded Hermes bundles were byte-identical. Each APK passed v2 signature verification, 16 KiB ZIP alignment and all 19 ELF architecture and load segment checks. Every direct native dependency was packaged or was a standard Android system library. The minimum SDK was 24 and the target was 36.
+
+The compiled manifests point at the shortened network resource `res/RZ.xml`. Both have the loopback policy, SecureStore backup exclusions and the original notification sound. The verifier found no camera, microphone, overlay, broad storage, media read or audio foreground service permissions. The merged manifests include notification, biometric and fingerprint permissions from dependencies. A declared permission does not prove use. Android push was disabled in the client and the test backend.
+
+**Device boundary.** In #64 the ARM64 build passed. The x86_64 job booted a fresh API 35 emulator, installed and launched the signed package and displayed a DEMO result via an isolated reverse tunnel. Its first signed-in dock assertion after the Enter key failed before it opened any favourites screen. Nothing in that log identified the resulting screen or proved a successful login. Neither a physical ARM64 installation nor Firebase delivery was tested.
+
+### Why the app closed after sign-in
+
+[Replay #65](https://github.com/abdulloh042006-debug/Yondo/actions/runs/52716075360) used the same x86_64 APK from #64. Enter established a password session. A port probe then rejected the second fixture while the first socket was in TIME_WAIT. The revised probe uses SO_REUSEADDR followed by bind and listen, as Uvicorn does on Linux. It still rejects an active listener. Two consecutive disposable servers passed locally. [CI #213](https://github.com/abdulloh042006-debug/Yondo/actions/runs/52716052413) and [#214](https://github.com/abdulloh042006-debug/Yondo/actions/runs/52717627915) each passed all five jobs.
+
+[Replay #66](https://github.com/abdulloh042006-debug/Yondo/actions/runs/52717654066) verified that the original APK digest and application sources still matched. The harness at `873c0f8` exercised a simulated hardware Enter key and the explicit Sign in button separately. Each used a fresh installation and database. Both reached guest discovery, created a password session, lost all app controls and stopped with a React Native JavaScript TypeError. The first signed-in tab check failed before a tap on Favourites. The diagnostic output contains only known state flags and numeric bundle offsets.
+
+The first position in both component stacks, 801586, mapped to DiscoverScreen. The locally rebuilt Hermes bytecode matched the original outside its source digest and footer. These positions describe the React component stack. The translation tests isolated the failing call separately. The native Hermes and DEX files in both old packages had date and number formatting but no PluralRules symbol. Discovery renders a translated count when results arrive. Removing just Intl.PluralRules reproduced the exception at the plural selector in `apps/web/src/i18n/index.tsx` for English and Russian. The initial translation run passed 11/13.
+
+The shared formatter in `a69b172` keeps the platform rules when available and falls back to the CLDR cardinal categories for English, Russian and Uzbek. The language and account checks passed 21/21. Independent checks compared 2,015 inputs in each of the three languages under four runtime configurations, with 24,180 matches. There was no change to the password, consent or role checks.
+
+With Intl.PluralRules disabled in Chromium, the earlier production Expo Web export at `2221480` failed after HTTP 200 in all four combinations of English, Russian, Enter and the Sign in button. Its mobile UI and translation source match #64. The first comparison of the new export timed out waiting for the English login response. Three repeats at the original timing passed all six language and Enter cases. The cause of the first timeout remains unconfirmed. The paired retest registered both response checks before submission. It observed HTTP 200 on login and discovery and verified the correct localized count, a DEMO card and a signed-in tab in all four cases. These are browser controls. The native checks use the packaged Hermes runtime.
+
 ## Scope
 
 [Issue #60](https://github.com/abdulloh042006-debug/Yondo/issues/60) tracks the browser and visual work. Intermediate passes above establish individual fixes. They do not establish launch readiness or a completed hardware test.
