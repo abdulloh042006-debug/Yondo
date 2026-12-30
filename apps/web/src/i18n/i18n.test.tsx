@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { en } from './en';
 import { LanguagePicker } from './LanguagePicker';
 import { LanguageSwitch } from './LanguageSwitch';
@@ -48,6 +48,22 @@ describe('dictionaries', () => {
 });
 
 describe('t()', () => {
+  it.each(['en', 'ru', 'uz'] as const)('formats %s counts on Android without Intl.PluralRules', async (lang) => {
+    await setLang(lang);
+    const counts = [-21, 0, 1, 1.5, 2, 4, 5, 10, 11, 12, 13, 14, 15, 20, 21, 22, 25, 101, 111, 114, 122];
+    const messages = () => counts.map(n => [
+      t('discovery.count', { n }), t('profile.reviews', { count: n }), t('profile.ageYears', { n }),
+      t('login.validFor', { n }), t('book.minutesLong', { n }), t('card.ratingAria', { count: n, rating: 5 }),
+    ]);
+    const reference = messages();
+    vi.stubGlobal('Intl', Object.create(Intl, { PluralRules: { value: undefined } }));
+    try {
+      expect(messages()).toEqual(reference);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('interpolates params and picks plural forms per language', async () => {
     expect(t('login.resendIn', { n: 7 })).toBe('Yangi kod: 7 s');
     await setLang('ru');

@@ -152,6 +152,22 @@ export function setUzAlphabet(next: UzAlphabet) {
 const PLURAL = /\{(\w+), plural,((?:\s*\w+ \{[^{}]*\})+)\s*\}/g;
 const FORM = /(\w+) \{([^{}]*)\}/g;
 
+// Android Hermes can provide number and date formatting without PluralRules.
+// Use the CLDR cardinal categories for the three supported languages there.
+function pluralCategory(value: number) {
+  if (typeof Intl !== 'undefined' && typeof Intl.PluralRules === 'function') {
+    return new Intl.PluralRules(getLocale()).select(value);
+  }
+  const n = Math.abs(value);
+  if (!Number.isInteger(n)) return 'other';
+  if (current !== 'ru') return n === 1 ? 'one' : 'other';
+  const last = n % 10;
+  const lastTwo = n % 100;
+  if (lastTwo >= 11 && lastTwo <= 14) return 'many';
+  if (last === 1) return 'one';
+  return last >= 2 && last <= 4 ? 'few' : 'many';
+}
+
 /**
  * Translate `key` into the current language.
  *  - `{name}` is replaced by params.name
@@ -165,7 +181,7 @@ export function t(key: Key, params?: Params): string {
     const n = Number(params[name] ?? 0);
     const forms: Record<string, string> = {};
     for (const m of body.matchAll(FORM)) forms[m[1]] = m[2];
-    const rule = new Intl.PluralRules(getLocale()).select(n);
+    const rule = pluralCategory(n);
     return (forms[rule] ?? forms.other ?? '').replace(/#/g, String(n));
   });
   return plural.replace(/\{(\w+)\}/g, (m, name: string) => (name in params ? String(params[name]) : m));
