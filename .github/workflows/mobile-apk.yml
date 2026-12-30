@@ -1,10 +1,15 @@
 # Builds an installable Android APK of apps/mobile, so the app can be tried on a phone without a laptop,
 # Expo Go or an Expo account. Download it from the run's "Artifacts" section (yondo-android-apk).
-# The API/web URLs below are public addresses (no secrets); the APK points at the public demo.
+# The default APK targets the public demo. Manual isolated reviews use only a disposable loopback API.
 name: Mobile APK
 
 on:
   workflow_dispatch:
+    inputs:
+      isolated_review:
+        description: Build loopback-only ARM64 and x86_64 review APKs and test the x86_64 build
+        type: boolean
+        default: false
   pull_request:
     paths:
       - 'apps/mobile/**'
@@ -21,11 +26,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: mobile-apk-${{ github.ref }}
+  group: mobile-apk-${{ github.ref }}-${{ inputs.isolated_review || false }}
   cancel-in-progress: true
 
 jobs:
   android-apk:
+    if: ${{ !inputs.isolated_review }}
     name: Android APK (preview)
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -70,3 +76,77 @@ jobs:
           name: yondo-android-apk
           path: apps/mobile/android/app/build/outputs/apk/release/*.apk
           retention-days: 14
+
+  isolated-apk:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.isolated_review }}
+    name: Isolated Android (${{ matrix.abi }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, x86_64]
+    defaults:
+      run:
+        working-directory: apps/mobile
+    env:
+      CI: '1'
+      YONDO_ANDROID_REVIEW: '1'
+      EXPO_NO_DOTENV: '1'
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_OFFLINE: '1'
+      EXPO_PUBLIC_API_URL: http://127.0.0.1:8765
+      EXPO_PUBLIC_WEB_URL: http://127.0.0.1:8765
+      APK: android/app/build/outputs/apk/release/app-release.apk
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify the source revision and Android build tools
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          echo "Android source $GITHUB_SHA"
+          sdkmanager 'platforms;android-37' 'build-tools;37.0.0' 'ndk;27.1.12297006' 'cmake;3.22.1'
+      - name: Generate the separate review project without Firebase
+        run: |
+          npm ci
+          npx expo prebuild --platform android --no-install
+          python e2e/android_review.py prepare
+      - name: Build and inspect a single-ABI test APK
+        run: |
+          (cd android && ./gradlew assembleRelease --no-daemon --max-workers=2 -PreactNativeArchitectures=${{ matrix.abi }})
+          python e2e/android_review.py check "$APK" "${{ matrix.abi }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yondo-review-${{ matrix.abi }}-${{ github.sha }}
+          path: apps/mobile/${{ env.APK }}
+          if-no-files-found: error
+          retention-days: 7
+      - name: Prepare the same-revision Web and API
+        if: matrix.abi == 'x86_64'
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git diff --exit-code --quiet HEAD -- ../api ../web ../../infra/deploy/demo
+          echo "Isolated backend source $GITHUB_SHA"
+          python -m pip install -e '../api[dev]'
+          npm ci --prefix ../web
+          npm run build --prefix ../web
+          python e2e/android_smoke.py --fixture-only
+      - name: Verify the x86_64 APK on a fresh emulator with scoped adb reverse
+        if: matrix.abi == 'x86_64'
+        run: |
+          test -c /dev/kvm
+          if [[ ! -w /dev/kvm ]]; then sudo setfacl -m "u:$USER:rw" /dev/kvm; fi
+          bash e2e/android_emulator.sh "$APK"
