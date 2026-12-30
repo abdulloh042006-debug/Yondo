@@ -5,10 +5,12 @@ import os
 import re
 import secrets
 import socket
+import sqlite3
 import subprocess
 import sys
 import tempfile
 import time
+from contextlib import closing
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -40,10 +42,12 @@ def nodes():
     return [n.attrib for n in tree.iter("node") if n.get("package") == APP]
 
 
-def find(label, attempts=8, *, field=False):
+def find(label, attempts=8, *, field=False, button=False):
     for _ in range(attempts):
         for node in nodes():
             if field and node.get("class") != "android.widget.EditText":
+                continue
+            if button and node.get("class") != "android.widget.Button":
                 continue
             if any(re.search(label, node.get(attr, "")) for attr in ("content-desc", "text")):
                 return node
@@ -53,7 +57,7 @@ def find(label, attempts=8, *, field=False):
 
 
 def tap(node):
-    x, y, right, bottom = map(int, re.findall(r"\d+", node["bounds"]))
+    x, y, right, bottom = map(int, re.findall(r"-?\d+", node["bounds"]))
     require(0 <= x < right <= 720 and 0 <= y < bottom <= 1600, "Control is out of bounds")
     shell("input", "tap", str((x + right) // 2), str((y + bottom) // 2))
 
@@ -91,7 +95,42 @@ def launch():
     require("Status: ok" in shell("am", "start", "-W", "-n", APP + "/.MainActivity"), "Launch failed")
 
 
-def smoke(apk):
+def login_state(db, username, password):
+    # Match known labels in memory. Never print a text field, ID, DB row or UI tree.
+    screen = nodes()
+    labels = {
+        "login": "Sign in to Yondo", "invalid": "The username or password is incorrect.",
+        "setup": "Create a username and password", "dob": "Enter your date of birth",
+        "age": "Yondo is for 18+", "consent": "Please accept the documents",
+        "offline": "No connection. Check your internet and try again.", "retry": "Try again",
+        "loading": "Loading", "favourites": "Favourites", "bookings": "Bookings", "profile": "Profile",
+        "uz-dock": "Sevimlilar", "ru-dock": "Избранное", "guest": "Sign in",
+    }
+    visible = {n.get(k, "") for n in screen if n.get("class") != "android.widget.EditText"
+               for k in ("text", "content-desc")}
+    flags = [key for key, label in labels.items() if label in visible]
+    for node in screen:
+        if node.get("class") != "android.widget.EditText":
+            continue
+        value = node.get("text", "")
+        if node.get("password") == "true":
+            flags.append("password-filled" if len(value) == len(password) else "password-incomplete")
+            if node.get("focused") == "true":
+                flags.append("password-focused")
+        elif node.get("content-desc", "").startswith("Username or phone number"):
+            flags.append("username-match" if value == username else "username-mismatch")
+    if "mInputShown=true" in shell("dumpsys", "input_method"):
+        flags.append("ime-visible")
+    # Aggregate booleans from this run's fresh local database only.
+    with closing(sqlite3.connect(db.as_uri() + "?mode=ro", uri=True)) as conn:
+        if conn.execute("SELECT 1 FROM auth_sessions WHERE via='password' AND revoked_at IS NULL").fetchone():
+            flags.append("password-session")
+        if conn.execute("SELECT 1 FROM password_login_guards WHERE failed_attempts > 0").fetchone():
+            flags.append("rejected")
+    return ",".join(flags) or "no-marker"
+
+
+def smoke(apk, db, submit):
     require(shell("getprop", "ro.kernel.qemu") == "1", "An emulator is required")
     require(shell("getprop", "ro.product.cpu.abi") == "x86_64", "Expected an x86_64 emulator")
     require(not shell("pm", "list", "packages", APP), "Requires a clean emulator")
@@ -103,6 +142,13 @@ def smoke(apk):
     shell("input", "keyevent", "KEYCODE_WAKEUP")
     shell("wm", "dismiss-keyguard")
     require("Success" in adb("install", str(apk), timeout=150), "Review APK installation failed")
+    try:
+        sign_in(db, submit)
+    finally:
+        require("Success" in adb("uninstall", APP), "Cannot clean the isolated review install")
+
+
+def sign_in(db, submit):
     username, password = fixture()
     adb("reverse", PORT, PORT)
     try:
@@ -114,8 +160,18 @@ def smoke(apk):
         tap(find(r"^EN( — English)?$"))
         enter("^Username or phone number", username)
         enter("^Password$", password)
-        shell("input", "keyevent", "KEYCODE_ENTER")
-        find("^Favourites")
+        if submit == "enter":
+            # Keep the original timing between text entry and the physical key event.
+            shell("input", "keyevent", "KEYCODE_ENTER")
+        else:
+            print("Before", submit, login_state(db, username, password), flush=True)
+            if "mInputShown=true" in shell("dumpsys", "input_method"):
+                shell("input", "keyevent", "KEYCODE_BACK")
+            tap(find("^Sign in$", button=True))
+        try:
+            find("^Favourites")
+        finally:
+            print("After", submit, login_state(db, username, password), flush=True)
         tap(find("^Bookings"))
         find("^Details:")
         print("PASS native English password sign-in and seeded booking list", flush=True)
@@ -134,18 +190,18 @@ def smoke(apk):
         adb("reverse", "--remove", PORT)
 
 
-def run(apk):
+def run(apk, submit="enter"):
     check_environment()
     if apk is not None:
         inspect_apk(apk, "x86_64")
     # Keep even an interrupted child confined to the test's private directory.
     with tempfile.TemporaryDirectory(prefix="yondo-review-") as work:
-        run_isolated(apk, work)
+        run_isolated(apk, work, submit)
         require(not any(Path(work).glob("yondo-e2e-*")), "Temporary server data left behind")
     print("PASS isolated API stopped and temporary DEMO database removed")
 
 
-def run_isolated(apk, work):
+def run_isolated(apk, work, submit):
     # Abort if something else owns the port. The seed process also has to bind successfully.
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 8765))
@@ -173,7 +229,8 @@ def run_isolated(apk, work):
             print("PASS same-revision disposable API, customer registration, consent, locale and FCM off")
         else:
             print("Isolated backend ready at " + ORIGIN, flush=True)
-            smoke(apk)
+            db, = Path(work).glob("yondo-e2e-*/demo.db")
+            smoke(apk, db, submit)
     finally:
         server.terminate()
         try:
@@ -189,4 +246,6 @@ if __name__ == "__main__":
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--fixture-only", action="store_true")
     group.add_argument("--apk", type=Path)
-    run(parser.parse_args().apk)
+    parser.add_argument("--submit", choices=["enter", "button"], default="enter")
+    args = parser.parse_args()
+    run(args.apk, args.submit)

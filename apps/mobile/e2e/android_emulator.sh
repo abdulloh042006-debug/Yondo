@@ -35,8 +35,13 @@ for ((i=0; i<120; i++)); do
   if [[ "$(adb -s "$serial" shell getprop sys.boot_completed | tr -d '\r')" == '1' ]]; then
     adb -s "$serial" shell cmd connectivity airplane-mode enable
     echo 'AVD booted, running with loopback only'
-    timeout 480 python e2e/android_smoke.py --apk "$1"
-    exit 0
+    # Fresh review install and temporary API per case. Both must pass.
+    result=0
+    for submit in enter button; do
+      echo "Checking password submission via $submit"
+      timeout 480 python e2e/android_smoke.py --apk "$1" --submit "$submit" || result=1
+    done
+    exit "$result"
   fi
   sleep 2
 done
