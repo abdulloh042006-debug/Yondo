@@ -9,9 +9,7 @@ import { SERVICE_LABELS } from '../lib/labels';
 import { Dialog, Empty, ErrorState } from '../ui/feedback';
 import { introReady } from '../ui/Intro';
 import { useResource } from '../lib/useResource';
-import { Select } from '../ui/form';
 import { Item } from '../ui/motion';
-import { Orbs, useParallax } from '../ui/Orbs';
 import { CardDeck } from './CardDeck';
 import { CompanionCardView, useFavorites } from './companionParts';
 
@@ -30,7 +28,6 @@ export function Discovery() {
   const [draftQ, setDraftQ] = useState(params.get('q') ?? '');
   const [sheet, setSheet] = useState(false);
   const { user } = useAuth();
-  const par = useParallax();
 
   // Built from the live URL, not this render's `params`: React Router commits navigations in a transition, so a
   // fast second change (clear all, then a new sort) would otherwise start from a stale copy and bring filters back.
@@ -65,48 +62,32 @@ export function Discovery() {
   fetchKey.delete('view');
 
   return (
-    <div className="stack" style={{ gap: 24 }}>
-      <motion.section className="glass hero" onPointerMove={par.onPointerMove} initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.7 }}>
-        <Orbs sx={par.sx} sy={par.sy} />
-        <span className="tag" style={{ width: 'fit-content' }}>{t('discovery.tag')}</span>
-        <h1>{t('discovery.h1')}</h1>
-        <p>{t('discovery.lead')}</p>
-        <form
-          className="row"
-          role="search"
-          onSubmit={(e) => {
-            e.preventDefault();
-            update({ q: draftQ.trim() });
-          }}
-        >
-          <label className="sr-only" htmlFor="q">{t('discovery.searchLabel')}</label>
-          <input id="q" className="input" style={{ flex: '1 1 240px', maxWidth: 420 }} placeholder={t('discovery.searchLabel')} value={draftQ} onChange={(e) => setDraftQ(e.target.value)} maxLength={128} />
-          <button className="btn">{t('discovery.search')}</button>
-        </form>
-      </motion.section>
-
-      <section aria-label={t('discovery.filters')} className="glass pad stack">
-        <div className="toolbar">
-          <button type="button" className="btn ghost" aria-haspopup="dialog" onClick={() => setSheet(true)}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-              <path d="M4 6h16M7 12h10M10 18h4" />
-            </svg>
-            {active.length ? t('discovery.filtersCount', { n: active.length }) : t('discovery.filters')}
+    <div className="discover">
+      <section className="glass discover-head" aria-labelledby="discover-title">
+        <div className="discover-intro">
+          <h1 id="discover-title">{t('discovery.title')}</h1>
+          <p>{t('discovery.subtitle')}</p>
+        </div>
+        <div className="discover-actions">
+          <form className="discover-search" role="search" onSubmit={(e) => { e.preventDefault(); update({ q: draftQ.trim() }); }}>
+            <label className="sr-only" htmlFor="q">{t('discovery.searchLabel')}</label>
+            <input id="q" type="search" enterKeyHint="search" placeholder={t('discovery.placeholder')} value={draftQ} onChange={(e) => setDraftQ(e.target.value)} maxLength={128} />
+            <button type="submit" aria-label={t('discovery.search')}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" /></svg>
+            </button>
+          </form>
+          <button type="button" className="btn discover-filter" aria-haspopup="dialog" aria-expanded={sheet} onClick={() => setSheet(true)}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4" /><circle cx="9" cy="7" r="2" /><circle cx="15" cy="17" r="2" /></svg>
+            <span>{active.length ? t('discovery.filtersCount', { n: active.length }) : t('discovery.filters')}</span>
+            {!!active.length && <i aria-hidden="true">{active.length}</i>}
           </button>
-          <div style={{ flex: '1 1 180px', maxWidth: 260 }}>
-            <Select label={t('discovery.sort')} value={sort} onChange={(e) => update({ sort: e.target.value === 'default' ? '' : e.target.value })}>
-              {SORTS.map((s) => (
-                <option key={s} value={s}>{t(`discovery.sort.${s}` as Key)}</option>
-              ))}
-            </Select>
-          </div>
-          <div className="seg" role="group" aria-label={t('discovery.view')}>
-            {(['list', 'cards'] as const).map((v) => (
-              <button key={v} type="button" className="chip" aria-pressed={view === v} onClick={() => update({ view: v === 'list' ? '' : v })}>
-                {t(`discovery.view.${v}`)}
-              </button>
-            ))}
-          </div>
+        </div>
+      </section>
+      <section className="discover-filters" aria-label={t('discovery.filters')}>
+        <div className="categories">
+          {[['', t('discovery.all')], ...Object.entries(SERVICE_LABELS)].map(([code, label]) => (
+            <button key={code} type="button" className="chip" aria-pressed={(params.get('service_code') ?? '') === code} onClick={() => update({ service_code: code })}>{label}</button>
+          ))}
         </div>
         <AnimatePresence>
           {active.length > 0 && (
@@ -121,6 +102,23 @@ export function Discovery() {
           )}
         </AnimatePresence>
       </section>
+      <div className="discover-toolbar">
+        <label className="discover-sort">
+          <span className="sr-only">{t('discovery.sort')}</span>
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M7 20V4L3 8m4-4 4 4M17 4v16l-4-4m4 4 4-4" /></svg>
+          <select value={sort} aria-label={t('discovery.sort')} onChange={(e) => update({ sort: e.target.value === 'default' ? '' : e.target.value })}>
+            {SORTS.map((s) => <option key={s} value={s}>{t(`discovery.sort.${s}` as Key)}</option>)}
+          </select>
+        </label>
+        <div className="seg" role="group" aria-label={t('discovery.view')}>
+          {(['list', 'cards'] as const).map((v) => (
+            <button key={v} type="button" className="chip" aria-pressed={view === v} onClick={() => update({ view: v === 'list' ? '' : v })}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">{v === 'list' ? <path d="M4 5h3v3H4zM4 11h3v3H4zM4 17h3v3H4zM10 6h10M10 12h10M10 18h10" /> : <><rect x="6" y="7" width="12" height="14" rx="2" /><path d="M8 3h8M7 5h10" /></>}</svg>
+              <span>{t(`discovery.view.${v}`)}</span>
+            </button>
+          ))}
+        </div>
+      </div>
 
       <Dialog open={sheet} title={t('discovery.filters')} onClose={() => setSheet(false)}>
         <FilterSheet
@@ -154,13 +152,14 @@ function FilterSheet({ params, onApply, onClear, onClose }: { params: URLSearchP
   const priceError = price.trim() && toMinor(price.trim()) === null ? t('discovery.numbersOnly') : undefined;
   return (
     <form
-      className="stack"
+      className="discovery-sheet"
       onSubmit={(e) => {
         e.preventDefault();
         if (priceError) return;
         onApply({ service_code: service, rating_min: stars, city: city.trim(), language: language.trim(), price_max: price.trim(), sort: sort === 'default' ? '' : sort });
       }}
     >
+      <div className="stack tight discovery-options">
       <fieldset className="stack tight" style={{ border: 0, padding: 0, margin: 0 }}>
         <legend className="label">{t('discovery.serviceType')}</legend>
         <div className="row" style={{ gap: 6 }}>
@@ -192,7 +191,7 @@ function FilterSheet({ params, onApply, onClear, onClose }: { params: URLSearchP
           ))}
         </div>
       </fieldset>
-      <div className="bento">
+      <div className="discovery-fields">
         <div className="field">
           <label htmlFor="f-city">{t('common.city')}</label>
           <input id="f-city" className="input" value={city} onChange={(e) => setCity(e.target.value)} maxLength={128} placeholder="Toshkent" />
@@ -207,12 +206,11 @@ function FilterSheet({ params, onApply, onClear, onClose }: { params: URLSearchP
           {priceError && <span id="f-price-err" className="err" role="alert">{priceError}</span>}
         </div>
       </div>
-      <div className="row" style={{ justifyContent: 'space-between' }}>
+      </div>
+      <div className="discovery-actions">
         <button type="button" className="btn ghost" onClick={onClear}>{t('discovery.clearAll')}</button>
-        <div className="row">
-          <button type="button" className="btn ghost" onClick={onClose}>{t('discovery.close')}</button>
-          <button className="btn" disabled={!!priceError}>{t('discovery.apply')}</button>
-        </div>
+        <button type="button" className="btn ghost" onClick={onClose}>{t('discovery.close')}</button>
+        <button type="submit" className="btn" disabled={!!priceError}>{t('discovery.apply')}</button>
       </div>
     </form>
   );

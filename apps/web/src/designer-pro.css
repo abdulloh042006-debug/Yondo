@@ -1,0 +1,270 @@
+/* Designer Pro / Yondo — isolated design experiment.
+   Inspired by MotionSites MIT surface and button techniques; original CSS, no external media.
+   Keep the product's ink/paper/carrot identity, existing semantics, API, routes and themes. */
+[data-theme='yondo'], [data-theme='yondo-tun'] {
+  --r-sm: 14px;
+  --r-md: 20px;
+  --r-lg: 26px;
+  --ease: cubic-bezier(.16, 1, .3, 1);
+  --glass-blur: 12px;
+  --dp-rim: color-mix(in oklab, var(--c-fg) 18%, var(--c-bg));
+  --dp-light: color-mix(in oklab, var(--c-surface) 70%, white 30%);
+  --dp-shadow: color-mix(in oklab, var(--c-scrim) 16%, transparent);
+  --dp-elev: 0 1px 1px color-mix(in oklab, var(--c-scrim) 8%, transparent), 0 16px 40px -26px var(--dp-shadow);
+}
+[data-theme='yondo'] {
+  --dp-pane: #fffdf8;
+  --dp-rim-bright: rgb(255 255 255 / .95);
+  --dp-hero-start: #fff9f0;
+  --dp-hero-end: #eee7dc;
+  --dp-halo: rgb(232 80 26 / .12);
+}
+[data-theme='yondo-tun'] {
+  --dp-pane: #1c1b19;
+  --dp-light: #27241f;
+  --dp-rim-bright: rgb(245 242 236 / .23);
+  --dp-hero-start: #22201d;
+  --dp-hero-end: #131210;
+  --dp-shadow: rgb(0 0 0 / .55);
+  --dp-halo: rgb(232 80 26 / .16);
+}
+
+/* Static architectural light; never drive layout or animate global filters. */
+[data-theme^='yondo'] .aurora {
+  background:
+    radial-gradient(ellipse at 18% -8%, var(--dp-halo), transparent 47%),
+    radial-gradient(ellipse at 107% 62%, color-mix(in oklab, var(--c-fg) 5%, transparent), transparent 47%),
+    var(--c-bg);
+}
+[data-theme^='yondo'] .glass {
+  background: linear-gradient(156deg, color-mix(in oklab, var(--dp-pane) 94%, var(--c-bg)), var(--dp-pane));
+  border-color: var(--dp-rim);
+  box-shadow: inset 0 1px 0 var(--dp-rim-bright), var(--dp-elev);
+}
+[data-theme^='yondo'] .glass-bar {
+  background: color-mix(in oklab, var(--dp-pane) 94%, transparent);
+  border-color: var(--dp-rim);
+  box-shadow: inset 0 1px 0 var(--dp-rim-bright), 0 12px 30px -19px var(--dp-shadow);
+}
+@supports not (backdrop-filter: blur(1px)) {
+  [data-theme^='yondo'] .glass-bar { background: var(--dp-pane); }
+}
+[data-theme^='yondo'] .topbar { min-height: 60px; }
+[data-theme^='yondo'] .topbar.scrolled { box-shadow: inset 0 1px 0 var(--dp-rim-bright), 0 16px 30px -15px var(--dp-shadow); }
+[data-theme^='yondo'] .nav-pill { background: color-mix(in oklab, var(--c-glow) 13%, var(--dp-pane)); }
+[data-theme^='yondo'] .dock {
+  box-shadow: inset 0 1px 0 var(--dp-rim-bright), 0 18px 38px -17px var(--dp-shadow);
+}
+
+/* The signature: a quiet, refractive panel with a sharp editorial heading.
+   Search/filter functions remain in their original accessible DOM and order. */
+[data-theme^='yondo'] .discover-head {
+  position: relative;
+  isolation: isolate;
+  padding: clamp(16px, 3vw, 32px);
+  border: 1px solid var(--dp-rim);
+  border-radius: var(--r-lg);
+  background: linear-gradient(132deg, var(--dp-hero-start) 0%, var(--dp-hero-end) 100%);
+  box-shadow: inset 0 1px 0 var(--dp-rim-bright), var(--dp-elev);
+}
+[data-theme^='yondo'] .discover-head::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background:
+    radial-gradient(ellipse at 91% 2%, var(--dp-halo) 0%, transparent 50%),
+    linear-gradient(148deg, transparent 44%, var(--dp-rim-bright) 44.3%, transparent 44.7%, transparent 61%, color-mix(in oklab, var(--c-glow) 12%, transparent) 61.2%, transparent 61.6%);
+  opacity: .75;
+}
+[data-theme^='yondo'] .discover-intro h1 {
+  font-size: clamp(1.8rem, 4vw, 3.4rem);
+  letter-spacing: -.055em;
+  font-weight: 650;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+[data-theme^='yondo'] .discover-intro p {
+  color: var(--muted-ink);
+  font-size: clamp(.92rem, 1.5vw, 1.06rem);
+  line-height: 1.55;
+  margin-top: 10px;
+  max-width: 50ch;
+}
+[data-theme^='yondo'] .discover-search {
+  background: var(--dp-pane);
+  border-color: color-mix(in oklab, var(--c-fg) 28%, var(--dp-pane));
+  box-shadow: inset 0 1px 0 var(--dp-rim-bright), 0 9px 18px -16px var(--dp-shadow);
+}
+[data-theme^='yondo'] .btn:not(.ghost, .danger) {
+  box-shadow: inset 0 1px 0 color-mix(in oklab, white 18%, transparent), 0 8px 18px -13px var(--c-scrim);
+}
+[data-theme^='yondo'] .chip,
+[data-theme^='yondo'] .theme-opt {
+  box-shadow: inset 0 1px 0 var(--dp-rim-bright);
+}
+[data-theme^='yondo'] .companion-card-frame .card {
+  background: var(--dp-pane);
+  border-color: var(--dp-rim);
+  border-radius: var(--r-lg);
+  box-shadow: inset 0 1px 0 var(--dp-rim-bright), var(--dp-elev);
+}
+[data-theme^='yondo'] .companion-card-frame .media,
+[data-theme^='yondo'] .deck .media {
+  border-radius: calc(var(--r-lg) - 1px) calc(var(--r-lg) - 1px) 0 0;
+}
+[data-theme^='yondo'] .companion-card-frame .card .body {
+  gap: 10px;
+}
+[data-theme^='yondo'] .card-summary h3 { letter-spacing: -.025em; }
+[data-theme^='yondo'] .admin-totals .stat {
+  background: linear-gradient(155deg, var(--dp-pane), color-mix(in oklab, var(--dp-pane) 90%, var(--c-glow)));
+  border-color: var(--dp-rim);
+  box-shadow: inset 0 1px 0 var(--dp-rim-bright), var(--dp-elev);
+}
+[data-theme^='yondo'] .admin-nav,
+[data-theme^='yondo'] .table-wrap {
+  border-color: var(--dp-rim);
+  box-shadow: inset 0 1px 0 var(--dp-rim-bright), var(--dp-elev);
+}
+[data-theme^='yondo'] .glass.dialog { background: var(--dp-pane); }
+/* Motion only for interactive objects; keep geometry and touch hit targets stable. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  [data-theme^='yondo'] .companion-card-frame .card {
+    transition: border-color 180ms var(--ease), box-shadow 300ms var(--ease), transform 260ms var(--ease);
+  }
+  [data-theme^='yondo'] .companion-card-frame .card:hover {
+    transform: translateY(-3px);
+    border-color: color-mix(in oklab, var(--c-glow) 45%, var(--c-line));
+    box-shadow: inset 0 1px 0 var(--dp-rim-bright), 0 18px 40px -20px var(--dp-shadow);
+  }
+}
+@media (min-width: 820px) {
+  [data-theme^='yondo'] .discover-head {
+    min-height: 168px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 45%);
+    gap: clamp(18px, 4vw, 44px);
+  }
+  [data-theme^='yondo'] .discover { gap: 20px; }
+}
+@media (max-width: 819px) {
+  [data-theme^='yondo'] { --glass-blur: 8px; }
+  [data-theme^='yondo'] .discover-head { gap: 12px; padding: 15px; border-radius: 22px; }
+  [data-theme^='yondo'] .discover-intro h1 { font-size: clamp(1.55rem, 5.5vw, 2rem); }
+  [data-theme^='yondo'] .discover-intro p { margin-top: 6px; font-size: .87rem; }
+  [data-theme^='yondo'] .discover-head::before { opacity: .42; }
+  [data-theme^='yondo'] .topbar { min-height: 52px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-theme^='yondo'] .companion-card-frame .card { transition: none; transform: none; }
+}
+
+/* Designer Pro v2 — owner requested genuine glass, keeping the approved colours.
+   Opaque backgrounds above are the fallback. The supported path lets light actually
+   pass through glass. Every surface stays legible, native controls retain their fills. */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [data-theme^='yondo'] {
+    --dp-glass-fill: color-mix(in oklab, var(--dp-pane) 64%, transparent);
+    --dp-glass-top: color-mix(in oklab, var(--dp-pane) 80%, transparent);
+    --dp-glass-bottom: color-mix(in oklab, var(--dp-pane) 50%, transparent);
+    --dp-glass-chrome: color-mix(in oklab, var(--dp-pane) 67%, transparent);
+    --dp-glass-rim: color-mix(in oklab, var(--c-fg) 21%, transparent);
+    --dp-glass-shine: rgb(255 255 255 / .44);
+    --dp-glass-elevation: 0 16px 36px -24px var(--dp-shadow);
+  }
+  [data-theme='yondo-tun'] {
+    --dp-glass-fill: color-mix(in oklab, var(--dp-pane) 70%, transparent);
+    --dp-glass-top: color-mix(in oklab, var(--dp-light) 82%, transparent);
+    --dp-glass-bottom: color-mix(in oklab, var(--dp-pane) 52%, transparent);
+    --dp-glass-chrome: color-mix(in oklab, var(--dp-pane) 68%, transparent);
+    --dp-glass-shine: rgb(245 242 236 / .30);
+  }
+  /* Visible light pools behind the material, using only the existing brand accent. */
+  [data-theme^='yondo'] .aurora {
+    background:
+      radial-gradient(ellipse at 6% 9%, color-mix(in oklab, var(--c-glow) 19%, transparent), transparent 48%),
+      radial-gradient(ellipse at 100% 56%, color-mix(in oklab, var(--c-glow) 12%, transparent), transparent 40%),
+      radial-gradient(ellipse at 30% 100%, color-mix(in oklab, var(--c-fg) 7%, transparent), transparent 45%),
+      var(--c-bg);
+  }
+  [data-theme^='yondo'] .glass {
+    background: linear-gradient(150deg, var(--dp-glass-top), var(--dp-glass-bottom));
+    -webkit-backdrop-filter: blur(15px) saturate(1.33);
+    backdrop-filter: blur(15px) saturate(1.33);
+    border: 1px solid var(--dp-glass-rim);
+    box-shadow: inset 0 1px 1px var(--dp-glass-shine), inset 0 -1px 0 color-mix(in oklab, var(--c-fg) 9%, transparent), var(--dp-glass-elevation);
+  }
+  [data-theme^='yondo'] .glass-bar {
+    background: linear-gradient(165deg, var(--dp-glass-top), var(--dp-glass-chrome));
+    -webkit-backdrop-filter: blur(20px) saturate(1.42);
+    backdrop-filter: blur(20px) saturate(1.42);
+    border-color: var(--dp-glass-rim);
+    box-shadow: inset 0 1px 1px var(--dp-glass-shine), 0 12px 30px -19px var(--dp-shadow);
+  }
+  [data-theme^='yondo'] .discover-head {
+    background: linear-gradient(132deg, var(--dp-glass-top), var(--dp-glass-bottom));
+    -webkit-backdrop-filter: blur(17px) saturate(1.35);
+    backdrop-filter: blur(17px) saturate(1.35);
+    border-color: var(--dp-glass-rim);
+    box-shadow: inset 0 1px 1px var(--dp-glass-shine), var(--dp-glass-elevation);
+  }
+  [data-theme^='yondo'] .discover-search {
+    background: color-mix(in oklab, var(--dp-pane) 84%, transparent);
+    -webkit-backdrop-filter: blur(7px) saturate(1.18);
+    backdrop-filter: blur(7px) saturate(1.18);
+  }
+  [data-theme^='yondo'] .companion-card-frame .card {
+    background: linear-gradient(155deg, var(--dp-glass-top), var(--dp-glass-bottom));
+    -webkit-backdrop-filter: blur(10px) saturate(1.18);
+    backdrop-filter: blur(10px) saturate(1.18);
+    border-color: var(--dp-glass-rim);
+    box-shadow: inset 0 1px 0 var(--dp-glass-shine), var(--dp-glass-elevation);
+  }
+  [data-theme^='yondo'] .admin-totals .stat {
+    background: linear-gradient(145deg, var(--dp-glass-top), color-mix(in oklab, var(--dp-glass-fill) 92%, var(--c-glow) 8%));
+    -webkit-backdrop-filter: blur(10px) saturate(1.25);
+    backdrop-filter: blur(10px) saturate(1.25);
+    border-color: var(--dp-glass-rim);
+    box-shadow: inset 0 1px 1px var(--dp-glass-shine), var(--dp-glass-elevation);
+  }
+  /* Modal sheets retain the product's opaque text surface.
+     Glass stays in the surrounding blurred overlay and reflective rim. */
+  [data-theme^='yondo'] .glass.dialog {
+    background: var(--dp-pane);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  @media (max-width: 819px) {
+    [data-theme^='yondo'] .glass,
+    [data-theme^='yondo'] .discover-head { -webkit-backdrop-filter: blur(12px) saturate(1.25); backdrop-filter: blur(12px) saturate(1.25); }
+    [data-theme^='yondo'] .glass-bar { -webkit-backdrop-filter: blur(15px) saturate(1.30); backdrop-filter: blur(15px) saturate(1.30); }
+
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  [data-theme^='yondo'] .glass, [data-theme^='yondo'] .glass-bar,
+  [data-theme^='yondo'] .discover-head, [data-theme^='yondo'] .discover-search,
+  [data-theme^='yondo'] .companion-card-frame .card,
+  [data-theme^='yondo'] .admin-totals .stat,
+  [data-theme^='yondo'] .glass.dialog {
+    background: var(--dp-pane);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+/* Keep the original mobile discovery acceptance: complete first card above dock. */
+@media (max-width: 499px) {
+  [data-theme^='yondo'] .discover-head { padding: 12px; gap: 10px; }
+  [data-theme^='yondo'] .discover-intro p { margin-top: 4px; }
+  [data-theme^='yondo'] .companion-card-frame .media { aspect-ratio: 3 / 2; }
+  [data-theme^='yondo'] .companion-card-frame .card .body { gap: 8px; }
+}
+
+/* Match the accepted V3 chrome on the older serving Layout markup. */
+[data-theme^='yondo'] .aurora i { display: none; }
+[data-theme^='yondo'] .dock a[aria-current='page'],
+[data-theme^='yondo'] .topnav a[aria-current='page'] { color: var(--c-on-primary); }
+[data-theme^='yondo'] .dock a[aria-current='page'] .nav-pill,
+[data-theme^='yondo'] .topnav a[aria-current='page'] .nav-pill { background: var(--c-primary); }

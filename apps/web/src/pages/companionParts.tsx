@@ -200,7 +200,7 @@ export function CardStats({ card, likes = true }: { card: Card; likes?: boolean 
 export function CompanionCardView({ card, fav }: { card: Card; fav: ReturnType<typeof useFavorites> }) {
   const price = minPrice(card);
   return (
-    <motion.div whileHover={{ y: -4 }} transition={{ type: 'spring', stiffness: 300, damping: 24 }}>
+    <motion.div className="companion-card-frame" whileHover={{ y: -4 }} transition={{ type: 'spring', stiffness: 300, damping: 24 }}>
       <Link to={`/c/${card.id}`} className="glass card spot" aria-label={t('card.open', { name: card.display_name })}>
         <div style={{ position: 'relative' }}>
           <CompanionImage profileId={card.id} photo={card.photos[0]} name={card.display_name} />
@@ -212,20 +212,12 @@ export function CompanionCardView({ card, fav }: { card: Card; fav: ReturnType<t
           )}
         </div>
         <div className="body">
-          <h3>
-            {card.display_name}
-            {card.age ? `, ${card.age}` : ''}
-          </h3>
-          {card.city && <p className="muted">{card.city}</p>}
-          <CardStats card={card} />
-          <div className="row" style={{ gap: 6 }}>
-            {card.services.slice(0, 3).map((s) => (
-              <span key={s.id} className="tag">
-                {serviceLabel(s.service_code)}
-              </span>
-            ))}
+          <div className="card-summary">
+            <h3>{card.display_name}{card.age ? `, ${card.age}` : ''}</h3>
+            {price ? <p className="price">{t('card.priceFrom', { price })}</p> : <p className="hint">{t('card.noPrices')}</p>}
           </div>
-          {price ? <p className="price">{t('card.priceFrom', { price })}</p> : <p className="hint">{t('card.noPrices')}</p>}
+          <div className="card-meta">{card.city && <span>{card.city}</span>}<CardStats card={card} /></div>
+          <div className="card-services">{card.services.slice(0, 3).map((s) => serviceLabel(s.service_code)).join(' · ')}</div>
         </div>
       </Link>
     </motion.div>

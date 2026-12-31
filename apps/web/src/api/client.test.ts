@@ -27,12 +27,25 @@ describe('api client', () => {
   });
 
   it('503 is flagged unavailable; network failures too', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(json(503, { code: 'payment_provider_unavailable', message: 'm' }));
-    expect(((await api.get('/x').catch((e) => e)) as ApiError).unavailable).toBe(true);
-    vi.spyOn(globalThis, 'fetch').mockRejectedValueOnce(new TypeError('offline'));
-    const net = (await api.get('/x').catch((e) => e)) as ApiError;
+    vi.useFakeTimers();
+    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+      json(503, { code: 'payment_provider_unavailable', message: 'm' }));
+    const pending = api.get('/x').catch((e) => e);
+    await vi.runAllTimersAsync();
+    const unavailable = (await pending) as ApiError;
+    expect(unavailable).toBeInstanceOf(ApiError);
+    expect(unavailable.unavailable).toBe(true);
+    expect(unavailable.status).toBe(503);
+    expect(spy).toHaveBeenCalledTimes(9);
+    spy.mockReset();
+    spy.mockRejectedValue(new TypeError('offline'));
+    const offline = api.get('/x').catch((e) => e);
+    await vi.runAllTimersAsync();
+    const net = (await offline) as ApiError;
+    expect(net).toBeInstanceOf(ApiError);
     expect(net.code).toBe('network_error');
     expect(net.unavailable).toBe(true);
+    expect(spy).toHaveBeenCalledTimes(9);
   });
 
   it('retries transient cold-start responses for safe GET requests only', async () => {

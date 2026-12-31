@@ -803,9 +803,15 @@ try {
   await step('503 is shown as "service unavailable", never as a refusal', async () => {
     const p = await anon.newPage();
     watch(p, 'mock503');
-    await p.route('**/api/v1/discovery/companions**', (r) => r.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ code: 'identity_status_unavailable', message: 'x', request_id: 'req-123' }) }));
+    let attempts = 0;
+    await p.route('**/api/v1/discovery/companions**', (r) => {
+      attempts += 1;
+      return r.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ code: 'identity_status_unavailable', message: 'x', request_id: 'req-123' }) });
+    });
     await p.goto(WEB);
-    await p.getByRole('heading', { name: 'Xizmat hozirça mavjud emas' }).waitFor();
+    // The serving client retries safe reads eight times: a permanent outage is shown after ~63s.
+    await p.getByRole('heading', { name: 'Xizmat hozirça mavjud emas' }).waitFor({ timeout: 90000 });
+    assert(attempts === 9, `expected nine persistent 503 attempts, got ${attempts}`);
     await p.getByText('req-123').waitFor();
     await p.getByRole('button', { name: 'Qayta uriniş' }).waitFor();
     await p.close();
