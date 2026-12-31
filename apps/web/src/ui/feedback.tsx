@@ -30,10 +30,22 @@ export const useToast = () => useContext(ToastCtx);
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<Toast[]>([]);
   const next = useRef(1);
+  const timers = useRef(new Set<number>());
+  useEffect(() => {
+    const pending = timers.current;
+    return () => {
+      for (const timer of pending) window.clearTimeout(timer);
+      pending.clear();
+    };
+  }, []);
   const push = useCallback((tone: 'ok' | 'bad', text: string) => {
     const id = next.current++;
     setItems((list) => [...list.slice(-2), { id, tone, text }]);
-    window.setTimeout(() => setItems((list) => list.filter((t) => t.id !== id)), 5200);
+    const timer = window.setTimeout(() => {
+      timers.current.delete(timer);
+      setItems((list) => list.filter((t) => t.id !== id));
+    }, 5200);
+    timers.current.add(timer);
   }, []);
   const value = useMemo(() => ({ push }), [push]);
   return (
