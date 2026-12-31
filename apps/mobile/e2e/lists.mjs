@@ -28,6 +28,7 @@ let total = 0;
 let markAttempts = 0;
 let allAttempts = 0;
 let deckLoads = 0;
+let initialDiscoveryRequests = 0;
 let release;
 const held = new Promise(resolve => { release = resolve; });
 let finishRead;
@@ -63,6 +64,9 @@ try {
       return route.fulfill({ json: { ...data, has_more: !start } });
     }
     if (path.endsWith('/discovery/companions') && !url.searchParams.get('q')) {
+      if (!start && ++initialDiscoveryRequests === 1) {
+        return route.fulfill({ status: 503, json: {} });
+      }
       const response = await route.fetch({ url: origin + path });
       const data = await response.json();
       if (start) {
@@ -96,6 +100,16 @@ try {
     return route.continue();
   });
   await page.goto(origin);
+  await check('initial discovery 503 shows a retry and recovers the real list', async () => {
+    const retry = button('Try again');
+    await retry.waitFor();
+    await page.waitForLoadState('networkidle');
+    assert.equal(initialDiscoveryRequests, 1);
+    await retry.click();
+    await page.getByText(/^DEMO Madina(?:,|$)/).first().waitFor();
+    await retry.waitFor({ state: 'detached' });
+    assert.equal(initialDiscoveryRequests, 2);
+  });
   await check('an older page cannot reappear after changing a discovery search', async () => {
     const fetching = page.waitForRequest(r => r.url().includes('/discovery/companions?') && /offset=[1-9]/.test(r.url()));
     await button('Show more').click();

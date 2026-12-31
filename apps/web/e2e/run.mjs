@@ -868,6 +868,12 @@ try {
     assert(/Oçiq şikoyatlar/.test(t) && /Foydalanuvçilar/.test(t), 'tiles');
     await axeScan(ap, 'admin dashboard');
   });
+  await step('unknown admin URL shows a way back to the dashboard', async () => {
+    await ap.goto(`${WEB}/admin/nonexistent-test-page`);
+    await ap.getByRole('heading', { name: 'Sahifa topilmadi' }).waitFor();
+    await ap.getByRole('main').getByRole('link', { name: 'Administrator paneli' }).click();
+    await ap.getByText('Körib çiqilişi kutilayotgan arizalar').waitFor();
+  });
   await step('All applications survives reload and shows pending and approved profiles together', async () => {
     await ap.goto(`${WEB}/admin/applications`);
     await ap.getByText('DEMO Sevara').waitFor();

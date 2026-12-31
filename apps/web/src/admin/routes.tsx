@@ -1,5 +1,7 @@
 import './admin.css';
-import { Route, Routes } from 'react-router-dom';
+import { Link, Route, Routes } from 'react-router-dom';
+import { t } from '../i18n';
+import { Empty } from '../ui/feedback';
 import { ApplicationDetail, Applications } from './Applications';
 import { Dashboard } from './Dashboard';
 import { AdminBookings, AuditLog } from './Lists';
@@ -24,6 +26,11 @@ export default function AdminRoutes() {
         <Route path="payments" element={<AdminPayments />} />
         <Route path="audit" element={<AuditLog />} />
       </Route>
+      <Route path="*" element={
+        <Empty title={t('app.notFound.title')} action={<Link className="btn" to="/admin">{t('admin.title')}</Link>}>
+          {t('app.notFound.body')}
+        </Empty>
+      } />
     </Routes>
   );
 }
