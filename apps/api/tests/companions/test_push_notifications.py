@@ -1,5 +1,6 @@
 """Push notifications: device registry, public config, background delivery (providers mocked)."""
 import json
+import os
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -20,6 +21,18 @@ from yondo_api.push.models import PushDevice, PushVapidKey
 from .test_bookings import booking_payload, setup_bookable_companion
 
 ROOT = '/api/v1/push'
+
+
+@pytest.fixture(autouse=True)
+def push_sqlite_file_db(monkeypatch, tmp_path):
+    # Background push delivery opens a second session while the HTTP request
+    # session is still alive. In-memory SQLite shares a single connection,
+    # so a request rollback can erase the first-use VAPID key transaction.
+    # A fresh file per test provides independent connections, like PostgreSQL.
+    # Keep any explicitly selected (e.g. PostgreSQL) test database intact.
+    if not os.environ.get('YONDO_TEST_DATABASE_URL'):
+        monkeypatch.setenv('YONDO_TEST_DATABASE_URL',
+                           f'sqlite+aiosqlite:///{tmp_path / "push.sqlite"}')
 
 
 def browser_subscription(host='fcm.googleapis.com', n=1):

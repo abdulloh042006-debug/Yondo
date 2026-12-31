@@ -18,7 +18,7 @@ function saved(): ThemeId {
   } catch {
     /* storage may be unavailable */
   }
-  return 'gul';
+  return 'yondo';
 }
 
 /* A theme change must be atomic. Without this, colours with a CSS transition (language switch, buttons) fade from

@@ -28,7 +28,7 @@ export function Dashboard() {
   ];
   return (
     <div className="stack" style={{ gap: 20 }}>
-      <div className="bento">
+      <div className="bento admin-totals">
         {tiles.map((tile, i) => (
           <Item key={tile.label} index={i}>
             <div className="glass stat spot">
