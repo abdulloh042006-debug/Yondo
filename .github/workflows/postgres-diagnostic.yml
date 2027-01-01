@@ -1,0 +1,63 @@
+# Isolated, bounded diagnostic of the unchanged f306d0e application.
+# No deployment, real data, credentials, or artifacts.
+name: PostgreSQL diagnostics (f306d0e)
+
+on:
+  push:
+    branches: ['diagnostics/pg-f306d0e-20270101']
+    paths: ['.github/workflows/postgres-diagnostic.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  postgres:
+    name: Bounded PostgreSQL concurrency diagnostics
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: yondo
+          POSTGRES_PASSWORD: yondo
+          POSTGRES_DB: yondo_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U yondo -d yondo_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      YONDO_DATABASE_URL: postgresql+psycopg://yondo:yondo@localhost:5432/yondo_test
+      YONDO_TEST_DATABASE_URL: postgresql+psycopg://yondo:yondo@localhost:5432/yondo_test
+      PYTHONUNBUFFERED: '1'
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: f306d0ec63b826672c2cfc68f3f21b1be06d10b2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install API
+        run: python -m pip install -e '.[dev]'
+      - name: Upgrade PostgreSQL schema
+        run: python -m alembic upgrade head
+      - name: Check schema consistency
+        run: python -m alembic check
+      - name: Exercise exact seven targets with stack diagnostics
+        timeout-minutes: 6
+        run: |
+          timeout --signal=TERM --kill-after=15s 300s python -m pytest -vv -o faulthandler_timeout=120 \
+            tests/companions/test_constraints.py::test_postgres_exclusion_constraint_enforces_direct_inserts \
+            tests/companions/test_constraints.py::test_postgres_concurrent_inserts_cannot_overlap \
+            tests/companions/test_manual_gifts_click_test.py::test_postgres_two_buyers_cannot_reserve_the_same_last_stock \
+            tests/companions/test_manual_gifts_click_test.py::test_postgres_repeated_same_customer_checkout_creates_only_one_order \
+            tests/companions/test_notification_integration.py::test_gift_order_notifies_admin_without_leaking_customer_details \
+            tests/companions/test_notification_integration.py::test_simulated_gift_fulfillment_inbox_read_all_and_pagination \
+            tests/companions/test_payments.py::test_postgres_concurrent_duplicate_payment_webhooks_are_idempotent
